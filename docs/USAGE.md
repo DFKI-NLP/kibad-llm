@@ -211,9 +211,11 @@ uv run -m kibad_llm.predict \
   pdf_directory=tests/fixtures/pdfs
 ```
 
-The preset stages the source Markdown and the evidence-adjusted JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
+For Organism Trends V1, set `experiment/predict=organism_trends_with_evidence_codex`. This preset applies the Wald evidence instructions in one Codex invocation per PDF.
 
-The preset sets `extractor.use_guided_decoding=false`. Note that, per default, the extractor validates the response after inference (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
+Both presets stage the source Markdown and the evidence-adjusted JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
+
+Both presets set `extractor.use_guided_decoding=false` and validate the response after inference (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
 
 Each call launches a fresh ephemeral Codex process in a document workspace. Shell commands have a restricted filesystem profile and no network access. Web search, apps, and plugins are disabled. The backend checks workspace access before inference. If sandboxing is unavailable, the extraction records an error. Use a job-local Hydra run directory on shared filesystems to keep temporary runtime state off shared storage.
 

@@ -346,6 +346,48 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
     assert "evidence_anchor" in system
 
 
+def test_organism_trends_preset_stages_evidence_schema(tmp_path, monkeypatch):
+    """Run the Organism Trends preset with its staged V1 schema and match evidence."""
+    cfg = cfg_global(
+        out_dir=tmp_path,
+        overrides=["experiment/predict=organism_trends_with_evidence_codex"],
+    )
+    assert cfg.extractor.validate_with_schema
+    quote = "Die Artenzahl der Wirbeltiere im Wald nahm ab."
+    document = f"# Ergebnisse\n\n{quote}\n"
+    trend = {
+        "Hauptgruppe_RoteListen": "Wirbeltiere",
+        "Lebensraum": "Wald",
+        "Antwortvariable": "Artenzahl",
+        "Trend": "negative",
+    }
+
+    def run(self, input_artifacts, prompt, artifact, events):
+        """Verify both staged files and return an evidence-wrapped trend."""
+        assert set(input_artifacts) == {"input.md", "schema.json"}
+        assert input_artifacts["input.md"] == document
+        schema = json.loads(input_artifacts["schema.json"])
+        assert schema["title"] == "EcosystemStudyOrganismTrendsV1"
+        trend_properties = schema["$defs"]["OrganismBiodiversityTrendV1"]["properties"]
+        assert set(trend_properties["Trend"]["properties"]) == {"content", "evidence_anchor"}
+        assert "input.md" in prompt and "schema.json" in prompt
+        assert quote not in prompt
+        events.write_text('{"type": "turn.completed", "usage": {}}\n', encoding="utf-8")
+        wrapped_trend = {
+            field: {"content": value, "evidence_anchor": quote} for field, value in trend.items()
+        }
+        return json.dumps({"organism_trends": [wrapped_trend]})
+
+    monkeypatch.setattr(Codex, "_run", run)
+    result = instantiate(cfg.extractor, _convert_="all")(document, "fixture")
+
+    assert result.errors == []
+    assert result.structured == {"organism_trends": [trend]}
+    evidence = result.structured_with_metadata["organism_trends"][0]["Trend"]
+    assert evidence["evidence_num_matches"] == 1
+    assert len(list(tmp_path.glob("codex/*/prompt.txt"))) == 1
+
+
 @pytest.mark.parametrize(
     "template, role",
     [
