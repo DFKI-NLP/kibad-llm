@@ -264,17 +264,21 @@ def test_unsupported_preset_options_use_existing_error_result(
 
 
 @pytest.mark.parametrize(
-    "usage_reports",
+    "usage",
     [
-        [],
-        [{"input_tokens": 12, "cached_input_tokens": 4, "output_tokens": 3}],
-        [{"input_tokens": 12}, {"input_tokens": 7, "output_tokens": 2}],
+        None,
+        {},
+        {
+            "input_tokens": 12,
+            "cached_input_tokens": 4,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3,
+            "reasoning_output_tokens": 1,
+        },
     ],
 )
 @pytest.mark.parametrize("invalid_json", [False, True])
-def test_file_backed_preset_stages_document_and_schema(
-    tmp_path, monkeypatch, usage_reports, invalid_json
-):
+def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, usage, invalid_json):
     """Stage the preset's input files and retain usage when JSON parsing fails."""
     cfg = cfg_global(
         out_dir=tmp_path,
@@ -311,7 +315,7 @@ def test_file_backed_preset_stages_document_and_schema(
             final.write_text(
                 "invalid JSON" if invalid_json else json.dumps(answer), encoding="utf-8"
             )
-            for usage in usage_reports:
+            if usage is not None:
                 kwargs["stdout"].write(
                     json.dumps({"type": "turn.completed", "usage": usage}) + "\n"
                 )
@@ -329,7 +333,7 @@ def test_file_backed_preset_stages_document_and_schema(
     else:
         assert result.errors == []
         assert result.structured["habitat"] == ["Wald"]
-    expected_metadata = {"usage": usage_reports} if usage_reports else None
+    expected_metadata = {"usage": usage} if usage is not None else None
     assert result.backend_metadata == expected_metadata
     assert "{schema_filename}" in result.messages["system"]
     assert "{document_filename}" in result.messages["user"]
@@ -553,11 +557,47 @@ def test_codex_keeps_usage_after_event_with_unicode_separator(tmp_path):
     raw = "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events)
     response = ChatResponse(message=ChatMessage(role=MessageRole.ASSISTANT, content="{}"), raw=raw)
 
-    assert backend.get_backend_metadata_from_chat_response(response) == {"usage": [usage]}
+    assert backend.get_backend_metadata_from_chat_response(response) == {"usage": usage}
 
 
-@pytest.mark.parametrize("event_log", ['{"usage":', '{"usage": "invalid"}'])
-def test_metadata_error_does_not_discard_response(tmp_path, monkeypatch, event_log):
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"type": "item.completed", "usage": {"input_tokens": 10}}',
+        '{"type": "turn.completed"}',
+        '{"type": "turn.completed", "usage": null}',
+    ],
+)
+def test_metadata_is_unavailable_without_completed_turn_usage(tmp_path, raw):
+    """Return None when the completed turn provides no usage."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    response = ChatResponse(message=ChatMessage(role=MessageRole.ASSISTANT, content="{}"), raw=raw)
+
+    assert backend.get_backend_metadata_from_chat_response(response) is None
+
+
+@pytest.mark.parametrize(
+    ("event_log", "expected_error"),
+    [
+        ('{"type":', "JSONDecodeError:"),
+        (
+            '{"type": "turn.completed", "usage": "invalid"}',
+            "TypeError: Unsupported Codex usage type",
+        ),
+        (
+            '{"type": "turn.completed"}\n{"type": "turn.completed", "usage": {}}',
+            "ValueError: Multiple Codex turn.completed events",
+        ),
+        ('{"type": "turn.failed"}', "ValueError: Unexpected Codex turn.failed event"),
+        (
+            '{"type": "turn.completed", "usage": {}}\n{"type": "turn.failed"}',
+            "ValueError: Unexpected Codex turn.failed event",
+        ),
+    ],
+)
+def test_metadata_error_does_not_discard_response(
+    tmp_path, monkeypatch, event_log, expected_error
+):
     """Use the shared callback error handling when CLI usage cannot be parsed."""
     backend = Codex("test-model", "high", 30, str(tmp_path))
 
@@ -577,4 +617,4 @@ def test_metadata_error_does_not_discard_response(tmp_path, monkeypatch, event_l
     assert result.structured == {}
     assert result.backend_metadata is None
     assert len(result.errors) == 1
-    assert result.errors[0].startswith(("JSONDecodeError:", "TypeError:"))
+    assert result.errors[0].startswith(expected_error)
