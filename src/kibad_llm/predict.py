@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from hashlib import sha256
 import logging
 import os
 from pathlib import Path
@@ -219,6 +220,8 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     )
     t_delta_pdf_conversion = time.perf_counter() - t_start_pdf_conversion
 
+    text_hashes = [sha256(row["text"].encode("utf-8")).hexdigest() for row in dataset]
+
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
     # The extractor gets the text and file_name as input
@@ -240,6 +243,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     # delete the extractor (may free up GPU memory if the extractor contains a vllm in-process LLM)
     del extractor
 
+    dataset = dataset.add_column("text_hash", text_hashes)
     if not cfg.get("store_text_in_predictions", True):
         dataset = dataset.remove_columns("text")
 

@@ -2,8 +2,13 @@
 
 from contextlib import nullcontext
 from functools import partial
+from hashlib import sha256
+import json
+from pathlib import Path
+from unittest.mock import Mock
 
 from datasets import Dataset
+import pytest
 
 from kibad_llm import predict as predict_module
 from kibad_llm import preprocessing
@@ -38,3 +43,32 @@ def test_convert_pdfs_to_markdown_ignores_cache_of_previous_reader(tmp_path, mon
     result_new = convert_pdfs_to_markdown(dataset, pdf_reader=pdf_reader, base_path=pdf_dir)
     assert result_new[0]["text"].strip() == text
     assert result_new.cache_files != result_old.cache_files
+
+
+@pytest.mark.parametrize("store_text", [False, True])
+def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text):
+    """The prediction row hashes the exact input Markdown in either text storage mode."""
+    markdown = "  Café\r\n\n"
+    (tmp_path / "paper.pdf").touch()
+    cfg_predict.pdf_directory = str(tmp_path)
+    cfg_predict.output_dir = str(tmp_path)
+    cfg_predict.store_text_in_predictions = store_text
+    monkeypatch.setattr(
+        predict_module,
+        "instantiate",
+        Mock(
+            side_effect=[
+                lambda _file_name, base_path: markdown,
+                lambda text, _file_name: {"characters": len(text)},
+            ]
+        ),
+    )
+
+    result = predict_module.predict(cfg_predict)
+    prediction = json.loads(Path(result["output_file_absolute"]).read_text(encoding="utf-8"))
+
+    assert prediction["text_hash"] == sha256(markdown.encode("utf-8")).hexdigest()
+    if store_text:
+        assert prediction["text"] == markdown
+    else:
+        assert "text" not in prediction
