@@ -343,10 +343,7 @@ For Codex, `backend_metadata.usage` contains the native usage dictionary from th
 
 A completed Codex turn with missing or `null` usage logs a warning once per process. After a successful CLI exit, an event stream without `turn.completed` records a metadata error, and the extractor continues processing the prediction content.
 
-Metadata is retained even if response parsing, schema validation, or reasoning extraction fails.
-It is `null` when there is no response or the backend does not report usage; missing counts are
-not estimated. Older prediction files remain readable without this field. These records contain
-token counts only; monetary costs and aggregation across calls or documents are not computed.
+Metadata is retained even if response parsing, schema validation, or reasoning extraction fails. It is `null` when there is no response or the backend does not report usage, and missing counts are left unavailable. Older prediction files remain readable without this field. Use the [prediction usage evaluation](#prediction-usage) to aggregate saved usage across requests and documents.
 
 ### Evaluation
 
@@ -374,6 +371,20 @@ experiment/evaluate=faktencheck_f1_micro_flat
 ```
 
 See [configs/experiment/evaluate](/configs/experiment/evaluate) for available experiment configs.
+
+#### Prediction usage
+
+Use the `prediction_usage` preset to summarize backend usage across a saved prediction run without reference data. Use predictions generated from a revision that includes [#670](https://github.com/DFKI-NLP/kibad-llm/pull/670).
+
+```bash
+uv run -m kibad_llm.evaluate hydra.mode=RUN \
+  experiment/evaluate=prediction_usage \
+  dataset.predictions.file=path/to/predictions.jsonl
+```
+
+`totals` sums the reported numeric counters by their JSON Pointer relative to `usage`, such as `/input_tokens` or `/prompt_tokens_details/cached_tokens`. Each backend's field names stay intact. The collector includes usage saved on rows with prediction errors.
+
+`coverage.requests` counts all requests represented in the saved metadata. A simple prediction represents one request, and each entry in `backend_metadata_list` represents one request. `coverage.requests_with_usage` counts requests with at least one numeric counter, and `coverage.requests_per_field` gives the number of reports for each counter. Compare those counts to `coverage.requests` to spot partial totals. A reported zero counts towards coverage. The evaluation raises an error if a row lacks both metadata keys.
 
 ### Multirun
 
