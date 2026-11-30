@@ -266,31 +266,42 @@ class Codex(LLM):
     def get_backend_metadata_from_chat_response(
         self, response: ChatResponse
     ) -> dict[str, Any] | None:
-        """Expose individual CLI usage reports through the shared metadata callback.
+        """Return the native usage reported for the completed CLI turn.
 
         Args:
             response: Codex response whose raw value contains the CLI's JSONL event stream.
 
         Returns:
-            A copy of the usage reports in event order, preserving native fields without
-            summing counters, or None when the CLI reported no usage.
+            Metadata containing the CLI's usage dictionary, or None when usage is unavailable.
 
         Raises:
-            ValueError: A CLI event is not valid JSON.
+            ValueError: A CLI event is not valid JSON, the event stream does not contain exactly
+                one completed turn, or it contains a failed turn.
             TypeError: Reported usage is not a JSON object.
         """
         raw = response.raw
         if raw is None:
             return None
-        usage_reports = []
+        completed_turn = None
         for line in StringIO(raw):
             event = json.loads(line)
-            usage = event.get("usage")
-            if usage is not None:
-                if not isinstance(usage, dict):
-                    raise TypeError(f"Unsupported Codex usage type: {type(usage).__name__}")
-                usage_reports.append(usage)
-        return {"usage": usage_reports} if usage_reports else None
+            event_type = event.get("type")
+            if event_type == "turn.failed":
+                raise ValueError("Unexpected Codex turn.failed event after a successful CLI exit.")
+            if event_type == "turn.completed":
+                if completed_turn is not None:
+                    raise ValueError("Multiple Codex turn.completed events in one response.")
+                completed_turn = event
+
+        if completed_turn is None:
+            raise ValueError("Missing Codex turn.completed event after a successful CLI exit.")
+        usage = completed_turn.get("usage")
+        if usage is None:
+            warn_once("Codex completed a turn without reporting token usage.")
+            return None
+        if not isinstance(usage, dict):
+            raise TypeError(f"Unsupported Codex usage type: {type(usage).__name__}")
+        return {"usage": usage}
 
     def _run(
         self,
