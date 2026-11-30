@@ -162,6 +162,8 @@ pdf_directory=path/to/pdf/files
 
 This will process all PDF files in `pdf_directory` and save the result in a JSON line file. See [data/readme.md](/data/readme.md) for a description of the various PDF datasets available, and their storage locations.
 
+Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
+
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
 **NOTE:** If you plan on using OpenAI API models such as 'gpt_5' or access-restricted Huggingface models such as
