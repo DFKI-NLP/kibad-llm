@@ -339,6 +339,8 @@ counts are omitted.
 
 For Codex, `backend_metadata.usage` contains the native usage dictionary from the CLI's `turn.completed` event. The CLI aggregates usage across the model calls within that invocation. The dictionary preserves every field the CLI reports. This format was verified with Codex CLI 0.167.1.
 
+A completed Codex turn with missing or `null` usage logs a warning once per process. After a successful CLI exit, an event stream without `turn.completed` records a metadata error, and the extractor continues processing the prediction content.
+
 Metadata is retained even if response parsing, schema validation, or reasoning extraction fails.
 It is `null` when there is no response or the backend does not report usage; missing counts are
 not estimated. Older prediction files remain readable without this field. These records contain

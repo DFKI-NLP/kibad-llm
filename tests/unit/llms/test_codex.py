@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import subprocess  # nosec B404  # Used to run the fixed probe script and simulate CLI results.
+from unittest.mock import Mock
 
 from hydra.utils import instantiate
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
@@ -124,7 +125,7 @@ def test_schema_file_uses_evidence_adjusted_prompt_schema(tmp_path, monkeypatch)
     def run(input_artifacts, prompt, artifact, events):
         """Capture prepared inputs and return evidence-wrapped extraction content."""
         inputs.update(input_artifacts)
-        events.write_text("", encoding="utf-8")
+        events.write_text('{"type": "turn.completed", "usage": {}}\n', encoding="utf-8")
         return json.dumps({"habitat": {"content": "Wald", "evidence_anchor": "Wälder"}})
 
     monkeypatch.setattr(backend, "_run", run)
@@ -175,7 +176,7 @@ def test_extractor_accepts_initial_codex_turn_without_files(tmp_path, monkeypatc
         """Return a model response for the fileless prompt."""
         assert input_artifacts == {}
         assert "Return an empty object." in prompt
-        events.write_text("", encoding="utf-8")
+        events.write_text('{"type": "turn.completed", "usage": {}}\n', encoding="utf-8")
         return "{}"
 
     monkeypatch.setattr(backend, "_run", run)
@@ -315,10 +316,7 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
             final.write_text(
                 "invalid JSON" if invalid_json else json.dumps(answer), encoding="utf-8"
             )
-            if usage is not None:
-                kwargs["stdout"].write(
-                    json.dumps({"type": "turn.completed", "usage": usage}) + "\n"
-                )
+            kwargs["stdout"].write(json.dumps({"type": "turn.completed", "usage": usage}) + "\n")
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setenv("CODEX_API_KEY", "test")
@@ -563,23 +561,30 @@ def test_codex_keeps_usage_after_event_with_unicode_separator(tmp_path):
 @pytest.mark.parametrize(
     "raw",
     [
-        '{"type": "item.completed", "usage": {"input_tokens": 10}}',
         '{"type": "turn.completed"}',
         '{"type": "turn.completed", "usage": null}',
     ],
 )
-def test_metadata_is_unavailable_without_completed_turn_usage(tmp_path, raw):
-    """Return None when the completed turn provides no usage."""
+def test_metadata_warns_when_completed_turn_usage_is_unavailable(tmp_path, monkeypatch, raw):
+    """Warn about missing usage and mark the metadata as unavailable."""
     backend = Codex("test-model", "high", 30, str(tmp_path))
     response = ChatResponse(message=ChatMessage(role=MessageRole.ASSISTANT, content="{}"), raw=raw)
+    warn = Mock()
+    monkeypatch.setattr("kibad_llm.llms.codex.warn_once", warn)
 
     assert backend.get_backend_metadata_from_chat_response(response) is None
+    warn.assert_called_once_with("Codex completed a turn without reporting token usage.")
 
 
 @pytest.mark.parametrize(
     ("event_log", "expected_error"),
     [
         ('{"type":', "JSONDecodeError:"),
+        ("", "ValueError: Missing Codex turn.completed event"),
+        (
+            '{"type": "item.completed", "usage": {"input_tokens": 10}}',
+            "ValueError: Missing Codex turn.completed event",
+        ),
         (
             '{"type": "turn.completed", "usage": "invalid"}',
             "TypeError: Unsupported Codex usage type",

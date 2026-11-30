@@ -275,8 +275,8 @@ class Codex(LLM):
             Metadata containing the CLI's usage dictionary, or None when usage is unavailable.
 
         Raises:
-            ValueError: A CLI event is not valid JSON, or the event stream contains multiple
-                completed turns or a failed turn.
+            ValueError: A CLI event is not valid JSON, the event stream does not contain exactly
+                one completed turn, or it contains a failed turn.
             TypeError: Reported usage is not a JSON object.
         """
         raw = response.raw
@@ -294,9 +294,10 @@ class Codex(LLM):
                 completed_turn = event
 
         if completed_turn is None:
-            return None
+            raise ValueError("Missing Codex turn.completed event after a successful CLI exit.")
         usage = completed_turn.get("usage")
         if usage is None:
+            warn_once("Codex completed a turn without reporting token usage.")
             return None
         if not isinstance(usage, dict):
             raise TypeError(f"Unsupported Codex usage type: {type(usage).__name__}")
