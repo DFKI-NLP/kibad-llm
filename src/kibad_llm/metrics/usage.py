@@ -8,6 +8,11 @@ from kibad_llm.metric import Metric
 from kibad_llm.utils.dictionary import flatten_dict
 
 
+def _path_to_json_pointer(path: tuple[str | int | float, ...]) -> str:
+    """Encode each path segment as a slash-prefixed RFC 6901 reference token."""
+    return "".join("/" + str(key).replace("~", "~0").replace("/", "~1") for key in path)
+
+
 class UsageCollector(Metric):
     """Sum backend-reported usage by JSON Pointer and count reports for each counter."""
 
@@ -54,10 +59,7 @@ class UsageCollector(Metric):
             has_usage = False
             for path, value in flatten_dict(usage, pad_keys=False).items():
                 if isinstance(value, (int, float)) and not isinstance(value, bool):
-                    # Escape path segments so literal slashes and tildes cannot alias nested keys.
-                    pointer = "".join(
-                        "/" + str(key).replace("~", "~0").replace("/", "~1") for key in path
-                    )
+                    pointer = _path_to_json_pointer(path)
                     self._totals[pointer] += value
                     self._requests_per_field[pointer] += 1
                     has_usage = True

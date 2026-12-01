@@ -3,6 +3,24 @@
 import pytest
 
 from kibad_llm.metrics import UsageCollector
+from kibad_llm.metrics.usage import _path_to_json_pointer
+
+
+@pytest.mark.parametrize(
+    ("path", "pointer"),
+    [
+        ((), ""),
+        (("",), "/"),
+        (("a",), "/a"),
+        (("a", "b"), "/a/b"),
+        (("a/b",), "/a~1b"),
+        (("a~1b",), "/a~01b"),
+        (("items", 0), "/items/0"),
+    ],
+)
+def test_path_to_json_pointer(path: tuple[str | int, ...], pointer: str) -> None:
+    """Check root, nested, and escaped paths against the JSON Pointer syntax."""
+    assert _path_to_json_pointer(path) == pointer
 
 
 def test_usage_counts_only_reported_numbers() -> None:
@@ -37,17 +55,6 @@ def test_usage_counts_only_reported_numbers() -> None:
         "totals": {},
         "coverage": {"requests": 0, "requests_with_usage": 0, "requests_per_field": {}},
     }
-
-
-def test_usage_preserves_distinct_paths() -> None:
-    """Keep colliding field names and scalar and nested counters distinct."""
-    collector = UsageCollector()
-    collector.update(
-        {"backend_metadata": {"usage": {"a": {"b": 1}, "a/b": 2, "a~1b": 3}}}, reference=None
-    )
-    collector.update({"backend_metadata": {"usage": {"a": 4}}}, reference=None)
-
-    assert collector.compute()["totals"] == {"/a/b": 1, "/a~1b": 2, "/a~01b": 3, "/a": 4}
 
 
 def test_usage_requires_a_metadata_key() -> None:
