@@ -4,6 +4,7 @@ Attributes:
     PREPROCESSING_VERSION: Revision of the PDF readers, part of the PDF conversion cache key.
 
 Functions:
+    get_preprocessing_info: Describe what produced the markdown (reader revision and library versions).
     read_pdf_as_markdown_via_pymupdf4llm: Read a PDF file and convert it to markdown using pymupdf4llm.
 """
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from importlib.metadata import version
 import logging
 from pathlib import Path
 
@@ -22,13 +24,31 @@ logger = logging.getLogger(__name__)
 # This needs to be incremented whenever the output of a PDF reader in this module changes (e.g. due to a
 # bug fix in the text extraction). It is part of the cache key of the PDF conversion step in
 # `kibad_llm.predict`, because the `datasets` fingerprint only references the reader function by name and
-# would otherwise reuse Markdown produced by an older reader implementation.
+# would otherwise reuse Markdown produced by an older reader implementation. It is also saved in every
+# prediction row (see `get_preprocessing_info`), so incrementing it means that the processed texts in
+# `data/results/data/processed/faktencheck` are outdated and need to be regenerated.
 # History:
 #   1: initial version
 #   2: fall back to character codes for glyphs without a Unicode mapping instead of emitting U+FFFD
 PREPROCESSING_VERSION = 2
 
 REPLACEMENT_CHARACTER = "�"
+
+
+def get_preprocessing_info() -> dict[str, int | str]:
+    """Describe what produced the markdown, i.e. the reader revision and the PDF library versions.
+
+    The markdown depends not only on the code in this module (`PREPROCESSING_VERSION`) but also on the
+    installed `pymupdf` and `pymupdf4llm` versions, so an upgrade of either can change it as well.
+
+    Returns:
+        A dictionary with the keys `preprocessing_version`, `pymupdf_version` and `pymupdf4llm_version`.
+    """
+    return {
+        "preprocessing_version": PREPROCESSING_VERSION,
+        "pymupdf_version": version("pymupdf"),
+        "pymupdf4llm_version": version("pymupdf4llm"),
+    }
 
 
 @contextmanager

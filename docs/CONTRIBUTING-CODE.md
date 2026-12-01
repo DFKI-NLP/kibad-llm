@@ -12,6 +12,7 @@
     - [Guidelines](#guidelines)
     - [Google-style docstring guidelines](#google-style-docstring-guidelines)
     - [Linking](#linking)
+- [Changing the PDF conversion](#changing-the-pdf-conversion)
 - [Changing dependencies](#changing-dependencies)
     - [Adding dependencies](#adding-dependencies)
     - [Updating dependencies](#updating-dependencies)
@@ -199,6 +200,21 @@ From there, the first dot refers to the class, the second to the directory, and 
 ______________________________________________________________________
 
 Relative links can help with readability/ saving space, but can also be a lot more complex to get perfectly functional.
+
+## Changing the PDF conversion
+
+The Markdown passed to the extractors is produced by the PDF readers in
+[preprocessing.py](/src/kibad_llm/preprocessing.py) and depends on the installed `pymupdf` and `pymupdf4llm`
+versions. Every prediction row records these as `preprocessing_version`, `pymupdf_version` and
+`pymupdf4llm_version`, next to the `text_hash` of the Markdown.
+
+- If you change the output of a PDF reader, increment `PREPROCESSING_VERSION` and add an entry to its history
+    comment. This also invalidates the cached PDF conversion.
+- If you change the reader code or upgrade `pymupdf`/`pymupdf4llm`, the processed texts in
+    `data/results/data/processed/faktencheck` (used e.g. by the prediction dashboard when a predictions file
+    does not contain the texts) may be outdated. Regenerate them in a follow-up PR to the results repository by
+    running `kibad_llm.predict` with `extractor.llm=null store_text_in_predictions=true` on the respective PDF
+    directories (see [#566](https://github.com/DFKI-NLP/kibad-llm/pull/566) for the exact commands).
 
 ## Changing dependencies
 

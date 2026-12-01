@@ -31,7 +31,7 @@ from omegaconf import DictConfig, OmegaConf
 from omegaconf.errors import OmegaConfBaseException
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
-from kibad_llm.preprocessing import PREPROCESSING_VERSION
+from kibad_llm.preprocessing import get_preprocessing_info
 from kibad_llm.utils.datasets import wrap_map_func
 
 # This needs to be incremented when the format of the prediction results changes in a non-backwards-compatible
@@ -127,8 +127,9 @@ def convert_pdfs_to_markdown(
     The default `datasets` fingerprint references module-level functions (like the PDF readers in
     `kibad_llm.preprocessing`) only by name, so it does not change when their implementation changes.
     Therefore, the fingerprint is computed explicitly and includes
-    `kibad_llm.preprocessing.PREPROCESSING_VERSION`, which invalidates Markdown cached by an older
-    reader implementation.
+    `kibad_llm.preprocessing.get_preprocessing_info` (the reader revision `PREPROCESSING_VERSION` and
+    the `pymupdf`/`pymupdf4llm` versions), which invalidates Markdown cached by an older reader
+    implementation or library version.
 
     Args:
         dataset: Dataset with a `file_name` column.
@@ -146,7 +147,7 @@ def convert_pdfs_to_markdown(
             "previous_fingerprint": dataset._fingerprint,
             "function": pdf_reader_wrapped,
             "fn_kwargs": fn_kwargs,
-            "preprocessing_version": PREPROCESSING_VERSION,
+            "preprocessing_info": get_preprocessing_info(),
         }
     )
     return dataset.map(
@@ -244,6 +245,11 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     del extractor
 
     dataset = dataset.add_column("text_hash", text_hashes)
+    # save what produced the text, so that externally supplied texts (e.g. processed texts in the results
+    # repo) can be checked for being produced by the same reader revision and library versions
+    preprocessing_info = get_preprocessing_info()
+    for key, value in preprocessing_info.items():
+        dataset = dataset.add_column(key, [value] * len(dataset))
     if not cfg.get("store_text_in_predictions", True):
         dataset = dataset.remove_columns("text")
 
@@ -259,6 +265,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
         "time_extraction": t_delta_extraction,
         "time_start": int(time_start),
         "time_end": int(time.time()),
+        **preprocessing_info,
         **git_info,
     }
     # if running on a SLURM cluster, also log the job ID for easier tracking

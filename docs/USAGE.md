@@ -164,6 +164,8 @@ This will process all PDF files in `pdf_directory` and save the result in a JSON
 
 Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
 
+Each row also records what produced the Markdown: `preprocessing_version` (the PDF reader revision, see `PREPROCESSING_VERSION` in [preprocessing.py](/src/kibad_llm/preprocessing.py)), `pymupdf_version` and `pymupdf4llm_version`. The same keys are logged in the run metadata. If any of these differ from the values in externally supplied Markdown (e.g. the processed texts in `data/results/data/processed/faktencheck`), the texts may differ, see [Changing the PDF conversion](CONTRIBUTING-CODE.md#changing-the-pdf-conversion).
+
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
 **NOTE:** If you plan on using OpenAI API models such as 'gpt_5' or access-restricted Huggingface models such as
