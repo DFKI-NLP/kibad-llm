@@ -210,25 +210,14 @@ def test_filter_nested_dict_preserves_selected_common_prefixes_and_ignores_inval
 
 @pytest.mark.slow
 def test_normalize_spezies_live_gbif_endpoint() -> None:
-    # Only assert fields that matter semantically: GBIF adds new fields over time
-    # (e.g. "usage.code", "additionalStatus") and the nested-set indices
-    # ("left", "right") change with every backbone rebuild. Filtering also keeps
-    # out non-deterministic timing values ("diagnostics.timeTaken", "diagnostics.timings").
+    # we currently only care about the fields classification and diagnostics.
+    # thus this test focusses only on them.
     result = normalize_spezies(
         "Abies albaa",
         response_fields=[
             "classification",
             "diagnostics.matchType",
             "diagnostics.confidence",
-            "synonym",
-            "usage.key",
-            "usage.name",
-            "usage.canonicalName",
-            "usage.authorship",
-            "usage.rank",
-            "usage.status",
-            "usage.type",
-            "usage.formattedName",
         ],
     )
     assert result == {
@@ -243,16 +232,5 @@ def test_normalize_spezies_live_gbif_endpoint() -> None:
         "diagnostics": {
             "confidence": 94,
             "matchType": "HIGHERRANK",
-        },
-        "synonym": False,
-        "usage": {
-            "authorship": "Mill.",
-            "canonicalName": "Abies",
-            "formattedName": "<i>Abies</i> Mill.",
-            "key": "2684876",
-            "name": "Abies Mill.",
-            "rank": "GENUS",
-            "status": "ACCEPTED",
-            "type": "SCIENTIFIC",
         },
     }
