@@ -40,6 +40,7 @@ default_permissions = "document"
 approval_policy = "never"
 web_search = "disabled"
 model_reasoning_effort = {reasoning_effort}
+model_reasoning_summary = "concise"
 [shell_environment_policy]
 inherit = "none"
 [features]
@@ -197,10 +198,31 @@ class Codex(LLM):
         request.input_artifacts = input_artifacts
         return request
 
-    def get_reasoning_from_chat_response(self, response: ChatResponse) -> None:
-        """Return unavailable reasoning and warn once without raising an extraction error."""
-        warn_once("Codex does not return reasoning content.")
-        return None
+    def get_reasoning_from_chat_response(self, response: ChatResponse) -> str | None:
+        """Return the reasoning summaries emitted by the Codex CLI.
+
+        Args:
+            response: Codex response whose raw value contains the CLI's JSONL event stream.
+
+        Returns:
+            Completed reasoning summaries in event order, or None when no summary is available.
+        """
+        raw = response.raw
+        if raw is None:
+            return None
+
+        summaries: list[str] = []
+        for line in StringIO(raw):
+            event = json.loads(line)
+            if event.get("type") != "item.completed":
+                continue
+            item = event["item"]
+            if item["type"] != "reasoning":
+                continue
+            summary = item["text"]
+            if summary.strip():
+                summaries.append(summary)
+        return "\n\n".join(summaries) or None
 
     def call_llm_chat_with_guided_decoding(
         self,
