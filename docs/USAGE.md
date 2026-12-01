@@ -215,7 +215,7 @@ The preset stages the source Markdown and the evidence-adjusted JSON Schema as f
 
 The preset sets `extractor.use_guided_decoding=false`. Note that, per default, the extractor validates the response after inference (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
 
-The backend requests concise reasoning summaries from Codex. With `extractor.return_reasoning=true`, completed summaries are saved in `reasoning_content` in the order the CLI emits them. If the CLI emits no summary, `reasoning_content` is `null`.
+Set `extractor.llm.reasoning_summary` to choose the summary detail Codex requests. It defaults to `concise`. With `extractor.return_reasoning=true`, completed summaries are saved in `reasoning_content` in the order the CLI emits them. If the CLI emits no summary, `reasoning_content` is `null`.
 
 Each call launches a fresh ephemeral Codex process in a document workspace. Shell commands have a restricted filesystem profile and no network access. Web search, apps, and plugins are disabled. The backend checks workspace access before inference. If sandboxing is unavailable, the extraction records an error. Use a job-local Hydra run directory on shared filesystems to keep temporary runtime state off shared storage.
 

@@ -281,7 +281,16 @@ def test_unsupported_preset_options_use_existing_error_result(
     ],
 )
 @pytest.mark.parametrize("invalid_json", [False, True])
-def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, usage, invalid_json):
+@pytest.mark.parametrize(
+    ("summary_overrides", "expected_summary"),
+    [
+        ([], "concise"),
+        (["extractor.llm.reasoning_summary=detailed"], "detailed"),
+    ],
+)
+def test_file_backed_preset_stages_document_and_schema(
+    tmp_path, monkeypatch, usage, invalid_json, summary_overrides, expected_summary
+):
     """Stage the preset's inputs and retain reasoning and usage when JSON parsing fails."""
     cfg = cfg_global(
         out_dir=tmp_path,
@@ -290,9 +299,11 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
             "extractor.return_messages=true",
             "extractor.return_messages_formatted=true",
             "+extractor.truncate_user_message_formatted=null",
+            *summary_overrides,
         ],
     )
     assert cfg.extractor.llm.reasoning_effort == "high"
+    assert cfg.extractor.llm.reasoning_summary == expected_summary
     assert cfg.extractor.llm.timeout == 600
 
     quote = "Untersucht wurden Wälder."
@@ -315,7 +326,7 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
         else:
             assert schema_text not in kwargs["input"]
             config = (cwd.parent / "state" / "config.toml").read_text(encoding="utf-8")
-            assert 'model_reasoning_summary = "concise"' in config.splitlines()
+            assert f'model_reasoning_summary = "{expected_summary}"' in config.splitlines()
             final = Path(args[args.index("--output-last-message") + 1])
             final.write_text(
                 "invalid JSON" if invalid_json else json.dumps(answer), encoding="utf-8"
