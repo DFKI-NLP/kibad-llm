@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 import json
 import os
+from pathlib import Path
 
 from hydra.core.global_hydra import GlobalHydra
 from hydra.core.hydra_config import HydraConfig
@@ -26,6 +27,27 @@ AVAILABLE_METRICS = [
 PREDICTIONS_FILE = PROJ_ROOT / "tests" / "fixtures" / "evaluation" / "predictions.jsonl"
 
 
+def _write_usage_predictions(directory: Path) -> Path:
+    """Write saved usage for a failed prediction and a multi-request prediction."""
+    predictions_file = directory / "predictions.jsonl"
+    rows = [
+        {
+            "file_name": "simple.pdf",
+            "backend_metadata": {"usage": {"input_tokens": 9, "cached_input_tokens": 0}},
+            "errors": ["Invalid prediction"],
+        },
+        {
+            "file_name": "chunking.pdf",
+            "backend_metadata_list": [
+                {"usage": {"input_tokens": 12, "input_tokens_details": {"cached_tokens": 3}}},
+                None,
+            ],
+        },
+    ]
+    predictions_file.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return predictions_file
+
+
 @pytest.fixture(scope="function", params=AVAILABLE_METRICS)
 def metric_name(request: pytest.FixtureRequest) -> str:
     """Return one metric config name for the parametrized evaluation tests."""
@@ -44,24 +66,7 @@ def cfg_evaluate(tmp_path, metric_name) -> Iterator[DictConfig]:
         overrides.append("dataset=predictions_only")
     elif metric_name == "prediction_usage":
         overrides = ["experiment/evaluate=prediction_usage"]
-        predictions_file = tmp_path / "predictions.jsonl"
-        rows = [
-            {
-                "file_name": "simple.pdf",
-                "backend_metadata": {"usage": {"input_tokens": 9, "cached_input_tokens": 0}},
-                "errors": ["Invalid prediction"],
-            },
-            {
-                "file_name": "chunking.pdf",
-                "backend_metadata_list": [
-                    {"usage": {"input_tokens": 12, "input_tokens_details": {"cached_tokens": 3}}},
-                    None,
-                ],
-            },
-        ]
-        predictions_file.write_text(
-            "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
-        )
+        predictions_file = _write_usage_predictions(tmp_path)
     cfg = cfg_global(out_dir=tmp_path, config_name="evaluate.yaml", overrides=overrides)
 
     with open_dict(cfg):
