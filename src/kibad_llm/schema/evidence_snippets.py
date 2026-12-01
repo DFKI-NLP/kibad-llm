@@ -18,12 +18,18 @@ Classes:
     ChunkEvidence: Model output for one chunk: updated notes and the findings of the chunk.
     FindingGroup: Findings from different chunks or sections that describe the same result.
     FindingAggregation: Model output of the aggregation step: groups of findings.
+    ComparisonFinding: An evidence finding that also states what was compared and what was measured.
+    ChunkEvidenceWithComparison: Like `ChunkEvidence`, but with `ComparisonFinding` entries.
+    FindingRoleEnum: How central a group of findings is to the study.
+    FindingGroupWithRole: A finding group with its role in the study.
+    FindingAggregationWithRoles: Like `FindingAggregation`, but with `FindingGroupWithRole` entries.
     JudgeVerdictEnum: Whether a candidate snippet supports a gold entry.
     ResultAgreementEnum: Whether the result in a candidate agrees with the gold entry.
     SnippetJudgement: Judgement of one candidate against one gold entry.
     SnippetJudgeOutput: Judge output for one gold entry and a batch of candidates.
 
 Attributes:
+    COMPARISON_FIELDS: Fields that [`ComparisonFinding`][.ComparisonFinding] adds to a finding.
     NOTES_LABELS: German labels for the fields of [`StudyNotes`][.StudyNotes], used when rendering notes.
     RENDER_TEXTS: German texts used when rendering notes, findings and gold entries for the model (snippet pass,
         aggregation step, label pass and judge). Kept here, next to the field descriptions, so that all German
@@ -207,6 +213,88 @@ class FindingAggregation(BaseModel):
     )
 
 
+class ComparisonFinding(EvidenceFinding):
+    """Ein relevantes Ergebnis im aktuellen Textausschnitt, markiert durch wörtliche Zitate, mit Angaben dazu, was
+    womit verglichen und was gemessen wurde."""
+
+    explanatory_variable: str = Field(
+        ...,
+        description=(
+            "Erklärende Größe der Auswertung (Faktor bzw. Gradient), so genau wie möglich, z.B. 'Mischung vs. "
+            "Reinbestand', 'Baumartenreichtum (1 bis 6 Arten)' oder 'Herkunft (Provenienz) derselben Art'."
+        ),
+    )
+    compared_levels: str = Field(
+        ...,
+        description=(
+            "Verglichene Stufen bzw. Varianten und wofür sie stehen (z.B. Arten, Sorten, Herkünfte, Bestandestypen). "
+            "Abkürzungen mit Hilfe der Notizen auflösen. Leer lassen, wenn nicht erkennbar."
+        ),
+    )
+    response_variable: str = Field(
+        ...,
+        description="Gemessene Zielgröße, wie sie in der Studie heißt.",
+    )
+    response_is_endpoint: bool = Field(
+        ...,
+        description=(
+            "true, wenn die Zielgröße selbst die gesuchte Größe ist oder sie unmittelbar misst; false, wenn sie nur "
+            "ein Mechanismus, eine Begleitgröße oder eine Standortbedingung ist."
+        ),
+    )
+
+
+class ChunkEvidenceWithComparison(BaseModel):
+    """Ergebnis für einen Textausschnitt: aktualisierte Notizen und die relevanten Ergebnisse des Ausschnitts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    notes: StudyNotes = Field(
+        ...,
+        description=(
+            "Aktualisierte Notizen zum gesamten Dokument: alle bisherigen Informationen, ergänzt um neue "
+            "Informationen aus dem aktuellen Textausschnitt. Auf Deutsch; Fachbegriffe und Artnamen wie im Original."
+        ),
+    )
+    findings: list[ComparisonFinding] = Field(
+        ...,
+        description="Relevante Ergebnisse im aktuellen Textausschnitt; leere Liste, wenn es keine gibt.",
+    )
+
+
+class FindingRoleEnum(str, Enum):
+    """main: beantwortet die Hauptfrage der Studie, steht meist in Titel, Abstract oder Fazit; secondary: eigenes
+    Ergebnis zum Suchauftrag, aber nicht die Hauptfrage; supporting: Mechanismus, Begleitgröße, Standortbedingung
+    oder Einzelwert zu einem anderen Ergebnis."""
+
+    MAIN = "main"
+    SECONDARY = "secondary"
+    SUPPORTING = "supporting"
+
+
+class FindingGroupWithRole(FindingGroup):
+    """Gruppe von Textstellen, die dasselbe Ergebnis beschreiben, mit ihrer Bedeutung für die Studie."""
+
+    role: FindingRoleEnum = Field(
+        ...,
+        description=(
+            "Bedeutung des Ergebnisses für die Studie, gemessen an Titel und Abstract. Die meisten Studien haben nur "
+            "wenige Hauptergebnisse."
+        ),
+    )
+
+
+class FindingAggregationWithRoles(BaseModel):
+    """Zusammenfassung der Textstellen eines Dokuments zu Gruppen, die jeweils ein Ergebnis beschreiben."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    groups: list[FindingGroupWithRole] = Field(
+        ...,
+        description="Eine Gruppe pro Ergebnis. Jede ID kommt in genau einer Gruppe vor.",
+    )
+
+
 class JudgeVerdictEnum(str, Enum):
     """match: belegt dieselbe Information; partial: belegt sie teilweise; no_match: belegt sie nicht."""
 
@@ -257,6 +345,13 @@ class SnippetJudgeOutput(BaseModel):
     )
 
 
+COMPARISON_FIELDS = (
+    "explanatory_variable",
+    "compared_levels",
+    "response_variable",
+    "response_is_endpoint",
+)
+
 NOTES_LABELS = {
     "document_language": "Sprache",
     "study_topic": "Thema",
@@ -287,6 +382,21 @@ RENDER_TEXTS = {
     "snippets": "Auszug aus der Studie",
     "quotes": "Zitate",
     "quotes_unlocated": "Zitate (nicht im Text gefunden)",
+    "role": "Bedeutung für die Studie",
+    "role_main": "Hauptergebnis",
+    "role_secondary": "weiteres Ergebnis",
+    "role_supporting": "Mechanismus, Begleitgröße oder Einzelwert",
+    "mentions": "Anzahl der Textstellen",
+    "summary_not_quotable": "Zusammenfassung des Modells (nicht zitieren)",
+    "explanatory_variable": "Erklärende Größe",
+    "compared_levels": "Verglichene Varianten",
+    "response_variable": "Zielgröße",
+    "response_is_endpoint": "Zielgröße unmittelbar gemessen",
+    "yes": "ja",
+    "no": "nein",
+    "shown_above": "(Auszug steht bereits oben.)",
+    "instructions_heading": "Hinweise zu diesem Dokument",
+    "document_head_heading": "Titel und Abstract (Originaltext vom Anfang der Studie)",
     # document headers
     "evidence_document_header": (
         "Dieses Dokument fasst eine wissenschaftliche Studie zusammen. Es enthält automatisch erstellte Notizen zur "

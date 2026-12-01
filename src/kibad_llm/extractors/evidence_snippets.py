@@ -8,7 +8,7 @@ Classes:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 import logging
 from typing import Any
 
@@ -17,6 +17,7 @@ from tqdm import tqdm
 from kibad_llm.llms.request import prefill_template_fields
 from kibad_llm.schema.evidence_snippets import RENDER_TEXTS
 
+from .aggregation_utils import aggregate_single_majority_vote_multi_union
 from .base import SingleExtractionResult, extract_from_text_lenient
 from .chunking import _document_chunk_iterator
 from .chunking_utils import tokenizers as tokenizer_lib
@@ -24,9 +25,12 @@ from .snippets import (
     CompactText,
     aggregate_finding_cards,
     build_finding_card,
+    document_head,
     render_aggregation_document,
     render_evidence_document,
+    render_label_document,
     render_notes,
+    sort_cards_by_role,
 )
 
 logger = logging.getLogger(__name__)
@@ -48,6 +52,11 @@ SNIPPET_PASS_SHARED_KWARGS = (
 NOTES_KEY = "study_notes"
 FINDINGS_KEY = "evidence_findings"
 RAW_FINDINGS_KEY = "evidence_findings_raw"
+CALL_NAMES_KEY = "call_names_list"
+LABELS_KEY_PREFIX = "labels_"
+
+# Ways to label the same findings; see the `label_variants` attribute of the extractor.
+LABEL_VARIANTS = ("evidence", "document", "head_only", "per_group")
 
 
 def _resolve_ref(schema: Mapping[str, Any], node: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -146,8 +155,20 @@ class EvidenceSnippetExtractor:
         aggregation_schema: JSON schema of the aggregation output (see
             [`FindingAggregation`][kibad_llm.schema.evidence_snippets.FindingAggregation]).
         label_pass: Whether to run the final label pass.
+        label_variants: Ways to label the findings of a document, run one after the other on the same findings, so
+            that they can be compared within one run. The labels of the first one are the main output. Possible values:
+            `evidence` (default): one call on the notes and all merged findings. `document`: one call on the title and
+            abstract, the notes and the merged findings ordered by role, with every passage shown once. `head_only`:
+            one call on the title and abstract only, as a control for what the findings add. `per_group`: one call per
+            important finding (with title, abstract and notes), whose labels are united.
+        label_instructions: Hints shown at the beginning of the `document`, `head_only` and `per_group` label
+            documents.
+        document_head_chars: Maximum length of the title and abstract region (see
+            [`document_head`][kibad_llm.extractors.snippets.document_head]), shown in the aggregation step and in the
+            label variants other than `evidence`. 0 disables it.
+        max_label_groups: Maximum number of findings per document that `per_group` labels.
         return_as_list: Fields of the per-call results to return as lists, one entry per LLM call
-            (all chunk calls in order, then the aggregation call and the label call if they ran).
+            (all chunk calls in order, then the aggregation call and the label calls if they ran).
         tokenizer: Tokenizer used for chunking.
         max_char_buffer: Maximum chunk size in characters.
         min_snippet_chars: Target minimum snippet length in characters.
@@ -169,6 +190,10 @@ class EvidenceSnippetExtractor:
         aggregation_prompt_template: dict[str, Any] | None = None,
         aggregation_schema: dict[str, Any] | None = None,
         label_pass: bool = True,
+        label_variants: Sequence[str] = ("evidence",),
+        label_instructions: str = "",
+        document_head_chars: int = 0,
+        max_label_groups: int = 4,
         return_as_list: list[str] | None = None,
         tokenizer: tokenizer_lib.Tokenizer | None = None,
         max_char_buffer: int = 20000,
@@ -188,6 +213,10 @@ class EvidenceSnippetExtractor:
             aggregation_prompt_template: Prompt template of the aggregation call.
             aggregation_schema: JSON schema of the aggregation output.
             label_pass: Whether to run the final label pass.
+            label_variants: Ways to label the findings (see the class attributes); the first is the main output.
+            label_instructions: Hints shown in the label documents other than `evidence`.
+            document_head_chars: Maximum length of the title and abstract region; 0 disables it.
+            max_label_groups: Maximum number of findings that `per_group` labels.
             return_as_list: Fields of the per-call results to return as lists.
             tokenizer: Tokenizer used for chunking.
             max_char_buffer: Maximum chunk size in characters.
@@ -201,8 +230,8 @@ class EvidenceSnippetExtractor:
                 [`extract_from_text_lenient`][kibad_llm.extractors.base.extract_from_text_lenient].
 
         Raises:
-            ValueError: If the snippet sizes are inconsistent, or aggregation is enabled without its prompt
-                template or schema.
+            ValueError: If the snippet sizes are inconsistent, aggregation is enabled without its prompt
+                template or schema, or the label variants are empty, unknown, repeated or lack a setting they need.
         """
         if not 0 < min_snippet_chars <= max_snippet_chars:
             raise ValueError(
@@ -215,6 +244,19 @@ class EvidenceSnippetExtractor:
             raise ValueError(
                 "aggregate_findings requires aggregation_prompt_template and aggregation_schema."
             )
+        variants = list(label_variants)
+        if (
+            not variants
+            or len(set(variants)) != len(variants)
+            or not set(variants) <= set(LABEL_VARIANTS)
+        ):
+            raise ValueError(
+                f"Expected unique label_variants from {LABEL_VARIANTS}, got {variants}."
+            )
+        if "head_only" in variants and document_head_chars <= 0:
+            raise ValueError("The label variant head_only requires document_head_chars > 0.")
+        if "per_group" in variants and max_label_groups <= 0:
+            raise ValueError("The label variant per_group requires max_label_groups > 0.")
         self.snippet_prompt_template = snippet_prompt_template
         self.snippet_schema = snippet_schema
         self.snippet_task_description = snippet_task_description
@@ -222,6 +264,10 @@ class EvidenceSnippetExtractor:
         self.aggregation_prompt_template = aggregation_prompt_template
         self.aggregation_schema = aggregation_schema
         self.label_pass = label_pass
+        self.label_variants = variants
+        self.label_instructions = label_instructions
+        self.document_head_chars = document_head_chars
+        self.max_label_groups = max_label_groups
         self.return_as_list = return_as_list or []
         self.tokenizer = tokenizer
         self.max_char_buffer = max_char_buffer
@@ -248,7 +294,8 @@ class EvidenceSnippetExtractor:
             aggregated finding cards (located findings only) at `evidence_findings` and the per-chunk finding
             cards (including unlocated ones) at `evidence_findings_raw`. The running notes after each chunk are
             returned at `study_notes_list`. For each field in `return_as_list`, `"{field}_list"` holds one entry
-            per LLM call.
+            per LLM call; `call_names_list` names these calls. If there are several label variants, the labels of
+            each are also returned at `labels_{variant}`, with the same format as the labels in `structured`.
         """
         text = kwargs.pop("text", None)
         if text is None:
@@ -271,6 +318,8 @@ class EvidenceSnippetExtractor:
         notes_list: list[dict[str, Any]] = []
         cards: list[dict[str, Any]] = []
         calls: list[SingleExtractionResult] = []
+        call_names: list[str] = []
+        head = document_head(text, self.document_head_chars)
 
         chunk_iterator: Any = enumerate(chunks)
         if self.verbose:
@@ -300,6 +349,7 @@ class EvidenceSnippetExtractor:
                 character_end=chunk_end,
             )
             calls.append(result)
+            call_names.append(f"chunk_{i}")
 
             structured = result.structured if isinstance(result.structured, Mapping) else {}
             notes = _update_notes(notes, structured.get("notes"))
@@ -322,8 +372,14 @@ class EvidenceSnippetExtractor:
                     )
                 )
 
-        aggregated = self._aggregate(notes, cards, text, text_id, snippet_kwargs, calls)
-        labels = self._label_pass(notes, aggregated, text_id, combined_kwargs, calls)
+        aggregated = self._aggregate(notes, cards, text, head, text_id, snippet_kwargs, calls)
+        call_names += ["aggregation"] * (len(calls) - len(call_names))
+        labels_by_variant: dict[str, dict[str, Any]] = {}
+        for variant in self.label_variants:
+            labels_by_variant[variant] = self._label_pass(
+                variant, notes, aggregated, text, head, text_id, combined_kwargs, calls, call_names
+            )
+        labels = labels_by_variant[self.label_variants[0]]
 
         result_dict: dict[str, Any] = {
             "structured": {
@@ -333,7 +389,11 @@ class EvidenceSnippetExtractor:
                 RAW_FINDINGS_KEY: cards,
             },
             f"{NOTES_KEY}_list": notes_list,
+            CALL_NAMES_KEY: call_names,
         }
+        if len(self.label_variants) > 1:
+            for variant, variant_labels in labels_by_variant.items():
+                result_dict[f"{LABELS_KEY_PREFIX}{variant}"] = variant_labels
         for field in self.return_as_list:
             result_dict[f"{field}_list"] = [call.get(field, None) for call in calls]
         return result_dict
@@ -343,6 +403,7 @@ class EvidenceSnippetExtractor:
         notes: dict[str, Any],
         cards: list[dict[str, Any]],
         text: str,
+        head: str,
         text_id: str,
         snippet_kwargs: dict[str, Any],
         calls: list[SingleExtractionResult],
@@ -356,6 +417,7 @@ class EvidenceSnippetExtractor:
             notes: Final running notes.
             cards: Per-chunk finding cards.
             text: Full document text.
+            head: Title and abstract of the document (may be empty).
             text_id: Document id for logging.
             snippet_kwargs: Keyword arguments shared with the snippet pass (e.g. `llm`).
             calls: Results of all LLM calls so far; extended in place.
@@ -371,7 +433,7 @@ class EvidenceSnippetExtractor:
             and len(located_cards) >= 2
         ):
             result = extract_from_text_lenient(
-                text=render_aggregation_document(notes, located_cards),
+                text=render_aggregation_document(notes, located_cards, head=head),
                 text_id=f"{text_id}_aggregation",
                 prompt_template=prefill_template_fields(
                     self.aggregation_prompt_template,
@@ -387,29 +449,78 @@ class EvidenceSnippetExtractor:
             located_cards, groups, text=text, merge_gap=self.snippet_merge_gap
         )
 
-    def _label_pass(
+    def _label_documents(
         self,
+        variant: str,
         notes: dict[str, Any],
         cards: list[dict[str, Any]],
+        text: str,
+        head: str,
+    ) -> dict[str, str]:
+        """Render the documents that a label variant sends to the model.
+
+        Args:
+            variant: Label variant.
+            notes: Final running notes.
+            cards: Located aggregated finding cards (not empty).
+            text: Full document text.
+            head: Title and abstract of the document.
+
+        Returns:
+            The documents by call name. `per_group` has one per finding: the main results first, filled up with
+            secondary and then supporting ones up to `max_label_groups`; all others have exactly one.
+        """
+        if variant == "evidence":
+            return {"label_evidence": render_evidence_document(notes, cards)}
+
+        def _render(shown_notes: dict[str, Any] | None, shown_cards: list[Any]) -> str:
+            return render_label_document(
+                shown_notes,
+                shown_cards,
+                text=text,
+                head=head,
+                instructions=self.label_instructions,
+            )
+
+        if variant == "head_only":
+            return {"label_head_only": _render(None, [])}
+        if variant == "per_group":
+            selected = sort_cards_by_role(cards)[: self.max_label_groups]
+            return {f"label_per_group_{card['id']}": _render(notes, [card]) for card in selected}
+        return {"label_document": _render(notes, list(cards))}
+
+    def _label_pass(
+        self,
+        variant: str,
+        notes: dict[str, Any],
+        cards: list[dict[str, Any]],
+        text: str,
+        head: str,
         text_id: str,
         combined_kwargs: dict[str, Any],
         calls: list[SingleExtractionResult],
+        call_names: list[str],
     ) -> dict[str, Any]:
-        """Derive schema labels from the notes and the aggregated findings.
+        """Derive schema labels from the notes and the aggregated findings with one label variant.
 
-        The pass is skipped if it is disabled or no finding could be located. Its call result is
-        appended to `calls`.
+        The pass is skipped if it is disabled or no finding could be located, for all variants alike, so that they
+        stay comparable. Its call results are appended to `calls` and named in `call_names`.
 
         Args:
+            variant: Label variant.
             notes: Final running notes.
             cards: Aggregated finding cards.
+            text: Full document text.
+            head: Title and abstract of the document.
             text_id: Document id for logging.
-            combined_kwargs: Keyword arguments for the label call.
+            combined_kwargs: Keyword arguments for the label calls.
             calls: Results of all LLM calls so far; extended in place.
+            call_names: Names of all LLM calls so far; extended in place.
 
         Returns:
             The label pass output. To keep the output format identical for all documents, every top-level
-            property of the label schema is present, set to None if the pass did not run or failed.
+            property of the label schema is present, set to None if the pass did not run or failed. The outputs of
+            several calls are united (lists) or decided by majority (other values).
         """
         schema = combined_kwargs.get("schema")
         properties: Mapping[str, Any] = (
@@ -421,11 +532,21 @@ class EvidenceSnippetExtractor:
         if not self.label_pass or not located_cards:
             return labels
 
-        evidence_document = render_evidence_document(notes, located_cards)
-        result = extract_from_text_lenient(
-            text=evidence_document, text_id=f"{text_id}_labels", **combined_kwargs
-        )
-        calls.append(result)
-        if isinstance(result.structured, Mapping):
-            labels.update(result.structured)
+        outputs: list[dict[str, Any] | None] = []
+        documents = self._label_documents(variant, notes, located_cards, text, head)
+        for name, document in documents.items():
+            result = extract_from_text_lenient(
+                text=document, text_id=f"{text_id}_{name}", **combined_kwargs
+            )
+            calls.append(result)
+            call_names.append(name)
+            if isinstance(result.structured, Mapping):
+                outputs.append(dict(result.structured))
+        if len(outputs) == 1:
+            labels.update(outputs[0] or {})
+        elif outputs:
+            labels.update(
+                aggregate_single_majority_vote_multi_union(outputs, skip_type_mismatches=True)
+                or {}
+            )
         return labels

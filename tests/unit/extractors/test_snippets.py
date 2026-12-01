@@ -6,6 +6,7 @@ from kibad_llm.extractors.snippets import (
     CompactText,
     aggregate_finding_cards,
     build_finding_card,
+    document_head,
     expand_span,
     format_value,
     locate_anchor,
@@ -13,7 +14,9 @@ from kibad_llm.extractors.snippets import (
     render_aggregation_document,
     render_evidence_document,
     render_finding_card,
+    render_label_document,
     render_notes,
+    sort_cards_by_role,
 )
 
 TEXT = (
@@ -280,3 +283,134 @@ def test_render_aggregation_document() -> None:
     assert "## F1\nAbschnitt: Results (results)\nAbbildung/Tabelle: Tab. 2" in document
     assert "Ergebnis: finding F1\nKontext: ctx\nZitate:\n- quote F1" in document
     assert "# Title" not in document
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Introduction",
+        "**1. Introduction**",
+        "## **1 | INTRODUCTION**",
+        "Einleitung",
+        "I. INTRODUCTION",
+    ],
+)
+def test_document_head_ends_before_the_introduction(heading: str) -> None:
+    """The head is the text before the introduction heading."""
+    abstract = "# Title\n\n" + "Abstract sentence. " * 60
+    text = f"{abstract}\n\n{heading}\n\nForests are important."
+    assert document_head(text, 6000) == abstract.strip()
+
+
+def test_document_head_falls_back_to_the_first_characters() -> None:
+    """Early headings and the word in running text do not end the head; 0 disables it."""
+    text = "## Introduction\n\n" + "An introduction to forests. " * 100
+    assert document_head(text, 1000) == text[:1000].strip()
+    assert document_head("short", 1000) == "short"
+    assert document_head(text, 0) == ""
+
+
+def _label_card(card_id: str, start: int, end: int, **kwargs) -> dict:
+    """Return an aggregated card with one snippet."""
+    return {
+        "id": card_id,
+        "member_ids": ["F1"],
+        "section": "Results",
+        "section_type": "results",
+        "finding": f"summary {card_id}",
+        "context": "",
+        "snippets": [{"start": start, "end": end, "text": "ignored"}],
+        "located": True,
+        **kwargs,
+    }
+
+
+def test_sort_cards_by_role() -> None:
+    """Main results come first; cards without a role count as secondary and keep their order."""
+    cards = [
+        _label_card("A1", 0, 1, role="supporting"),
+        _label_card("A2", 0, 1),
+        _label_card("A3", 0, 1, role="secondary"),
+        _label_card("A4", 0, 1, role="main"),
+    ]
+    assert [c["id"] for c in sort_cards_by_role(cards)] == ["A4", "A2", "A3", "A1"]
+
+
+def test_render_label_document_shows_passages_once() -> None:
+    """Main results come first, repeated passages are not shown again, comparisons and hints are shown."""
+    head, first, second = "Title and abstract.", "First passage. " * 10, "Second passage. " * 10
+    text = f"{head}\n\n{first}\n\n{second}"
+    start_first, start_second = text.find(first), text.find(second)
+    cards = [
+        _label_card("A1", start_first, len(text), role="secondary"),
+        _label_card(
+            "A2",
+            start_first,
+            start_first + len(first),
+            role="main",
+            explanatory_variable="Herkunft",
+            compared_levels="",
+            response_variable="Biomasse",
+            response_is_endpoint=False,
+        ),
+        _label_card("A3", start_second, start_second + len(second), role="supporting"),
+        _label_card("A4", 0, len(head)),
+    ]
+    document = render_label_document(
+        {"study_topic": "Topic"}, cards, text=text, head=head, instructions="- Hint.\n"
+    )
+    assert document.count(first.strip()) == 1 and document.count(second.strip()) == 1
+    assert document.count(head) == 1
+    assert document.index("Textstelle A2") < document.index("Textstelle A1")
+    assert document.index(head) < document.index("- Thema: Topic")
+    assert "- Hint." in document and "Erklärende Größe: Herkunft" in document
+    assert "Verglichene Varianten" not in document
+    assert "Zielgröße unmittelbar gemessen: nein" in document
+    assert "Bedeutung für die Studie: Hauptergebnis" in document
+    assert "(nicht zitieren): summary A2" in document
+    # A3 and A4 only repeat what was already shown
+    assert document.count("(Auszug steht bereits oben.)") == 2
+
+
+def test_render_label_document_without_cards() -> None:
+    """With only a head, no empty sections are rendered."""
+    document = render_label_document(None, [], text="Head.", head="Head.")
+    assert document.endswith("Head.") and "# Textstellen" not in document
+
+
+def test_aggregate_finding_cards_keeps_comparisons_and_roles() -> None:
+    """Comparison fields are joined and roles kept; unknown roles and ungrouped cards get an empty role."""
+    compact = CompactText(TEXT)
+    cards = [
+        build_finding_card(
+            {
+                "finding": f"finding {i}",
+                "anchors": [anchor],
+                "explanatory_variable": variable,
+                "response_is_endpoint": i == 2,
+            },
+            finding_id=f"F{i}",
+            chunk_index=0,
+            text=TEXT,
+            compact_text=compact,
+            chunk_start=0,
+            chunk_end=len(TEXT),
+        )
+        for i, anchor, variable in (
+            (1, "Mixed stands produced", "mixing"),
+            (2, "Decomposition did not differ between the tree species", "species"),
+            (3, "This held for all sites.", "site"),
+        )
+    ]
+    merged = aggregate_finding_cards(
+        cards,
+        [{"finding_ids": ["F1", "F2"], "finding": "x", "context": "", "role": "main"}],
+        text=TEXT,
+    )
+    by_members = {tuple(c["member_ids"]): c for c in merged}
+    assert by_members[("F1", "F2")]["role"] == "main"
+    assert by_members[("F1", "F2")]["explanatory_variable"] == "mixing | species"
+    assert by_members[("F1", "F2")]["response_is_endpoint"] is True
+    assert by_members[("F3",)]["role"] == ""
+    assert "Erklärende Größe: mixing" in render_aggregation_document(None, cards, head="Abstract.")
+    assert "Abstract." in render_aggregation_document(None, cards, head="Abstract.")

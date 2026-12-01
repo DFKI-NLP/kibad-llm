@@ -1,0 +1,42 @@
+# @package _global_
+
+# Second version of experiment/predict=ecosystemservice_evidence_snippets. Differences:
+#  - Findings state what was compared and what was measured; merged findings have a role (main, secondary, supporting).
+#  - The aggregation step and the label pass see the verbatim title and abstract.
+#  - The label document is ordered by role, shows every passage once, marks summaries as not quotable and has explicit
+#    hints for mixed results.
+#  - The same findings are labelled in several ways (label_variants) to compare them within one run. `structured` has
+#    the labels of the first variant; evaluate another one with, e.g., dataset.predictions.preprocess.key=labels_per_group
+
+# To execute this experiment run:
+# python -m kibad_llm.predict experiment/predict=ecosystemservice_evidence_snippets_v2
+
+defaults:
+  - ecosystemservice_evidence_snippets
+
+extractor:
+  snippet_schema:
+    _target_: kibad_llm.schema.evidence_snippets.ChunkEvidenceWithComparison.model_json_schema
+  aggregation_schema:
+    _target_: kibad_llm.schema.evidence_snippets.FindingAggregationWithRoles.model_json_schema
+
+  # document: main variant; evidence: the label document of the first version, on the new findings;
+  # head_only: title and abstract only (control); per_group: one call per important finding
+  label_variants: [document, evidence, head_only, per_group]
+  document_head_chars: 6000
+  max_label_groups: 3
+
+  label_instructions: |
+    - Das Dokument ist eine Zusammenstellung aus der Studie. Maßgeblich dafür, was die Studie hauptsächlich
+      untersucht, sind Titel und Abstract. Textstellen, falls vorhanden, belegen und präzisieren diese Ergebnisse.
+    - Erfasse vorrangig die Hauptergebnisse der Studie. Ein weiteres Ergebnis erfasst du nur, wenn die Studie es als
+      eigenes Ergebnis zur Fragestellung berichtet. Mechanismen, Begleitgrößen, Standortbedingungen und Einzelwerte
+      sind keine eigenen Beziehungen.
+    - Lasse eine Beziehung nicht allein deshalb weg, weil sich Richtung oder Signifikanz zwischen Arten, Orten,
+      Zeiträumen oder Messgrößen unterscheiden. Gib dann einen Eintrag mit dem Gesamtergebnis an, das die Studie im
+      Abstract oder Fazit nennt. Nennt sie kein Gesamtergebnis, gib den Einfluss an, den die Mehrzahl der Ergebnisse
+      zeigt.
+    - Bestimme die Biodiversitätsfacette aus dem Studiendesign, also daraus, welche Varianten bzw. welcher Gradient
+      verglichen werden, nicht nur aus der Formulierung eines einzelnen Ergebnisses.
+    - Kopiere "evidence_anchor" nur aus Titel, Abstract oder den Auszügen aus der Studie, nie aus den Notizen oder aus
+      einer Zusammenfassung des Modells.

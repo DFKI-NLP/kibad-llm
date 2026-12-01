@@ -20,6 +20,9 @@ Functions:
     render_finding_card: Render a finding card with its snippets as Markdown.
     render_evidence_document: Render notes and finding cards as one Markdown document.
     render_aggregation_document: Render notes and compact finding cards as input for the aggregation step.
+    document_head: Return the title and abstract region of a document.
+    sort_cards_by_role: Order cards by their role in the study, main results first.
+    render_label_document: Render a label-pass document with roles, comparisons and de-duplicated snippets.
 """
 
 from __future__ import annotations
@@ -30,7 +33,11 @@ import re
 from typing import Any
 import unicodedata
 
-from kibad_llm.schema.evidence_snippets import NOTES_LABELS, RENDER_TEXTS
+from kibad_llm.schema.evidence_snippets import (
+    COMPARISON_FIELDS,
+    NOTES_LABELS,
+    RENDER_TEXTS,
+)
 
 from .base import _find_anchor_match_spans
 
@@ -43,6 +50,18 @@ MIN_PARTIAL_WORDS = 6
 _ELLIPSIS_RE = re.compile(r"\[\s*(?:\.\.\.|…)\s*\]|\(\s*(?:\.\.\.|…)\s*\)|\.\.\.|…")
 _PARAGRAPH_BREAK_RE = re.compile(r"\n[ \t]*\n")
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])[\"')\]]*\s+")
+
+# A heading line that starts the introduction, optionally numbered or set in Markdown.
+_INTRODUCTION_RE = re.compile(
+    r"^[ \t#*_]*(?:(?:\d+|[IVX]+)[.)]?)?[ \t#*_|]*(?:introduction|einleitung)[ \t#*_:.]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+# An introduction heading before this offset is ignored (e.g. in a table of contents).
+MIN_DOCUMENT_HEAD_CHARS = 800
+# Shorter remainders of a snippet are not shown again when the rest was already shown in another card.
+MIN_REMAINING_SNIPPET_CHARS = 80
+# Order of the roles in the label document; cards without a known role come after the main results.
+_ROLE_ORDER = {"main": 0, "secondary": 1, "supporting": 2}
 
 # Notes that only steer the chunk-by-chunk reading and are not useful afterwards.
 NOTES_FIELDS_HIDDEN_AFTER_READING = ("current_section", "open_points")
@@ -421,6 +440,9 @@ def build_finding_card(
         value = finding.get(key)
         return value if isinstance(value, str) else ""
 
+    # only present if the snippet schema asks for them
+    comparison = {key: finding[key] for key in COMPARISON_FIELDS if key in finding}
+
     return {
         "id": finding_id,
         "chunk_index": chunk_index,
@@ -432,6 +454,7 @@ def build_finding_card(
         "anchors": anchor_records,
         "snippets": snippets,
         "located": len(snippets) > 0,
+        **comparison,
     }
 
 
@@ -558,6 +581,58 @@ def _unique(values: Sequence[Any]) -> list[str]:
     return list(dict.fromkeys(v for v in values if isinstance(v, str) and v))
 
 
+def _group_details(
+    member_cards: Sequence[Mapping[str, Any]], group: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return the optional fields of an aggregated card: comparison fields and role.
+
+    Nothing is added if neither the members nor the group have these fields, so cards of schemas without them keep
+    their format.
+
+    Args:
+        member_cards: Member cards in text order.
+        group: Group returned by the model (empty for cards in no group).
+
+    Returns:
+        The joined comparison fields if the members have them (`response_is_endpoint` is True if it is True for any
+        member) and the `role` of the group. A card with comparison fields but without a valid role gets an empty role.
+    """
+    details: dict[str, Any] = {}
+    for key in COMPARISON_FIELDS:
+        values = [card[key] for card in member_cards if key in card]
+        if not values:
+            continue
+        if key == "response_is_endpoint":
+            details[key] = any(value is True for value in values)
+        else:
+            details[key] = " | ".join(_unique(values))
+    role = group.get("role")
+    if role in _ROLE_ORDER:
+        details["role"] = role
+    elif details:
+        details["role"] = ""
+    return details
+
+
+def _comparison_lines(card: Mapping[str, Any]) -> list[str]:
+    """Render the comparison fields of a card.
+
+    Args:
+        card: Finding card.
+
+    Returns:
+        One line per non-empty field; empty for cards without comparison fields.
+    """
+    lines = []
+    for key in COMPARISON_FIELDS:
+        value = card.get(key)
+        if isinstance(value, bool):
+            lines.append(f"{RENDER_TEXTS[key]}: {RENDER_TEXTS['yes' if value else 'no']}")
+        elif isinstance(value, str) and value:
+            lines.append(f"{RENDER_TEXTS[key]}: {value}")
+    return lines
+
+
 def aggregate_finding_cards(
     cards: Sequence[Mapping[str, Any]],
     groups: Any,
@@ -568,7 +643,7 @@ def aggregate_finding_cards(
 ) -> list[dict[str, Any]]:
     """Merge finding cards that describe the same result into aggregated cards.
 
-    The groups come from the model (see
+    Comparison fields and roles are kept if the schemas provide them. The groups come from the model (see
     [`FindingAggregation`][kibad_llm.schema.evidence_snippets.FindingAggregation]). Only the summary and context are
     taken from the model; all evidence (anchors and snippets) comes from the member cards, so no new text is added.
     Unknown IDs are ignored, an ID listed in several groups stays in the first one, and cards in no group become
@@ -642,6 +717,7 @@ def aggregate_finding_cards(
                 ],
                 "snippets": snippets,
                 "located": len(snippets) > 0,
+                **_group_details(member_cards, group),
             }
         )
 
@@ -650,7 +726,9 @@ def aggregate_finding_cards(
 
 
 def render_aggregation_document(
-    notes: Mapping[str, Any] | None, cards: Sequence[Mapping[str, Any]]
+    notes: Mapping[str, Any] | None,
+    cards: Sequence[Mapping[str, Any]],
+    head: str = "",
 ) -> str:
     """Render notes and compact finding cards as input for the aggregation step.
 
@@ -659,12 +737,15 @@ def render_aggregation_document(
     Args:
         notes: Final running notes of the document.
         cards: Finding cards as returned by [`build_finding_card`][..build_finding_card].
+        head: Title and abstract of the document, shown before the notes if not empty.
 
     Returns:
         A Markdown document with an explanatory header, the notes and one compact entry per card, in text order.
     """
-    parts = [
-        RENDER_TEXTS["aggregation_document_header"],
+    parts = [RENDER_TEXTS["aggregation_document_header"]]
+    if head:
+        parts += [f"# {RENDER_TEXTS['document_head_heading']}", head]
+    parts += [
         f"# {RENDER_TEXTS['notes_heading']}",
         render_notes(notes, hidden_fields=NOTES_FIELDS_HIDDEN_AFTER_READING),
         f"# {RENDER_TEXTS['cards_heading']}",
@@ -683,7 +764,153 @@ def render_aggregation_document(
         lines.append(f"{RENDER_TEXTS['finding']}: {card.get('finding', '')}")
         if card.get("context"):
             lines.append(f"{RENDER_TEXTS['context']}: {card['context']}")
+        lines.extend(_comparison_lines(card))
         lines.append(f"{RENDER_TEXTS['quotes']}:")
         lines.extend(f"- {anchor.get('text', '')}" for anchor in card.get("anchors") or [])
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
+def document_head(text: str, max_chars: int) -> str:
+    """Return the title and abstract region of a document.
+
+    This is the text before the introduction heading, or the first `max_chars` characters if no such heading is found
+    in that range. Headings that the PDF conversion did not put on their own line are not recognized, so the head may
+    contain the beginning of the introduction.
+
+    Args:
+        text: Full document text.
+        max_chars: Maximum length of the head; 0 returns an empty head.
+
+    Returns:
+        The verbatim head of the document, stripped of surrounding whitespace.
+    """
+    if max_chars <= 0:
+        return ""
+    head = text[:max_chars]
+    # the full text is searched, so that a heading cut off at max_chars cannot match partially
+    for match in _INTRODUCTION_RE.finditer(text):
+        if match.start() >= max_chars:
+            break
+        if match.start() >= MIN_DOCUMENT_HEAD_CHARS:
+            head = text[: match.start()]
+            break
+    return head.strip()
+
+
+def sort_cards_by_role(cards: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Order cards by their role in the study: main results, then secondary, then supporting ones.
+
+    Args:
+        cards: Aggregated cards.
+
+    Returns:
+        The cards, with the original order kept within a role. Cards without a role are treated as secondary.
+    """
+    return sorted(
+        cards, key=lambda card: _ROLE_ORDER.get(card.get("role") or "", _ROLE_ORDER["secondary"])
+    )
+
+
+def _remaining_spans(
+    start: int, end: int, shown: Sequence[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    """Return the parts of a span that were not shown yet.
+
+    Args:
+        start: Span start offset.
+        end: Span end offset (exclusive).
+        shown: Spans that were already shown.
+
+    Returns:
+        The remaining parts in text order, without very short ones. An untouched span is returned as is.
+    """
+    parts = []
+    position = start
+    for shown_start, shown_end in merge_spans(shown, max_gap=0):
+        if shown_end <= position or shown_start >= end:
+            continue
+        if shown_start > position:
+            parts.append((position, shown_start))
+        position = max(position, shown_end)
+    if position < end:
+        parts.append((position, end))
+    if parts == [(start, end)]:
+        return parts
+    return [(s, e) for s, e in parts if e - s >= MIN_REMAINING_SNIPPET_CHARS]
+
+
+def render_label_document(
+    notes: Mapping[str, Any] | None,
+    cards: Sequence[Mapping[str, Any]],
+    *,
+    text: str,
+    head: str = "",
+    instructions: str = "",
+) -> str:
+    """Render a label-pass document that shows which results are central and what was compared.
+
+    In contrast to [`render_evidence_document`][..render_evidence_document], it starts with the verbatim title and
+    abstract, orders the cards by role, states how often each result was found and what was compared, marks the
+    summaries of the model as not quotable, and shows every passage of the text only once.
+
+    Args:
+        notes: Final running notes of the document.
+        cards: Aggregated cards; may be empty (e.g. to label from the head only).
+        text: Full document text, used to slice the passages.
+        head: Title and abstract as returned by [`document_head`][..document_head]. Passages inside it are not
+            repeated.
+        instructions: Task-specific hints shown at the beginning, e.g. how to handle mixed results.
+
+    Returns:
+        A Markdown document. Sections without content are left out.
+    """
+    parts = [RENDER_TEXTS["evidence_document_header"]]
+    if instructions.strip():
+        parts += [f"# {RENDER_TEXTS['instructions_heading']}", instructions.strip()]
+    shown: list[tuple[int, int]] = []
+    if head:
+        parts += [f"# {RENDER_TEXTS['document_head_heading']}", head]
+        head_start = text.find(head)
+        if head_start >= 0:
+            shown.append((head_start, head_start + len(head)))
+    if notes:
+        parts += [
+            f"# {RENDER_TEXTS['notes_heading']}",
+            render_notes(notes, hidden_fields=NOTES_FIELDS_HIDDEN_AFTER_READING),
+        ]
+    if cards:
+        parts.append(f"# {RENDER_TEXTS['cards_heading']}")
+    for card in sort_cards_by_role(cards):
+        lines = [f"## {RENDER_TEXTS['card_title']} {card.get('id', '')}"]
+        role = card.get("role")
+        if role in _ROLE_ORDER:
+            lines.append(f"{RENDER_TEXTS['role']}: {RENDER_TEXTS[f'role_{role}']}")
+        lines.append(f"{RENDER_TEXTS['mentions']}: {len(card.get('member_ids') or [1])}")
+        section = card.get("section") or ""
+        section_type = card.get("section_type") or ""
+        if section or section_type:
+            lines.append(
+                f"{RENDER_TEXTS['section']}: {section}"
+                + (f" ({section_type})" if section_type else "")
+            )
+        if card.get("figure_or_table"):
+            lines.append(f"{RENDER_TEXTS['figure_or_table']}: {card['figure_or_table']}")
+        lines.extend(_comparison_lines(card))
+        if card.get("finding"):
+            lines.append(f"{RENDER_TEXTS['summary_not_quotable']}: {card['finding']}")
+        if card.get("context"):
+            lines.append(f"{RENDER_TEXTS['context_from_document']}: {card['context']}")
+        spans = [
+            span
+            for snippet in card.get("snippets") or []
+            for span in _remaining_spans(snippet["start"], snippet["end"], shown)
+        ]
+        shown.extend((s["start"], s["end"]) for s in card.get("snippets") or [])
+        if spans:
+            lines.append(f"{RENDER_TEXTS['snippets']}:")
+            lines.append("\n\n[...]\n\n".join(text[start:end].strip() for start, end in spans))
+        else:
+            lines.append(RENDER_TEXTS["shown_above"])
         parts.append("\n".join(lines))
     return "\n\n".join(parts)

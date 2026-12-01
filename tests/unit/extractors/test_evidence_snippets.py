@@ -277,3 +277,79 @@ def test_invalid_configuration() -> None:
         _extractor(min_snippet_chars=100, max_snippet_chars=10)
     with pytest.raises(ValueError):
         _extractor(aggregation_prompt_template=None)
+
+
+def test_label_variants_label_the_same_findings() -> None:
+    """All variants run on one set of findings; the first is the main output and per_group unites its calls."""
+    aggregation = {
+        "groups": [
+            {"finding_ids": ["F1"], "finding": "design", "context": "", "role": "supporting"},
+            {"finding_ids": ["F2"], "finding": "biomass", "context": "", "role": "main"},
+        ]
+    }
+    responses = [
+        *_two_findings_responses(),
+        json.dumps(aggregation),
+        *(json.dumps({"trends": [t]}) for t in ("document", "evidence", "head", "g2")),
+        "not json",
+    ]
+    llm = ScriptedLLM(responses)
+    schema = FindingAggregation.model_json_schema()
+    schema["$defs"]["FindingGroup"]["properties"]["role"] = {"type": "string"}
+    result = _extractor(
+        aggregation_schema=schema,
+        label_variants=["document", "evidence", "head_only", "per_group"],
+        label_instructions="Hinweis {x}",
+        document_head_chars=len(FIRST),
+    )(TEXT, "doc", llm=llm)
+
+    assert result["call_names_list"] == [
+        "chunk_0",
+        "chunk_1",
+        "aggregation",
+        "label_document",
+        "label_evidence",
+        "label_head_only",
+        "label_per_group_A2",
+        "label_per_group_A1",
+    ]
+    assert len(llm.calls) == len(result["errors_list"]) == 8
+    assert result["structured"]["trends"] == ["document"]
+    assert result["labels_document"] == {"trends": ["document"]}
+    assert result["labels_evidence"] == {"trends": ["evidence"]}
+    assert result["labels_head_only"] == {"trends": ["head"]}
+    # the failed call of the second group does not lose the labels of the first
+    assert result["labels_per_group"] == {"trends": ["g2"]}
+
+    prompts = [call[-1].content for call in llm.calls[2:]]
+    assert FIRST.strip() in prompts[0]
+    assert all("Hinweis {x}" in prompts[i] for i in (1, 3, 4)) and "Hinweis" not in prompts[2]
+    assert "## Textstelle" not in prompts[3] and SECOND not in prompts[3]
+    assert "Textstelle A2" in prompts[4] and "Textstelle A1" not in prompts[4]
+
+
+def test_label_variants_are_empty_without_findings() -> None:
+    """Without located findings, no variant is run, but all have the usual format."""
+    empty = json.dumps({"notes": _notes(), "findings": []})
+    llm = ScriptedLLM([empty, empty])
+    result = _extractor(label_variants=["document", "head_only"], document_head_chars=50)(
+        TEXT, "doc", llm=llm
+    )
+    assert result["call_names_list"] == ["chunk_0", "chunk_1"]
+    assert result["labels_document"] == result["labels_head_only"] == {"trends": None}
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"label_variants": []},
+        {"label_variants": ["unknown"]},
+        {"label_variants": ["document", "document"]},
+        {"label_variants": ["head_only"]},
+        {"label_variants": ["per_group"], "max_label_groups": 0},
+    ],
+)
+def test_invalid_label_variants(kwargs: dict[str, Any]) -> None:
+    """Empty, unknown, repeated or incompletely configured variants are rejected."""
+    with pytest.raises(ValueError):
+        _extractor(**kwargs)

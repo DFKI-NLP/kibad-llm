@@ -403,6 +403,12 @@ found). Each finding has its section, a summary, context, the anchors (with offs
 `normalized`, `ellipsis`, `partial`, or `null` if not found) and the widened `snippets`. `study_notes_list` shows the
 notes after each chunk.
 
+`experiment/predict=ecosystemservice_evidence_snippets_v2` additionally asks what was compared in each finding, gives
+merged findings a role (main, secondary, supporting) and shows the verbatim title and abstract to the aggregation step
+and the label pass. It labels the same findings in several ways (`extractor.label_variants`), so that they can be
+compared within one run. `structured` contains the labels of the first variant; to evaluate another one, add e.g.
+`dataset.predictions.preprocess.key=labels_per_group`.
+
 The [`SnippetJudgeMetric`](/src/kibad_llm/metrics/snippet_judge.py) compares the snippets with the gold entries,
 including the annotators' free-text columns. For each gold entry, an LLM rates every snippet of the same document as
 `match`, `partial` or `no_match` and says whether the reported result agrees. It reports recall (gold entries with a

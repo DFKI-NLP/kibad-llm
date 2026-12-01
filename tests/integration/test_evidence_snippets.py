@@ -215,3 +215,119 @@ def test_evidence_snippet_experiment(tmp_path, predict_experiment: str) -> None:
     assert "# Gold-Eintrag" in prompt and "## Textstelle A1" in prompt
     assert any(f"- {field}: " in prompt for field in text_fields)
     assert (tmp_path / "judgements.json").exists()
+
+
+class ScriptedV2LLM(LLM):
+    """Answer the calls of the second experiment version with schema-conform responses."""
+
+    def call_llm_chat_with_guided_decoding(self, messages, **kwargs) -> ChatResponse:
+        """Return findings with comparisons, groups with roles, or one relation."""
+        system, user = messages[0].content, messages[-1].content
+        content: dict[str, Any]
+        if "Belegstellen" in system:
+            comparison = {
+                "explanatory_variable": "Wiedervernässung",
+                "compared_levels": "",
+                "response_variable": "THG-Emissionen",
+                "response_is_endpoint": True,
+            }
+            content = {
+                "notes": _notes(),
+                "findings": [
+                    {**_finding(anchor), **comparison}
+                    for anchor in (ANCHOR, SECOND_ANCHOR)
+                    if CompactText.compact(anchor) in CompactText.compact(user)
+                ],
+            }
+        elif "Fasse die Textstellen zu Gruppen zusammen" in system:
+            ids = [line[3:] for line in user.splitlines() if line.startswith("## F")]
+            content = {
+                "groups": [{"finding_ids": ids, "finding": "x", "context": "", "role": "main"}]
+            }
+        else:
+            content = {
+                "ecosystem_service_trends": [
+                    {
+                        key: {"content": value, "evidence_anchor": ANCHOR}
+                        for key, value in {
+                            "Themenkomplex": "Kohlenstoffkreislauf",
+                            "ÖSL": "Zersetzung",
+                            "Biodiv_Facette": "Artidentität",
+                            "Einfluss": "ja",
+                        }.items()
+                    }
+                    | {"Arten": []}
+                ]
+            }
+        return ChatResponse(message=ChatMessage(content=json.dumps(content)))
+
+
+def test_ecosystemservice_evidence_snippets_v2(tmp_path) -> None:
+    """The second version runs with the real configs, can be written for documents with and without findings, and
+    every label variant can be evaluated."""
+    text = json.loads((PROJ_ROOT / "tests/fixtures/markdown/25ABQZIH.pdf.json").read_text())[
+        "text"
+    ]
+    cfg = cfg_global(
+        out_dir=tmp_path,
+        overrides=[
+            "experiment/predict=ecosystemservice_evidence_snippets_v2",
+            "extractor/llm=dry-run",
+        ],
+    )
+    extractor = instantiate(cfg.extractor, _convert_="all")
+    GlobalHydra.instance().clear()
+    gold_key = str(
+        pd.read_csv(PROJ_ROOT / EXPERIMENTS["ecosystemservice_evidence_snippets"][2])["Key"].iloc[
+            0
+        ]
+    )
+    # write the prediction like kibad_llm.predict does
+    dataset = Dataset.from_list(
+        [
+            {"file_name": f"{gold_key}.pdf", "text": text},
+            {"file_name": "no_findings.pdf", "text": "Nothing relevant. " * 50},
+        ]
+    ).map(
+        lambda row: extractor(
+            text=row["text"], text_id=row["file_name"], llm=ScriptedV2LLM(), return_reasoning=False
+        )
+    )
+    prediction_file = tmp_path / "predictions.jsonl"
+    dataset.to_json(prediction_file, force_ascii=False)
+    line, empty = (json.loads(x) for x in prediction_file.read_text().splitlines())
+
+    assert all(errors == [] for errors in line["errors_list"]), line["errors_list"]
+    assert line["call_names_list"][-5:] == [
+        "aggregation",
+        "label_document",
+        "label_evidence",
+        "label_head_only",
+        "label_per_group_A1",
+    ]
+    (card,) = line["structured"]["evidence_findings"]
+    assert card["role"] == "main" and card["explanatory_variable"] == "Wiedervernässung"
+    assert empty["structured"]["ecosystem_service_trends"] is None
+
+    for key in ("structured", *(f"labels_{v}" for v in cfg.extractor.label_variants)):
+        assert line[key]["ecosystem_service_trends"][0]["ÖSL"] == "Zersetzung"
+        eval_cfg = cfg_global(
+            out_dir=tmp_path,
+            config_name="evaluate.yaml",
+            overrides=[
+                "experiment/evaluate=ecosystem_service",
+                f"dataset.predictions.file={prediction_file}",
+                f"dataset.predictions.preprocess.key={key}",
+                "+dataset.allow_missing_predictions=true",
+            ],
+        )
+        data = instantiate(eval_cfg.dataset, _convert_="all")
+        metric = instantiate(eval_cfg.metric, _convert_="all")
+        GlobalHydra.instance().clear()
+        for record_id, example in data.items():
+            metric.update(
+                prediction=example["prediction"],
+                reference=example["reference"],
+                record_id=record_id,
+            )
+        assert metric.compute()["ALL"]["support"] >= 1
