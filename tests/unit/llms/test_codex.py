@@ -185,10 +185,12 @@ def test_extractor_accepts_initial_codex_turn_without_files(tmp_path, monkeypatc
         text_id="fixture",
         prompt_template={"user_message": "Return an empty object."},
         use_guided_decoding=False,
+        return_reasoning=True,
         llm=backend,
     )
     assert result.errors == []
     assert result.structured == {}
+    assert result.reasoning_content is None
 
 
 @pytest.mark.parametrize("filename", ["notes.txt", "../outside.md"])
@@ -279,8 +281,17 @@ def test_unsupported_preset_options_use_existing_error_result(
     ],
 )
 @pytest.mark.parametrize("invalid_json", [False, True])
-def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, usage, invalid_json):
-    """Stage the preset's input files and retain usage when JSON parsing fails."""
+@pytest.mark.parametrize(
+    ("summary_overrides", "expected_summary"),
+    [
+        ([], "concise"),
+        (["extractor.llm.reasoning_summary=detailed"], "detailed"),
+    ],
+)
+def test_file_backed_preset_stages_document_and_schema(
+    tmp_path, monkeypatch, usage, invalid_json, summary_overrides, expected_summary
+):
+    """Stage the preset's inputs and retain reasoning and usage when JSON parsing fails."""
     cfg = cfg_global(
         out_dir=tmp_path,
         overrides=[
@@ -288,9 +299,11 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
             "extractor.return_messages=true",
             "extractor.return_messages_formatted=true",
             "+extractor.truncate_user_message_formatted=null",
+            *summary_overrides,
         ],
     )
     assert cfg.extractor.llm.reasoning_effort == "high"
+    assert cfg.extractor.llm.reasoning_summary == expected_summary
     assert cfg.extractor.llm.timeout == 600
 
     quote = "Untersucht wurden Wälder."
@@ -303,7 +316,7 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
     }
 
     def run_cli(args, *, cwd, **kwargs):
-        """Verify the staged inputs and simulate the CLI's final response and usage."""
+        """Verify the staged inputs and simulate the CLI's output."""
         assert (cwd / "input.md").read_bytes() == document.encode()
         schema_text = (cwd / "schema.json").read_text(encoding="utf-8")
         schema = json.loads(schema_text)
@@ -312,11 +325,41 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
             (cwd / "probe").touch()
         else:
             assert schema_text not in kwargs["input"]
+            config = (cwd.parent / "state" / "config.toml").read_text(encoding="utf-8")
+            assert f'model_reasoning_summary = "{expected_summary}"' in config.splitlines()
             final = Path(args[args.index("--output-last-message") + 1])
             final.write_text(
                 "invalid JSON" if invalid_json else json.dumps(answer), encoding="utf-8"
             )
-            kwargs["stdout"].write(json.dumps({"type": "turn.completed", "usage": usage}) + "\n")
+            events = [
+                {
+                    "type": "item.started",
+                    "item": {"id": "item_0", "type": "reasoning", "text": "Draft summary"},
+                },
+                {
+                    "type": "item.completed",
+                    "item": {"id": "item_0", "type": "reasoning", "text": "Read the source."},
+                },
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_1",
+                        "type": "agent_message",
+                        "text": "Checking evidence.",
+                    },
+                },
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_2",
+                        "type": "reasoning",
+                        "text": "Matched\u2028the habitat.",
+                    },
+                },
+                {"type": "turn.completed", "usage": usage},
+            ]
+            for event in events:
+                kwargs["stdout"].write(json.dumps(event, ensure_ascii=False) + "\n")
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setenv("CODEX_API_KEY", "test")
@@ -333,6 +376,7 @@ def test_file_backed_preset_stages_document_and_schema(tmp_path, monkeypatch, us
         assert result.structured["habitat"] == ["Wald"]
     expected_metadata = {"usage": usage} if usage is not None else None
     assert result.backend_metadata == expected_metadata
+    assert result.reasoning_content == "Read the source.\n\nMatched\u2028the habitat."
     assert "{schema_filename}" in result.messages["system"]
     assert "{document_filename}" in result.messages["user"]
     system = result.messages_formatted["system"]

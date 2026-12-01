@@ -40,6 +40,7 @@ default_permissions = "document"
 approval_policy = "never"
 web_search = "disabled"
 model_reasoning_effort = {reasoning_effort}
+model_reasoning_summary = {reasoning_summary}
 [shell_environment_policy]
 inherit = "none"
 [features]
@@ -107,6 +108,8 @@ class Codex(LLM):
         timeout: float,
         artifact_dir: str,
         executable: str = "codex",
+        *,
+        reasoning_summary: str = "concise",
     ):
         """Configure the Codex CLI.
 
@@ -116,9 +119,11 @@ class Codex(LLM):
             timeout: Time limit for inference in seconds.
             artifact_dir: Directory for run diagnostics and temporary workspaces.
             executable: Codex CLI executable name or path.
+            reasoning_summary: Reasoning summary detail passed to the CLI.
         """
         self.model = model
         self.reasoning_effort = reasoning_effort
+        self.reasoning_summary = reasoning_summary
         self.timeout = timeout
         self.artifact_dir = Path(artifact_dir).resolve()
         self.executable = executable
@@ -197,10 +202,31 @@ class Codex(LLM):
         request.input_artifacts = input_artifacts
         return request
 
-    def get_reasoning_from_chat_response(self, response: ChatResponse) -> None:
-        """Return unavailable reasoning and warn once without raising an extraction error."""
-        warn_once("Codex does not return reasoning content.")
-        return None
+    def get_reasoning_from_chat_response(self, response: ChatResponse) -> str | None:
+        """Return the reasoning summaries emitted by the Codex CLI.
+
+        Args:
+            response: Codex response whose raw value contains the CLI's JSONL event stream.
+
+        Returns:
+            Completed reasoning summaries in event order, or None when no summary is available.
+        """
+        raw = response.raw
+        if raw is None:
+            return None
+
+        summaries: list[str] = []
+        for line in StringIO(raw):
+            event = json.loads(line)
+            if event.get("type") != "item.completed":
+                continue
+            item = event["item"]
+            if item["type"] != "reasoning":
+                continue
+            summary = item["text"]
+            if summary.strip():
+                summaries.append(summary)
+        return "\n\n".join(summaries) or None
 
     def call_llm_chat_with_guided_decoding(
         self,
@@ -341,6 +367,7 @@ class Codex(LLM):
             (state / "config.toml").write_text(
                 CODEX_CONFIG_TEMPLATE.format(
                     reasoning_effort=json.dumps(self.reasoning_effort),
+                    reasoning_summary=json.dumps(self.reasoning_summary),
                     executable=json.dumps(str(executable)),
                 ),
                 encoding="utf-8",
