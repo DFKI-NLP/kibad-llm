@@ -1,0 +1,2 @@
+# Sum backend-reported usage counters and report their coverage across requests.
+_target_: kibad_llm.metrics.UsageCollector
