@@ -1,0 +1,16 @@
+# GPT-6.2 Sol via the OpenAI Responses API. Derived from gpt_5.yaml (see there for the other settings).
+#
+# llama-index does not know this model: it would send `temperature` and `top_p`, which the model rejects
+# ("Unsupported parameter: 'temperature' is not supported with this model."), and it would not send the reasoning
+# options, so no reasoning summary would be returned.
+
+defaults:
+  - gpt_5
+  - _self_
+
+model: "gpt-6.2-sol"
+
+omit_params:
+  - temperature
+  - top_p
+always_send_reasoning: true

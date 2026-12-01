@@ -204,3 +204,29 @@ def test_get_reasoning_without_summary_when_summaries_are_disabled() -> None:
 
     with pytest.raises(ReasoningExtractionError, match="reasoning_options.summary"):
         llm.get_reasoning_from_chat_response(_response(TextBlock(text="{}")))
+
+
+def test_request_parameters_are_unchanged_by_default() -> None:
+    """Without options, the request parameters of llama-index are sent as they are."""
+    llm = OpenAI(model="gpt-5", api_key="test", reasoning_options={"summary": "auto"})
+    kwargs = llm.model._get_model_kwargs()
+    assert "temperature" in kwargs and "top_p" in kwargs
+    assert kwargs["reasoning"] == {"summary": "auto"}
+
+    unknown = OpenAI(model="new-model", api_key="test", reasoning_options={"summary": "auto"})
+    assert "reasoning" not in unknown.model._get_model_kwargs()
+
+
+def test_omit_params_and_always_send_reasoning() -> None:
+    """Omitted parameters are removed and reasoning options are sent for models unknown to llama-index."""
+    llm = OpenAI(
+        model="new-model",
+        api_key="test",
+        reasoning_options={"summary": "auto"},
+        omit_params=["temperature", "top_p"],
+        always_send_reasoning=True,
+    )
+    kwargs = llm.model._get_model_kwargs(max_output_tokens=10)
+    assert "temperature" not in kwargs and "top_p" not in kwargs
+    assert kwargs["reasoning"] == {"summary": "auto"}
+    assert kwargs["model"] == "new-model" and kwargs["max_output_tokens"] == 10
