@@ -12,6 +12,12 @@ default: pr
 prop:
     uv run --group cicd properdocs serve -w .
 
+# RESULTS
+
+# copy the texts referenced by prediction files/dirs from the local text store into the results repository
+copy-texts +predictions:
+    uv run -m kibad_llm.text_store copy {{predictions}} --target data/results/data/processed/texts
+
 # FORMATTING AND CHECKING
 
 # run the default complete prek suite

@@ -12,6 +12,9 @@
 # Prediction outputs
 /predictions/
 
+# Text store of the predictions (see kibad_llm.text_store)
+/texts/
+
 # Node dependencies, currently used by the eval-dashboard benchmark package.
 node_modules/
 

@@ -15,6 +15,7 @@
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
     - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
+        - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
         - [Codex file inputs](#codex-file-inputs)
@@ -163,6 +164,36 @@ pdf_directory=path/to/pdf/files
 This will process all PDF files in `pdf_directory` and save the result in a JSON line file. See [data/readme.md](/data/readme.md) for a description of the various PDF datasets available, and their storage locations.
 
 Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
+
+#### Text store
+
+Since the Markdown is usually not saved in the predictions (`store_text_in_predictions=false`), `predict` saves each converted text once in a content-addressed text store, as `<text_store_dir>/<text_hash>.md` (UTF-8, byte-exact). The default `text_store_dir` is the top-level `texts/` directory, which is gitignored like `predictions/`. Set `text_store_dir=null` to disable it.
+
+A prediction can thus always be paired with the text it was made on, by looking up its `text_hash`. If the PDF conversion changes (see `PREPROCESSING_VERSION` in [preprocessing.py](/src/kibad_llm/preprocessing.py)), new runs produce new hashes and thus new files, while the texts of older predictions stay available.
+
+When committing the predictions of a finished experiment to the results repository, also copy the texts they reference:
+
+```bash
+just copy-texts data/results/predictions/<name>
+# or
+uv run -m kibad_llm.text_store copy data/results/predictions/<name> --target data/results/data/processed/texts
+```
+
+This copies only the texts that are not yet in `data/results/data/processed/texts`, and fails without copying anything if a referenced text is missing from the local store (e.g. because the run was made on another machine; rerun with `extractor.llm=null` there to fill the store, see below).
+
+To load the texts in Python, use `kibad_llm.text_store.TextResolver`. It searches the given stores first and can fall back to files that contain a `text` field per row, e.g. the processed texts in `data/results/data/processed/faktencheck`:
+
+```python
+from kibad_llm.text_store import TextResolver
+
+resolver = TextResolver(
+    store_dirs=["data/results/data/processed/texts", "texts"],
+    legacy_files=["data/results/data/processed/faktencheck/test/predictions.jsonl.gz"],
+)
+text = resolver.get(prediction["text_hash"])  # None if not found
+```
+
+To fill the store for a set of PDFs without calling an LLM, run `predict` with `extractor.llm=null`.
 
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
