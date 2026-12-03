@@ -91,6 +91,33 @@ def test_codex_can_supply_the_same_schema_inline_and_as_a_file(tmp_path):
     assert request.input_artifacts == {schema_file: inline_schema}
 
 
+def test_codex_renders_prompt_fragments_with_file_placeholders(tmp_path):
+    """Render configured fragments in both messages while staging the requested inputs."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    document = "# Study\nThe observed habitat was a wetland."
+    schema = {"type": "object", "properties": {"habitat": {"type": "string"}}}
+
+    request = backend.prepare_request(
+        {
+            "system_message": "{instructions}\nUse {schema_filename}.",
+            "user_message": "Read {document_filename} and answer in {language}.",
+            "instructions": "Extract study findings.\nGive one supporting quote.",
+            "language": "English",
+        },
+        document=document,
+        schema=schema,
+    )
+
+    assert request.current_messages == [
+        SimpleChatMessage(
+            role=MessageRole.SYSTEM,
+            content="Extract study findings.\nGive one supporting quote.\nUse schema.json.",
+        ),
+        SimpleChatMessage(role=MessageRole.USER, content="Read input.md and answer in English."),
+    ]
+    assert request.input_artifacts == {"input.md": document, "schema.json": json.dumps(schema)}
+
+
 @pytest.mark.parametrize(
     "template",
     [
@@ -497,21 +524,35 @@ def test_codex_keeps_refreshed_login_between_documents(tmp_path, monkeypatch, fi
 
 
 def test_codex_rejects_placeholder_alias_settings(tmp_path):
-    """Report unsupported settings even when the messages already use fixed field names."""
+    """Report only unused settings when messages reference built-in and custom fields."""
     backend = Codex("test-model", "high", 30, str(tmp_path))
-    with pytest.raises(
-        TypeError, match="Codex prompt_template contains unrecognized settings"
-    ) as raised:
+    with pytest.raises(TypeError) as raised:
         backend.prepare_request(
             {
-                "user_message": "Read {document_filename}. Use {schema}.",
+                "user_message": "{instructions}\nRead {document_filename}. Use {schema}.",
+                "instructions": "Extract study findings.",
                 "document_filename_placeholder": "source_file",
                 "schema_placeholder": "output_schema",
             },
             document="Text",
             schema={},
         )
-    assert "'document_filename_placeholder', 'schema_placeholder'" in str(raised.value)
+    assert str(raised.value) == (
+        "Codex prompt_template contains unrecognized settings "
+        "'document_filename_placeholder', 'schema_placeholder'."
+    )
+
+
+@pytest.mark.parametrize(
+    "field", ["document_filename", "schema_filename", "schema", "schema_description"]
+)
+def test_codex_rejects_duplicate_builtin_binding(tmp_path, field):
+    """Reject a fragment setting that uses a built-in Codex field name."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    template = {"user_message": f"Use {{{field}}}.", field: "Configured value"}
+
+    with pytest.raises(ValueError, match=rf"\{{{field}\}}.*already bound"):
+        backend.prepare_request(template, document="Source", schema={"type": "object"})
 
 
 def test_prepare_request_stages_files_for_the_current_turn_only(tmp_path):
