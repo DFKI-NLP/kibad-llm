@@ -500,7 +500,8 @@ def test_codex_rejects_placeholder_alias_settings(tmp_path):
     """Report unsupported settings even when the messages already use fixed field names."""
     backend = Codex("test-model", "high", 30, str(tmp_path))
     with pytest.raises(
-        TypeError, match="Codex prompt_template contains unrecognized settings"
+        TypeError,
+        match="Codex prompt_template contains unrecognized settings 'document_filename_placeholder', 'schema_placeholder'.",
     ) as raised:
         backend.prepare_request(
             {
