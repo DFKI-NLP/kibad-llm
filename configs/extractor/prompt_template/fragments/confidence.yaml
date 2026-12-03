@@ -1,6 +1,4 @@
-# Include the line break so templates can append the rubric to the preceding sentence.
 confidence_instructions: |-
-
   Gib für jeden extrahierten Wert an, wie sicher du bist, den korrekten Wert extrahiert zu haben.
   Berücksichtige dabei sowohl deine Interpretation des Quelltexts als auch die Wahl des Werts für
   das jeweilige Feld. Verwende für "confidence" eine ganze Zahl von 1 bis 5.

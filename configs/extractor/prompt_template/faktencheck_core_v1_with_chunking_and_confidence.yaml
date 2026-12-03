@@ -28,7 +28,9 @@ system_message: |
   Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
   Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück. Allerdings besteht jedes Feld aus einem
   "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
-  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.{confidence_instructions}
+  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
+
+  {confidence_instructions}
 
   {schema_description}
 
