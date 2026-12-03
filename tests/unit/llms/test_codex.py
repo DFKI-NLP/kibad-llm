@@ -139,45 +139,49 @@ def test_codex_does_not_attach_files_for_literals_or_rendered_values(tmp_path, t
     assert request.input_artifacts == {}
 
 
-def test_schema_file_uses_evidence_adjusted_prompt_schema(tmp_path, monkeypatch):
-    """Use the evidence-adjusted prompt schema and preserve the original schema."""
+@pytest.mark.parametrize(
+    ("preset", "include_confidence"),
+    [
+        (CODEX_PRESET, False),
+        ("faktencheck_core_fields_schema_with_evidence_and_confidence_codex", True),
+    ],
+)
+def test_codex_preset_stages_wrapped_schema(tmp_path, monkeypatch, preset, include_confidence):
+    """Stage the Markdown and the schema with the metadata requested by the preset."""
     cfg = cfg_global(
         out_dir=tmp_path,
-        overrides=[f"experiment/predict={CODEX_PRESET}"],
+        overrides=[f"experiment/predict={preset}"],
     )
-    backend = instantiate(cfg.extractor.llm)
+    extractor = instantiate(cfg.extractor, _convert_="all")
     schema = {"type": "object", "properties": {"habitat": {"type": "string"}}}
-    inputs = {}
+    prediction = {"content": "Wald", "evidence_anchor": "Wälder"}
+    if include_confidence:
+        prediction["confidence"] = 4
 
-    def run(input_artifacts, prompt, artifact, events):
-        """Capture prepared inputs and return evidence-wrapped extraction content."""
-        inputs.update(input_artifacts)
+    def run(self, input_artifacts, prompt, artifact, events):
+        """Check the staged request and return a matching extraction response."""
+        assert input_artifacts["input.md"] == "Wälder"
+        assert "`input.md`" in prompt
+        assert "`schema.json`" in prompt
+        assert ('Verwende für "confidence" eine ganze Zahl von 1 bis 5.' in prompt) == (
+            include_confidence
+        )
+        field = json.loads(input_artifacts["schema.json"])["properties"]["habitat"]
+        assert set(field["required"]) == set(prediction)
+        if include_confidence:
+            score = field["properties"]["confidence"]
+            assert score["type"] == "integer"
+            assert score["enum"] == [1, 2, 3, 4, 5]
         events.write_text('{"type": "turn.completed", "usage": {}}\n', encoding="utf-8")
-        return json.dumps({"habitat": {"content": "Wald", "evidence_anchor": "Wälder"}})
+        return json.dumps({"habitat": prediction})
 
-    monkeypatch.setattr(backend, "_run", run)
-    result = extract_from_text(
-        text="Wälder",
-        text_id="fixture",
-        prompt_template={
-            **cfg.extractor.prompt_template,
-            "system_message": "Use {schema_filename}",
-            "user_message": "Read {document_filename}",
-        },
-        llm=backend,
-        schema=schema,
-        use_guided_decoding=False,
-        include_evidence=True,
-        use_wrapped_schema_in_prompt=True,
-        return_messages_formatted=True,
-    )
+    monkeypatch.setattr(Codex, "_run", run)
+    result = extractor(text="Wälder", text_id="fixture", schema=schema)
 
     assert result.errors == []
     assert result.structured == {"habitat": "Wald"}
-    assert result.messages_formatted == {"system": "Use schema.json", "user": "Read input.md"}
-    assert inputs["input.md"] == "Wälder"
-    field = json.loads(inputs["schema.json"])["properties"]["habitat"]
-    assert "evidence_anchor" in field["properties"]
+    metadata = result.structured_with_metadata["habitat"]
+    assert {key: metadata[key] for key in prediction} == prediction
     assert schema == {"type": "object", "properties": {"habitat": {"type": "string"}}}
 
 

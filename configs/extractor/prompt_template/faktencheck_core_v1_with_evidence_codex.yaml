@@ -4,7 +4,9 @@
 defaults:
   - default
 
-system_message: |
+confidence_instructions: ""
+
+system_message: |-
   Du bist ein Spezialist für die strukturierte Datenextraktion aus wissenschaftlichen Dokumenten im Bereich
   Ökosystemforschung. Bitte lies den folgenden Text vollständig.
 
@@ -30,6 +32,7 @@ system_message: |
   Beachte, das jedes Feld aus einem "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem
   "evidence_anchor"-Unterfeld, in dem du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt,
   besteht.
+  {confidence_instructions}
 
 user_message: |
   Lies das Markdown-Dokument aus der Datei `{document_filename}`.

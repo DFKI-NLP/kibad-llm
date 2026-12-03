@@ -213,6 +213,8 @@ uv run -m kibad_llm.predict \
 
 The preset stages the source Markdown and the evidence-adjusted JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
 
+Select [`experiment/predict=faktencheck_core_fields_schema_with_evidence_and_confidence_codex`](/configs/experiment/predict/faktencheck_core_fields_schema_with_evidence_and_confidence_codex.yaml) to also ask Codex to score its confidence in each extracted value from 1 to 5. The prediction stores the score alongside the evidence in `structured_with_metadata`.
+
 The preset sets `extractor.use_guided_decoding=false`. Note that, per default, the extractor validates the response after inference (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
 
 Set `extractor.llm.reasoning_summary` to choose the summary detail Codex requests. It defaults to `concise`. With `extractor.return_reasoning=true`, completed summaries are saved in `reasoning_content` in the order the CLI emits them. If the CLI emits no summary, `reasoning_content` is `null`.
