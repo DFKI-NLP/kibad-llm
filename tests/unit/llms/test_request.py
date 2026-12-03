@@ -134,6 +134,19 @@ def test_prepare_request_rejects_unused_template_settings() -> None:
         prepare_request(template, document="Source", schema=None)
 
 
+@pytest.mark.parametrize("field", ["document", "schema", "schema_description"])
+def test_prepare_request_rejects_duplicate_builtin_binding(field: str) -> None:
+    """Reject a fragment setting that uses a built-in inline field name."""
+    template = {
+        "system_message": f"Use {{{field}}}.",
+        "user_message": "{document}",
+        field: "Configured value",
+    }
+
+    with pytest.raises(ValueError, match=rf"\{{{field}\}}.*already bound"):
+        prepare_request(template, document="Source", schema={"type": "object"})
+
+
 def test_prepare_request_requires_a_template() -> None:
     """Fail before execution when neither message template is configured."""
     with pytest.raises(ValueError, match="At least one of system_message or user_message"):

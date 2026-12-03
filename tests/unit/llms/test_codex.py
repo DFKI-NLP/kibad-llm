@@ -543,6 +543,18 @@ def test_codex_rejects_placeholder_alias_settings(tmp_path):
     )
 
 
+@pytest.mark.parametrize(
+    "field", ["document_filename", "schema_filename", "schema", "schema_description"]
+)
+def test_codex_rejects_duplicate_builtin_binding(tmp_path, field):
+    """Reject a fragment setting that uses a built-in Codex field name."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    template = {"user_message": f"Use {{{field}}}.", field: "Configured value"}
+
+    with pytest.raises(ValueError, match=rf"\{{{field}\}}.*already bound"):
+        backend.prepare_request(template, document="Source", schema={"type": "object"})
+
+
 def test_prepare_request_stages_files_for_the_current_turn_only(tmp_path):
     """Prepend rendered history and select staged files from the current messages."""
     backend = Codex("test-model", "high", 600, str(tmp_path))
