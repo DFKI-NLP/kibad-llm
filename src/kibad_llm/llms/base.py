@@ -108,14 +108,20 @@ def prepare_request(
     """
     templates, remaining_settings = get_message_templates(prompt_template)
     schema_description_kwargs = remaining_settings.pop(SCHEMA_DESCRIPTION_KWARGS_KEY, None)
-    if remaining_settings:
-        unknown_settings = ", ".join(sorted(repr(key) for key in remaining_settings))
-        raise TypeError(
-            f"Inline prompt_template contains unrecognized settings {unknown_settings}."
-        )
 
     placeholders = get_template_placeholders(templates)
+    unused_settings = set(remaining_settings) - placeholders
+    if unused_settings:
+        unused_settings_str = ", ".join(sorted(repr(key) for key in unused_settings))
+        raise TypeError(
+            f"Inline prompt_template contains unrecognized settings {unused_settings_str}."
+        )
+
     bindings: dict[str, str] = {}
+    # add plain placeholder settings
+    for key, value in remaining_settings.items():
+        if key in placeholders:
+            bindings[key] = str(value)
     if SCHEMA_PLACEHOLDER in placeholders:
         if schema is None:
             raise ValueError(f"Placeholder '{{{SCHEMA_PLACEHOLDER}}}' requires a schema.")

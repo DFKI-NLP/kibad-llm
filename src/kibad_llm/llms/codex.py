@@ -164,14 +164,21 @@ class Codex(LLM):
         """
         templates, remaining_settings = get_message_templates(prompt_template)
         schema_description_kwargs = remaining_settings.pop(SCHEMA_DESCRIPTION_KWARGS_KEY, None)
-        if remaining_settings:
-            unknown_settings = ", ".join(sorted(repr(key) for key in remaining_settings))
+        placeholders = get_template_placeholders(templates)
+        unused_settings = set(remaining_settings) - placeholders
+        if unused_settings:
+            unused_settings_str = ", ".join(sorted(repr(key) for key in unused_settings))
             raise TypeError(
-                f"Codex prompt_template contains unrecognized settings {unknown_settings}."
+                f"Codex prompt_template contains unrecognized settings {unused_settings_str}."
             )
 
-        placeholders = get_template_placeholders(templates)
         bindings: dict[str, str] = {}
+
+        # add plain placeholder settings
+        for key, value in remaining_settings.items():
+            if key in placeholders:
+                bindings[key] = str(value)
+
         input_artifacts: dict[str, str] = {}
         if _DOCUMENT_FILENAME_PLACEHOLDER in placeholders:
             bindings[_DOCUMENT_FILENAME_PLACEHOLDER] = _DOCUMENT_FILENAME
