@@ -226,8 +226,10 @@ def test_extractor_preserves_confidence_in_jsonl(
                 "enum": [1, 2, 3, 4, 5],
                 "description": confidence_description,
             }
-            expected_system_message = cfg.extractor.prompt_template.system_message.format(
-                schema_description=build_schema_description(json_schema)
+            template = cfg.extractor.prompt_template
+            expected_system_message = template.system_message.format(
+                schema_description=build_schema_description(json_schema),
+                confidence_instructions=template.get("confidence_instructions", ""),
             )
             assert messages[0].content == expected_system_message
             assert confidence_description in messages[0].content
