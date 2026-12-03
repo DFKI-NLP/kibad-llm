@@ -174,11 +174,6 @@ class Codex(LLM):
 
         bindings: dict[str, str] = {}
 
-        # add plain placeholder settings
-        for key, value in remaining_settings.items():
-            if key in placeholders:
-                bindings[key] = str(value)
-
         input_artifacts: dict[str, str] = {}
         if _DOCUMENT_FILENAME_PLACEHOLDER in placeholders:
             bindings[_DOCUMENT_FILENAME_PLACEHOLDER] = _DOCUMENT_FILENAME
@@ -204,6 +199,16 @@ class Codex(LLM):
                 )
             bindings[_SCHEMA_FILENAME_PLACEHOLDER] = _SCHEMA_FILENAME
             input_artifacts[_SCHEMA_FILENAME] = serialized_schema
+
+        # add plain placeholder settings
+        for key, value in remaining_settings.items():
+            if key in placeholders:
+                if key in bindings:
+                    raise ValueError(
+                        f"Placeholder '{{{key}}}' is already bound to an internally defined value. "
+                        "Please remove the duplicate binding."
+                    )
+                bindings[key] = str(value)
 
         request = prepare_template_request(templates, bindings=bindings, history=history)
         request.input_artifacts = input_artifacts

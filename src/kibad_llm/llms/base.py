@@ -118,10 +118,6 @@ def prepare_request(
         )
 
     bindings: dict[str, str] = {}
-    # add plain placeholder settings
-    for key, value in remaining_settings.items():
-        if key in placeholders:
-            bindings[key] = str(value)
     if SCHEMA_PLACEHOLDER in placeholders:
         if schema is None:
             raise ValueError(f"Placeholder '{{{SCHEMA_PLACEHOLDER}}}' requires a schema.")
@@ -136,6 +132,16 @@ def prepare_request(
         )
     if DOCUMENT_PLACEHOLDER in placeholders:
         bindings[DOCUMENT_PLACEHOLDER] = document
+    # add plain placeholder settings
+    for key, value in remaining_settings.items():
+        if key in placeholders:
+            if key in bindings:
+                raise ValueError(
+                    f"Placeholder '{{{key}}}' is already bound to an internally defined value. "
+                    "Please remove the duplicate binding."
+                )
+            bindings[key] = str(value)
+
     request = prepare_template_request(templates, bindings=bindings, history=history)
     if not history and DOCUMENT_PLACEHOLDER not in placeholders:
         raise ValueError(
