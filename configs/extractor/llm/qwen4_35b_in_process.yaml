@@ -1,7 +1,8 @@
 # Example configuration for running Qwen/Qwen4-35B-A3B-FP8 fully in-process via vLLM (Python API)
 #
-# HARDWARE: requires an 80GB GPU (e.g. A100-80GB / H100). The FP8 weights alone are ~57GB
-# (35B params + 20B n-gram embedding + 2B MTP), so it does NOT fit on a single 48GB RTX A6000.
+# HARDWARE: requires an 80GB GPU (e.g. A100-80GB / H100). According to https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B,
+# the GPU-resident FP8 weights take 39.7GB, which leaves too little room for the KV cache of long documents on a
+# single 48GB RTX A6000. The 20.5GB N-gram embedding table is offloaded to host RAM by default.
 #
 # VLLM VERSION: Qwen4 is newer than the vLLM version pinned in pyproject.toml (0.12.x). This config only
 # works after raising that pin (see docs/CONTRIBUTING-CODE.md on dependency changes). Until then, use the
@@ -34,11 +35,11 @@ model: ${oc.env:QWEN4_35B_PATH,Qwen/Qwen4-35B-A3B-FP8}
 vllm_kwargs:
   tensor_parallel_size: 1  # one 80GB GPU
   # Supports up to 1M tokens natively (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8).
-  # Use a lower value to fit the KV cache into the remaining ~20GB of an 80GB GPU.
+  # Use a lower value to save memory and improve performance.
   max_model_len: 65536
-  # The model card does not name a reasoning parser; verify against
-  # https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B before running.
-  reasoning_parser: "qwen3"
+  # see https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
+  reasoning_parser: "qwen4"
+  trust_remote_code: true
   # The model is multimodal; disable image/video inputs to save memory.
   limit_mm_per_prompt:
     image: 0
@@ -65,7 +66,8 @@ top_k: 20
 
 # 2) ... or direct parameters for the llm.chat(...) call (should be rarely needed).
 chat_template_kwargs:
-  # Supported: xhigh, high (model default), low, off (equivalent to enable_thinking: false).
+  # Supported: xhigh, high (model default), low, and a value that disables thinking: the model card says
+  # "off", the vLLM recipe says "none" (test which one the server accepts).
   reasoning_effort: "high"
 
 # LlamaIndex-style request parameters (they get merged with the parameters above, but take lower precedence)

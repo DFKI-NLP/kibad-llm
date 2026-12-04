@@ -3,8 +3,9 @@
 # This requires a local deployment of the Qwen4-35B-A3B-FP8 model that is compatible with the OpenAI API.
 # See models/README.md for instructions.
 #
-# HARDWARE: requires an 80GB GPU (e.g. A100-80GB / H100). The FP8 weights alone are ~57GB
-# (35B params + 20B n-gram embedding + 2B MTP), so it does NOT fit on a single 48GB RTX A6000.
+# HARDWARE: requires an 80GB GPU (e.g. A100-80GB / H100). According to https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B,
+# the GPU-resident FP8 weights take 39.7GB, which leaves too little room for the KV cache of long documents on a
+# single 48GB RTX A6000. The 20.5GB N-gram embedding table is offloaded to host RAM by default.
 #
 # VLLM VERSION: Qwen4 is newer than the vLLM version pinned in pyproject.toml (0.12.x). Serve it with a
 # recent vLLM via the `-vv` flag of run_with_llm.sh.
@@ -14,11 +15,11 @@
 #
 # To use as an argument for `predict`, use `extractor/llm=qwen4_35b`.
 # Run VLLM with `./run_with_llm.sh -vv latest -pa <80GB-partition> -v "/ds/models/llms/Qwen4-35B-A3B-FP8
-#  --served-model-name Qwen/Qwen4-35B-A3B-FP8 --max-model-len 65536 --reasoning-parser qwen3
-#  --limit-mm-per-prompt {\"image\":0,\"video\":0}"`
+#  --served-model-name Qwen/Qwen4-35B-A3B-FP8 --trust-remote-code --max-model-len 65536
+#  --reasoning-parser qwen4 --limit-mm-per-prompt {\"image\":0,\"video\":0}"`
 # (no single quotes around the JSON: run_with_llm.sh expands the vLLM args unquoted, so they would be passed on)
-# NOTE: the model card does not name a reasoning parser; verify `qwen3` against
-# https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B before running.
+# The `qwen4` reasoning parser is taken from https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B. The recipe uses the docker
+# image `vllm/vllm-openai:qwen4`, so check that the chosen vLLM version (`-vv`) already ships this parser.
 # See https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8 for further VLLM options
 
 _target_: kibad_llm.llms.OpenAILikeVllm
@@ -37,7 +38,7 @@ temperature: 1.0
 # enable to correctly handle (i.e. remove) reasoning traces in the output
 is_chat_model: true
 # Supports up to 1M tokens natively (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8).
-# Use a lower value to fit the KV cache into the remaining ~20GB of an 80GB GPU.
+# Use a lower value to save memory and improve performance.
 context_window: 65536
 # long reasoning traces with up to 32768 tokens take several minutes per request
 timeout: 900
@@ -56,5 +57,6 @@ additional_kwargs:
   extra_body:
     top_k: 20
     chat_template_kwargs:
-      # Supported: xhigh, high (model default), low, off (equivalent to enable_thinking: false).
+      # Supported: xhigh, high (model default), low, and a value that disables thinking: the model card says
+      # "off", the vLLM recipe says "none" (test which one the server accepts).
       reasoning_effort: "high"

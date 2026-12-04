@@ -18,7 +18,10 @@ def _make_llm(**additional_kwargs) -> OpenAILikeVllm:
         The wrapper with `model` replaced by a `MagicMock` (keeping its `additional_kwargs`).
     """
     llm = OpenAILikeVllm(
-        model="dummy", api_base="http://127.0.0.1:1/v1", api_key="dummy", additional_kwargs=additional_kwargs
+        model="dummy",
+        api_base="http://127.0.0.1:1/v1",
+        api_key="dummy",
+        additional_kwargs=additional_kwargs,
     )
     # pydantic forbids patching methods of the model instance, so replace the whole model
     real_model = llm.model
@@ -29,14 +32,21 @@ def _make_llm(**additional_kwargs) -> OpenAILikeVllm:
 
 def test_extra_body_from_additional_kwargs_is_merged_with_structured_outputs() -> None:
     """`extra_body` from `additional_kwargs` must not replace the guided decoding schema."""
-    llm = _make_llm(seed=1, extra_body={"top_k": 20, "chat_template_kwargs": {"reasoning_effort": "high"}})
+    llm = _make_llm(
+        seed=1, extra_body={"top_k": 20, "chat_template_kwargs": {"reasoning_effort": "high"}}
+    )
     # extra_body is removed from the llama-index additional_kwargs, other entries are kept
     assert llm.model.additional_kwargs == {"seed": 1}
-    assert llm.default_extra_body == {"top_k": 20, "chat_template_kwargs": {"reasoning_effort": "high"}}
+    assert llm.default_extra_body == {
+        "top_k": 20,
+        "chat_template_kwargs": {"reasoning_effort": "high"},
+    }
 
     schema = {"type": "object"}
     llm.call_llm_chat_with_guided_decoding(
-        [SimpleChatMessage(role=MessageRole.USER, content="hi")], json_schema=schema, extra_body={"top_k": 5}
+        [SimpleChatMessage(role=MessageRole.USER, content="hi")],
+        json_schema=schema,
+        extra_body={"top_k": 5},
     )
 
     _, kwargs = llm.model.chat.call_args
@@ -46,7 +56,10 @@ def test_extra_body_from_additional_kwargs_is_merged_with_structured_outputs() -
         "structured_outputs": {"json": schema},
     }
     # defaults are not mutated across calls
-    assert llm.default_extra_body == {"top_k": 20, "chat_template_kwargs": {"reasoning_effort": "high"}}
+    assert llm.default_extra_body == {
+        "top_k": 20,
+        "chat_template_kwargs": {"reasoning_effort": "high"},
+    }
 
 
 def test_without_extra_body_in_additional_kwargs() -> None:
@@ -54,6 +67,8 @@ def test_without_extra_body_in_additional_kwargs() -> None:
     llm = _make_llm()
     assert llm.default_extra_body == {}
 
-    llm.call_llm_chat_with_guided_decoding([SimpleChatMessage(role=MessageRole.USER, content="hi")])
+    llm.call_llm_chat_with_guided_decoding(
+        [SimpleChatMessage(role=MessageRole.USER, content="hi")]
+    )
     _, kwargs = llm.model.chat.call_args
     assert "extra_body" not in kwargs
