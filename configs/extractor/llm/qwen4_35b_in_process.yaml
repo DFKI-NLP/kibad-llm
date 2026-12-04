@@ -54,17 +54,19 @@ vllm_kwargs:
 # Recommended settings for thinking mode, see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 # (non-thinking mode: temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5)
 temperature: 1.0
-max_tokens: 8192
+# With reasoning_effort "high", the reasoning trace and the final answer share this budget, so 8192 (as used for
+# other models) risks truncated JSON. 32768 still fits into max_model_len together with a chunk of
+# max_char_buffer=20000 characters plus prompt and schema.
+max_tokens: 32768
 top_p: 0.95
 top_k: 20
 # min_p: 0 <- 0.0 is default, so no need to set this
 # repetition_penalty: 1.0 <- 1.0 is default and recommended by the model card
 
 # 2) ... or direct parameters for the llm.chat(...) call (should be rarely needed).
-# Thinking is enabled by default (reasoning_effort="high"). Supported: xhigh, high, low, off.
-# Uncomment to change it (enable_thinking: false is equivalent to reasoning_effort: "off"):
-# chat_template_kwargs:
-#   reasoning_effort: "off"
+chat_template_kwargs:
+  # Supported: xhigh, high (model default), low, off (equivalent to enable_thinking: false).
+  reasoning_effort: "high"
 
 # LlamaIndex-style request parameters (they get merged with the parameters above, but take lower precedence)
 # additional_kwargs:
