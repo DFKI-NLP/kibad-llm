@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from hashlib import sha256
 import logging
 import os
 from pathlib import Path
@@ -32,6 +31,7 @@ from omegaconf.errors import OmegaConfBaseException
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
 from kibad_llm.preprocessing import PREPROCESSING_VERSION
+from kibad_llm.text_store import compute_text_hash, write_texts
 from kibad_llm.utils.datasets import wrap_map_func
 
 # This needs to be incremented when the format of the prediction results changes in a non-backwards-compatible
@@ -164,7 +164,9 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     Reads all PDF files from cfg.pdf_directory, converts them to markdown,
     extracts structured information using an LLM model and a prompt template,
     and writes the results to cfg.output_file in JSON lines format. Caches
-    intermediate results by using map from the datasets library.
+    intermediate results by using map from the datasets library. If
+    cfg.text_store_dir is set, the markdown texts are also saved there by their
+    hash (see `kibad_llm.text_store`).
 
     Args:
         cfg: OmegaConf configuration. See configs/predict.yaml for details.
@@ -220,7 +222,12 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     )
     t_delta_pdf_conversion = time.perf_counter() - t_start_pdf_conversion
 
-    text_hashes = [sha256(row["text"].encode("utf-8")).hexdigest() for row in dataset]
+    # Save the texts in the text store, so that predictions without the text can be paired with it later on.
+    text_store_dir = cfg.get("text_store_dir", None)
+    if text_store_dir is not None:
+        text_hashes = write_texts(text_store_dir, dataset["text"])
+    else:
+        text_hashes = [compute_text_hash(text) for text in dataset["text"]]
 
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")

@@ -51,6 +51,10 @@ fast_dev_run: False
 extraction_caching: False
 # set True to enable storing the text in predictions, costs loads of storage
 store_text_in_predictions: False
+# Directory of the text store: each converted Markdown text is saved once as <text_hash>.md, so that
+# predictions (which contain the text_hash) can be paired with their text later on. Set to null to disable.
+# Use `python -m kibad_llm.text_store copy` to copy the texts of finished runs into the results repository.
+text_store_dir: ${paths.text_store_dir}
 # set to a number of cores (int) you want to use for pdf_reader or 100 for all cores
 # https://huggingface.co/docs/datasets/v1.10.0/package_reference/main_classes.html#datasets.Dataset.map
 pdf_reader_num_proc: null
