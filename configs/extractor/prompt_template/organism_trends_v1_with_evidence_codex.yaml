@@ -1,4 +1,5 @@
-# Adapts the Wald experiment's evidence prompt for the full document and staged schema.
+# Based on organism_trends_v1_with_evidence_and_persona.yaml, with reworded instructions
+# and references to the staged schema and input document files.
 
 system_message: |
   Du bist ein Spezialist für Biodiversitätsforschung, Biodiversitätstrends und für die strukturierte
