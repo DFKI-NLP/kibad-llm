@@ -1,0 +1,52 @@
+# Example configuration for using Qwen4-35B-A3B (FP8) with LlamaIndex
+#
+# This requires a local deployment of the Qwen4-35B-A3B-FP8 model that is compatible with the OpenAI API.
+# See models/README.md for instructions.
+#
+# HARDWARE: requires an 80GB GPU (e.g. A100-80GB / H100). The FP8 weights alone are ~57GB
+# (35B params + 20B n-gram embedding + 2B MTP), so it does NOT fit on a single 48GB RTX A6000.
+#
+# VLLM VERSION: Qwen4 is newer than the vLLM version pinned in pyproject.toml (0.12.x). Serve it with a
+# recent vLLM via the `-vv` flag of run_with_llm.sh.
+#
+# The weights are stored locally at /ds/models/llms/Qwen4-35B-A3B-FP8 (downloaded with `hf download
+# --local-dir`), so they are served under the HF id via `--served-model-name`, which must match `model` below.
+#
+# To use as an argument for `predict`, use `extractor/llm=qwen4_35b`.
+# Run VLLM with `./run_with_llm.sh -vv latest -pa <80GB-partition> -v "/ds/models/llms/Qwen4-35B-A3B-FP8
+#  --served-model-name Qwen/Qwen4-35B-A3B-FP8 --max-model-len 65536 --reasoning-parser qwen3
+#  --limit-mm-per-prompt '{\"image\":0,\"video\":0}'"`
+# NOTE: the model card does not name a reasoning parser; verify `qwen3` against
+# https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B before running.
+# See https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8 for further VLLM options
+
+_target_: kibad_llm.llms.OpenAILikeVllm
+
+# get the API base URL from the environment variable LLM_API_BASE, defaulting to http://127.0.0.1:5001/v1
+api_base: ${oc.env:LLM_API_BASE,http://127.0.0.1:5001/v1}
+api_key: "dummy"
+# must match `--served-model-name` of the vllm serve call
+model: "Qwen/Qwen4-35B-A3B-FP8"
+# try to be as deterministic as possible
+temperature: 0.0
+# presence_penalty and frequency_penalty are also standard if we need them
+
+# enable to correctly handle (i.e. remove) reasoning traces in the output
+is_chat_model: true
+# Supports up to 1M tokens natively (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8).
+# Use a lower value to fit the KV cache into the remaining ~20GB of an 80GB GPU.
+context_window: 65536
+timeout: 360
+max_retries: 3
+
+# Specify additional parameters to the request body.
+additional_kwargs:
+  # the default is None, so we set it to 8192, to allow enough space for reasoning and output tokens
+  # see https://github.com/DFKI-NLP/kibad-llm/issues/198#issuecomment-3666155251
+  max_completion_tokens: 8192
+  seed: ${seed}
+  # Thinking is enabled by default (reasoning_effort="high"). Supported: xhigh, high, low, off.
+  # Uncomment to change it (enable_thinking: false is equivalent to reasoning_effort: "off"):
+  # extra_body:
+  #   chat_template_kwargs:
+  #     reasoning_effort: "off"
