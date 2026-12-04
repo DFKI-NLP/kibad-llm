@@ -5,16 +5,9 @@
       "description": "Schutzgebiet mit Name, Beschreibung und Erfolg.",
       "properties": {
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "description": "Name des Schutzgebiets",
-          "title": "Name"
+          "title": "Name",
+          "type": "string"
         },
         "description": {
           "anyOf": [
