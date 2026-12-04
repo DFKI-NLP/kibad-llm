@@ -18,6 +18,8 @@
 #  --served-model-name Qwen/Qwen4-35B-A3B-FP8 --trust-remote-code --max-model-len 65536
 #  --reasoning-parser qwen4 --limit-mm-per-prompt {\"image\":0,\"video\":0}"`
 # (no single quotes around the JSON: run_with_llm.sh expands the vLLM args unquoted, so they would be passed on)
+# To also use the server for reading figures and tables of the PDFs (`pdf_reader=pymupdf4llm_vision`), allow one image
+# per request: `--limit-mm-per-prompt {\"image\":1,\"video\":0}` (see configs/pdf_reader/vision_model/qwen4_35b.yaml).
 # The `qwen4` reasoning parser is taken from https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B. The recipe uses the docker
 # image `vllm/vllm-openai:qwen4`, so check that the chosen vLLM version (`-vv`) already ships this parser.
 # See https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8 for further VLLM options

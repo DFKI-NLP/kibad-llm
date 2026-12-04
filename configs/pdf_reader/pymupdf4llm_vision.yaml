@@ -1,0 +1,57 @@
+# Like pymupdf4llm.yaml, but a multimodal model additionally transcribes figures and tables:
+# - figures (images and vector graphics detected by pymupdf4llm) are described in place,
+# - pages whose text contains a table caption (see `table_caption_pattern`) are rendered as a whole, and the
+#   transcription of their tables is appended to the markdown of the page (the original table text is kept).
+# See src/kibad_llm/preprocessing.py::read_pdf_as_markdown_with_vision_via_pymupdf4llm for details.
+#
+# The vision model needs to be reachable while the PDFs are read, see the vision_model config for how to serve it.
+# The resulting markdown is cached like the output of any PDF reader, keyed by this whole config.
+#
+# Usage: `pdf_reader=pymupdf4llm_vision`. To disable one of both parts, set its prompt to null, e.g.
+# `pdf_reader.table_prompt=null`.
+
+defaults:
+  - vision_model: qwen4_35b
+  - _self_
+
+_target_: kibad_llm.preprocessing.read_pdf_as_markdown_with_vision_via_pymupdf4llm
+_partial_: true
+
+# The prompts prescribe `no_content_answer` for images without relevant content (logos, decoration) and for pages
+# without tables (false positives of `table_caption_pattern`); nothing is inserted in that case.
+no_content_answer: "KEINE"
+
+figure_prompt: |-
+  Das Bild ist eine Abbildung aus einer wissenschaftlichen Veröffentlichung.
+  Beschreibe sie so, dass ihr Inhalt ohne das Bild verwendet werden kann:
+  - Art der Abbildung (z. B. Balkendiagramm, Karte, Foto, Schema).
+  - Bei Diagrammen: Achsen mit Beschriftung und Einheiten, Legende, Gruppen bzw. Behandlungen sowie die
+    dargestellten Werte und Trends, soweit sie ablesbar sind.
+  - Bei Karten: dargestelltes Gebiet und Untersuchungsflächen.
+  - Gib allen lesbaren Text (Beschriftungen, Artnamen, Ortsnamen, Zahlen) wörtlich in der Originalsprache wieder.
+  Erfinde keine Werte, die nicht ablesbar sind.
+  Enthält das Bild keine inhaltlich relevante Information (z. B. ein Logo oder eine Verzierung), antworte nur mit: KEINE
+
+table_prompt: |-
+  Das Bild ist eine Seite aus einer wissenschaftlichen Veröffentlichung.
+  Transkribiere jede Tabelle auf dieser Seite als Markdown-Tabelle:
+  - Stelle jeder Tabelle ihre Überschrift (z. B. "Table 1: ...") voran und gib Fußnoten darunter wieder.
+  - Übernimm alle Zellen wörtlich in der Originalsprache, mit Zahlen, Einheiten und Sonderzeichen.
+  - Verbundene Zellen: wiederhole den Wert in jeder betroffenen Zelle; leere Zellen bleiben leer.
+  - Mehrzeilige Kopfzeilen fasst du zu einer Kopfzeile zusammen (z. B. "Biomasse – 2019").
+  Gib nur die Tabellen aus, keinen Fließtext der Seite und keine Erklärungen.
+  Enthält die Seite keine Tabelle, antworte nur mit: KEINE
+
+figure_template: "\n\n**[Abbildung, automatisch aus dem Bild beschrieben]**\n\n{transcription}\n\n**[Ende der Abbildung]**\n\n"
+table_template: "\n\n**[Tabellen auf Seite {page_number}, automatisch aus dem Seitenbild transkribiert]**\n\n{transcription}\n\n**[Ende der Tabellen auf Seite {page_number}]**\n\n"
+
+# Regex (case-insensitive, multiline) for table captions in the plain page text, e.g. "Table 1", "TAB. IV",
+# "Tabelle S2". Set to null to send every page (one request per page).
+table_caption_pattern: '^\s*(?:table|tab\.|tabelle)\s*(?:[a-z]?\d+|[ivx]+)\b'
+
+image_dpi: 150
+table_page_dpi: 200
+# requests per document in flight at the same time; documents are processed in parallel via pdf_reader_num_proc
+max_concurrent_requests: 4
+# fail the whole run on a failed request (instead of logging a warning and skipping the image)
+raise_on_error: false

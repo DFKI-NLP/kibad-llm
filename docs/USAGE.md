@@ -16,6 +16,7 @@
     - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
         - [Codex extraction backend](#codex-extraction-backend)
+    - [Figures and tables via a vision model](#figures-and-tables-via-a-vision-model)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
         - [Codex file inputs](#codex-file-inputs)
     - [Prediction confidence](#prediction-confidence)
@@ -224,6 +225,41 @@ Each call launches a fresh ephemeral Codex process in a document workspace. Shel
 The Hydra run directory contains prompts, final responses, execution events, and errors. Keep it with the predictions to retain the execution diagnostics. See [Token usage in prediction results](#token-usage-in-prediction-results) for the usage data recorded in the predictions.
 
 <a id="schema-descriptions-in-prompts"></a>
+
+### Figures and tables via a vision model
+
+The default PDF reader ([configs/pdf_reader/pymupdf4llm.yaml](/configs/pdf_reader/pymupdf4llm.yaml)) keeps only the
+text layer: figures are dropped (except for text inside them), and tables in scientific papers often end up as
+garbled text, because the rule-based table detection of pymupdf4llm misses tables with only horizontal rules. The
+reader [configs/pdf_reader/pymupdf4llm_vision.yaml](/configs/pdf_reader/pymupdf4llm_vision.yaml) adds transcriptions
+by a multimodal model (Qwen4 by default) to the same text:
+
+- every figure that pymupdf4llm detects is rendered and replaced by a description of the vision model,
+- every page whose text contains a table caption (e.g. `Table 1`, `Tab. 2`, `Tabelle 3`) is rendered as a whole; the
+    transcription of its tables as markdown is appended to the text of that page. The original table text is kept, so
+    evidence anchors in it are still found.
+
+The vision model has to be served while the PDFs are read. With Qwen4, a single vLLM server can do both the PDF
+reading and the extraction, if it accepts one image per request (`--limit-mm-per-prompt {\"image\":1,\"video\":0}`
+instead of `0` images):
+
+```bash
+./run_with_llm_container.sh -ci /enroot/vllm-openai+qwen4.sqsh -pa <80GB-partition> \
+    -v "/ds/models/llms/Qwen4-35B-A3B-FP8 --served-model-name Qwen/Qwen4-35B-A3B-FP8 --trust-remote-code
+    --max-model-len 65536 --reasoning-parser qwen4 --limit-mm-per-prompt {\"image\":1,\"video\":0}" \
+    -u "-m kibad_llm.predict pdf_directory=path/to/pdf/files pdf_reader=pymupdf4llm_vision extractor/llm=qwen4_35b pdf_reader_num_proc=8"
+```
+
+- The extractor is independent of the reader: any `extractor/llm` can process the resulting markdown.
+- Set `pdf_reader.figure_prompt=null` or `pdf_reader.table_prompt=null` to disable figures or tables, and
+    `pdf_reader.table_caption_pattern=null` to send every page instead of only pages with a table caption.
+- Documents are read in parallel with `pdf_reader_num_proc`; `pdf_reader.max_concurrent_requests` limits the
+    requests per document.
+- The markdown is cached like the output of the default reader (keyed by the whole `pdf_reader` config, including
+    the vision model config and prompts). Failed requests are logged as warnings and skipped (the figure or table
+    transcription is then missing in the cached markdown); set `pdf_reader.raise_on_error=true` to fail instead.
+- The vision model config lives in [configs/pdf_reader/vision_model](/configs/pdf_reader/vision_model); it works with
+    any OpenAI-compatible endpoint of a multimodal model.
 
 ### Prompt templates and schema descriptions
 

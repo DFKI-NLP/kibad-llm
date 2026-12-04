@@ -12,6 +12,8 @@ Modules:
         wrapper for OpenAI-compatible servers backed by vLLM.
     vllm_in_process: [`VllmInProcess`][kibad_llm.llms.vllm_in_process.VllmInProcess] wrapper
         for vLLM models running in the current process.
+    vision: [`OpenAICompatibleVisionModel`][kibad_llm.llms.vision.OpenAICompatibleVisionModel],
+        an image-to-text client used by the vision-assisted PDF reader (not an `LLM` subclass).
 
 Classes:
     OpenAI: OpenAI wrapper that supports Structured Outputs + (optional) reasoning summaries via Responses API.

@@ -3,11 +3,17 @@
 import json
 import logging
 from pathlib import Path
+import re
 
 import pymupdf
+import pytest
 
 from kibad_llm.config import PROJ_ROOT
-from kibad_llm.preprocessing import read_pdf_as_markdown_via_pymupdf4llm
+from kibad_llm.preprocessing import (
+    DEFAULT_TABLE_CAPTION_PATTERN,
+    read_pdf_as_markdown_via_pymupdf4llm,
+    read_pdf_as_markdown_with_vision_via_pymupdf4llm,
+)
 from tests.conftest import WRITE_FIXTURE_DATA
 
 
@@ -86,3 +92,152 @@ def test_read_pdf_as_markdown_via_pymupdf4llm_without_unicode_mapping(tmp_path, 
     assert caplog.records == []
     # the patched pymupdf constant is restored
     assert not pymupdf.TEXT_MEDIABOX_CLIP & pymupdf.TEXT_CID_FOR_UNKNOWN_UNICODE
+
+
+class _FakeVisionModel:
+    """Vision model that answers from a function and records the requests.
+
+    Attributes:
+        answer: Function from prompt to answer, or raising an exception.
+        calls: The prompts and image formats of all requests, in order of arrival.
+    """
+
+    def __init__(self, answer):
+        """Store the answer function.
+
+        Args:
+            answer: Function from prompt to answer.
+        """
+        self.answer = answer
+        self.calls: list[tuple[str, str, bytes]] = []
+
+    def describe(self, image: bytes, prompt: str, *, image_format: str = "png") -> str:
+        """Record the request and return the answer for the prompt.
+
+        Args:
+            image: Encoded image bytes.
+            prompt: Instruction for the model.
+            image_format: Image format of `image`.
+
+        Returns:
+            The answer for `prompt`.
+        """
+        self.calls.append((prompt, image_format, image[:4]))
+        return self.answer(prompt)
+
+
+FIXTURE_PDF_DIR = PROJ_ROOT / "tests" / "fixtures" / "pdfs"
+# two figures (page 4) and three pages with table captions (pages 5, 6, 7)
+FIGURES_AND_TABLES_PDF = "BBDCY7DW.pdf"
+
+
+def test_read_pdf_as_markdown_with_vision_inserts_transcriptions():
+    """Figures are replaced by their descriptions, table transcriptions are appended to their pages."""
+    vision_model = _FakeVisionModel(lambda prompt: f"```markdown\n<{prompt}>\n```")
+
+    result = read_pdf_as_markdown_with_vision_via_pymupdf4llm(
+        FIGURES_AND_TABLES_PDF,
+        FIXTURE_PDF_DIR,
+        vision_model=vision_model,
+        figure_prompt="FIGURE",
+        table_prompt="TABLES",
+        figure_template="\n[figure p{page_number}: {transcription}]\n",
+        table_template="\n[tables p{page_number}: {transcription}]\n",
+    )
+
+    assert sorted(prompt for prompt, _, _ in vision_model.calls) == ["FIGURE"] * 2 + ["TABLES"] * 3
+    # all requests carry rendered PNG images
+    assert {(image_format, magic) for _, image_format, magic in vision_model.calls} == {
+        ("png", b"\x89PNG")
+    }
+    assert "base64" not in result
+    assert re.findall(r"\[(?:figure|tables) p\d+: [^\]]*\]", result) == [
+        "[figure p4: <FIGURE>]",
+        "[figure p4: <FIGURE>]",
+        "[tables p5: <TABLES>]",
+        "[tables p6: <TABLES>]",
+        "[tables p7: <TABLES>]",
+    ]
+    # the text of the plain reader is kept completely
+    plain = read_pdf_as_markdown_via_pymupdf4llm(FIGURES_AND_TABLES_PDF, FIXTURE_PDF_DIR)
+    stripped = re.sub(r"\n\[(?:figure|tables) p\d+: [^\]]*\]\n", "", result)
+    assert stripped.replace("\n", "") == plain.replace("\n", "")
+
+
+@pytest.mark.parametrize("answer", ["KEINE", " keine. ", "```\nKEINE\n```", "error"])
+def test_read_pdf_as_markdown_with_vision_skips_empty_and_failed(answer, caplog):
+    """No-content answers and failed requests insert nothing, so the plain markdown remains."""
+
+    def answer_fn(prompt: str) -> str:
+        if answer == "error":
+            raise RuntimeError("server down")
+        return answer
+
+    vision_model = _FakeVisionModel(answer_fn)
+
+    with caplog.at_level(logging.WARNING, logger="kibad_llm.preprocessing"):
+        result = read_pdf_as_markdown_with_vision_via_pymupdf4llm(
+            FIGURES_AND_TABLES_PDF,
+            FIXTURE_PDF_DIR,
+            vision_model=vision_model,
+            figure_prompt="FIGURE",
+            table_prompt="TABLES",
+        )
+
+    assert len(vision_model.calls) == 5
+    assert result == read_pdf_as_markdown_via_pymupdf4llm(FIGURES_AND_TABLES_PDF, FIXTURE_PDF_DIR)
+    num_warnings = len([r for r in caplog.records if "vision model failed" in r.message])
+    assert num_warnings == (5 if answer == "error" else 0)
+
+
+def test_read_pdf_as_markdown_with_vision_raise_on_error():
+    """With `raise_on_error`, a failed request fails the document."""
+
+    def answer_fn(prompt: str) -> str:
+        raise RuntimeError("server down")
+
+    with pytest.raises(RuntimeError, match="server down"):
+        read_pdf_as_markdown_with_vision_via_pymupdf4llm(
+            FIGURES_AND_TABLES_PDF,
+            FIXTURE_PDF_DIR,
+            vision_model=_FakeVisionModel(answer_fn),
+            table_prompt="TABLES",
+            raise_on_error=True,
+        )
+
+
+def test_read_pdf_as_markdown_with_vision_table_page_selection():
+    """Without prompts nothing is sent; without caption pattern every page is sent."""
+    vision_model = _FakeVisionModel(lambda prompt: "KEINE")
+    result = read_pdf_as_markdown_with_vision_via_pymupdf4llm(
+        FIGURES_AND_TABLES_PDF, FIXTURE_PDF_DIR, vision_model=vision_model
+    )
+    assert vision_model.calls == []
+    assert result == read_pdf_as_markdown_via_pymupdf4llm(FIGURES_AND_TABLES_PDF, FIXTURE_PDF_DIR)
+
+    read_pdf_as_markdown_with_vision_via_pymupdf4llm(
+        FIGURES_AND_TABLES_PDF,
+        FIXTURE_PDF_DIR,
+        vision_model=vision_model,
+        table_prompt="TABLES",
+        table_caption_pattern=None,
+    )
+    with pymupdf.open(FIXTURE_PDF_DIR / FIGURES_AND_TABLES_PDF) as doc:
+        assert len(vision_model.calls) == len(doc)
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ("Table 1. Species richness", True),
+        ("  TABLE IV Results", True),
+        ("Tab. 2: Standorte", True),
+        ("Tabelle S3 Artenliste", True),
+        ("The table 1 shows", False),
+        ("Tables are listed below", False),
+    ],
+)
+def test_default_table_caption_pattern(line, expected):
+    """The default pattern matches captions at the start of a line only."""
+    regex = re.compile(DEFAULT_TABLE_CAPTION_PATTERN, re.IGNORECASE | re.MULTILINE)
+    assert bool(regex.search(f"some text\n{line}\nmore text")) is expected

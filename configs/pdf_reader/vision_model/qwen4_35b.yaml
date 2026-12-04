@@ -1,0 +1,48 @@
+# Qwen4-35B-A3B (FP8) as vision model for the vision-assisted PDF reader (`pdf_reader=pymupdf4llm_vision`).
+#
+# This requires a local, OpenAI-compatible vLLM deployment of the model with image inputs enabled. It is the same
+# deployment as for `extractor/llm=qwen4_35b` (see configs/extractor/llm/qwen4_35b.yaml for hardware and vLLM version
+# notes), except that `--limit-mm-per-prompt` must allow one image per request:
+#
+#   ./run_with_llm_container.sh -ci /enroot/vllm-openai+qwen4.sqsh -pa <80GB-partition> -v "/ds/models/llms/Qwen4-35B-A3B-FP8
+#    --served-model-name Qwen/Qwen4-35B-A3B-FP8 --trust-remote-code --max-model-len 65536
+#    --reasoning-parser qwen4 --limit-mm-per-prompt {\"image\":1,\"video\":0}"
+#    -u "-m kibad_llm.predict pdf_reader=pymupdf4llm_vision extractor/llm=qwen4_35b ..."
+#
+# One server then serves both the PDF reading (images) and the extraction (text).
+
+_target_: kibad_llm.llms.vision.OpenAICompatibleVisionModel
+
+# get the API base URL from the environment variable LLM_API_BASE, defaulting to http://127.0.0.1:5001/v1
+api_base: ${oc.env:LLM_API_BASE,http://127.0.0.1:5001/v1}
+api_key: "dummy"
+# must match `--served-model-name` of the vllm serve call
+model: "Qwen/Qwen4-35B-A3B-FP8"
+# a full page with dense tables can take a while, especially with reasoning
+timeout: 900
+max_retries: 3
+
+# Same reason as `system_message_suffix` in configs/extractor/llm/qwen4_35b.yaml: Qwen4 tends to answer via tool calls.
+system_message: |-
+  Du transkribierst Abbildungen und Tabellen aus wissenschaftlichen Veröffentlichungen.
+  Du hast keinen Zugriff auf Werkzeuge (Tools). Rufe keine Funktionen auf und erzeuge keine Tool-Calls.
+
+# parameters for `chat.completions.create`
+request_kwargs:
+  # Recommended sampling for non-thinking mode (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8). The recommended
+  # presence_penalty of 1.5 is left out on purpose: it penalizes repeating tokens, which tables (numbers, units,
+  # species names) legitimately do.
+  temperature: 0.7
+  top_p: 0.8
+  # enough for the tables of a full page
+  max_completion_tokens: 8192
+  seed: ${seed}
+  # never generate the special token <tool_call> (id 248058), see configs/extractor/llm/qwen4_35b.yaml
+  logit_bias:
+    248058: -100
+  extra_body:
+    top_k: 20
+    chat_template_kwargs:
+      # Transcription needs little reasoning. "low" is accepted by the chat template; a value that disables thinking
+      # (model card: "off", vLLM recipe: "none") is faster, but has not been verified with our server yet.
+      reasoning_effort: "low"
