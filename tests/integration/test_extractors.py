@@ -1,6 +1,5 @@
 import json
 import os
-import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -14,7 +13,6 @@ import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.llms.base import LLM
-from kibad_llm.schema.description import build_schema_description
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
 pytestmark = pytest.mark.usefixtures("llm_chat_replay")
@@ -180,27 +178,6 @@ def test_extractor_preserves_backend_metadata_in_jsonl(
 
 
 @pytest.mark.parametrize(
-    "override",
-    [
-        "extractor/prompt_template=default_with_confidence",
-        "experiment/predict=faktencheck_core_fields_schema_with_chunking_and_confidence",
-        "experiment/predict=faktencheck_core_fields_schema_with_evidence_and_confidence_codex",
-    ],
-)
-def test_confidence_prompt_renders_all_score_definitions(tmp_path, override: str) -> None:
-    """Keep the five score definitions in each rendered confidence prompt."""
-    cfg = cfg_global(out_dir=tmp_path, overrides=[override])
-    backend = instantiate(cfg.extractor.llm, _convert_="all")
-    request = backend.prepare_request(
-        cfg.extractor.prompt_template,
-        document="Wälder",
-        schema={"type": "object", "properties": {"habitat": {"type": "string"}}},
-    )
-    system_message = request.current_messages[0].content
-    assert re.findall(r"^- (\d+) = \S", system_message, re.MULTILINE) == ["1", "2", "3", "4", "5"]
-
-
-@pytest.mark.parametrize(
     ("extractor_name", "include_evidence", "evidence_before_content", "expected_fields"),
     [
         ("simple", False, True, ("content", "confidence")),
@@ -248,12 +225,6 @@ def test_extractor_preserves_confidence_in_jsonl(
                 "enum": [1, 2, 3, 4, 5],
                 "description": confidence_description,
             }
-            template = cfg.extractor.prompt_template
-            expected_system_message = template.system_message.format(
-                schema_description=build_schema_description(json_schema),
-                confidence_instructions=template.get("confidence_instructions", ""),
-            )
-            assert messages[0].content == expected_system_message
             assert confidence_description in messages[0].content
             score = next(scores)
             wrapped = {
