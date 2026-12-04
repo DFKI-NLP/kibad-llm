@@ -31,16 +31,20 @@ class OpenAILikeVllm(LLM):
         model: Underlying llama-index [`OpenAILike`][llama_index.llms.openai_like.OpenAILike].
         default_extra_body: `extra_body` taken from the `additional_kwargs` passed at initialization.
             It is merged into the `extra_body` of every request (request values take precedence).
+        system_message_suffix: Optional text appended to the system message of every request, see
+            [`LLM`][kibad_llm.llms.base.LLM].
 
     Methods:
         call_llm_chat_with_guided_decoding: Call an OpenAILike chat LLM with optional json schema for guided decoding.
         get_reasoning_from_chat_response: Extract reasoning from a chat response.
     """
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args, system_message_suffix: str | None = None, **kwargs) -> None:
         """Initialize the underlying OpenAILike client.
 
         Args:
+            system_message_suffix: Optional text appended to the system message of every request, see
+                [`LLM`][kibad_llm.llms.base.LLM].
             *args (Any): Forward everything to
                 [`OpenAILike`][llama_index.llms.openai_like.OpenAILike].
             **kwargs (Any): Forward everything to
@@ -50,6 +54,7 @@ class OpenAILikeVllm(LLM):
                 `extra_body` kept there would replace the request's `extra_body`, including the
                 `structured_outputs` for guided decoding.
         """
+        self.system_message_suffix = system_message_suffix
         additional_kwargs = dict(kwargs.pop("additional_kwargs", None) or {})
         self.default_extra_body: dict[str, Any] = dict(
             additional_kwargs.pop("extra_body", None) or {}

@@ -110,6 +110,7 @@ class VllmInProcess(LLM):
         model: str,
         vllm_kwargs: dict[str, Any] | None = None,
         lazy: bool = False,
+        system_message_suffix: str | None = None,
         # for compatibility with other LlamaIndex LLMs (but directly supported kwargs take precedence)
         additional_kwargs: dict[str, Any] | None = None,
         **default_request_kwargs: Any,
@@ -122,6 +123,8 @@ class VllmInProcess(LLM):
             model: Model to run in process.
             vllm_kwargs: Arguments to hand to vLLM.
             lazy: If lazy, initialize model upon first call to it. Otherwise do it here.
+            system_message_suffix: Optional text appended to the system message of every request, see
+                [`LLM`][kibad_llm.llms.base.LLM].
             additional_kwargs: These args are handed to the `_default_request_kwargs`.
 
         Keyword Args:
@@ -129,6 +132,7 @@ class VllmInProcess(LLM):
                 the `_default_request_kwargs`.
         """
         self._model_name = model
+        self.system_message_suffix = system_message_suffix
         self._vllm_kwargs = vllm_kwargs or {}
         if not lazy:
             # trigger vLLM initialization now (instead of waiting for first call)
