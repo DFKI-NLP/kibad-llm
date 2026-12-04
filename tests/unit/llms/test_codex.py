@@ -147,7 +147,7 @@ def test_codex_does_not_attach_files_for_literals_or_rendered_values(tmp_path, t
     ],
 )
 def test_codex_preset_stages_wrapped_schema(tmp_path, monkeypatch, preset, include_confidence):
-    """Stage the Markdown and the schema with the metadata requested by the preset."""
+    """Stage Markdown and wrap the supplied schema with evidence and optional confidence."""
     cfg = cfg_global(
         out_dir=tmp_path,
         overrides=[f"experiment/predict={preset}"],
