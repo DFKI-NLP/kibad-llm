@@ -286,7 +286,9 @@ pyxis/enroot plugin) instead of a vLLM version from PyPI. Use it for models that
 yet, e.g. Qwen4, which needs the docker image `vllm/vllm-openai:qwen4` (see
 `configs/extractor/llm/qwen4_35b.yaml`). The uv code still runs on the host, in the same slurm job.
 
-Import the image once into a squashfs file, so that it is not pulled for every job (the image has about 11GB):
+The `qwen4` image is available among the cluster images at `/enroot/vllm-openai+qwen4.sqsh`, so you can use it
+directly. To import an image yourself, import it
+once into a squashfs file, so that it is not pulled for every job (the image has about 11GB):
 
 ```bash
 mkdir -p /netscratch/$USER/images
@@ -296,7 +298,7 @@ srun --partition=<any-partition> --mem=32G --time=0-01:00:00      enroot import 
 Then use it with `-ci | --container-image` instead of `-vv`; all other flags are the same as for `run_with_llm.sh`:
 
 ```bash
-./run_with_llm_container.sh -ci /netscratch/$USER/images/vllm-openai+qwen4.sqsh -pa <partition> \
+./run_with_llm_container.sh -ci /enroot/vllm-openai+qwen4.sqsh -pa <partition> \
     -v "<model and vllm serve args>" -u "-m kibad_llm.predict ..."
 ```
 
