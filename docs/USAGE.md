@@ -213,7 +213,11 @@ uv run -m kibad_llm.predict \
 
 The preset stages the source Markdown and the evidence-adjusted JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
 
+Select [`experiment/predict=faktencheck_core_fields_schema_with_evidence_and_confidence_codex`](/configs/experiment/predict/faktencheck_core_fields_schema_with_evidence_and_confidence_codex.yaml) to also ask Codex to score its confidence in each extracted value from 1 to 5. The prediction stores the score alongside the evidence in `structured_with_metadata`.
+
 The preset sets `extractor.use_guided_decoding=false`. Note that, per default, the extractor validates the response after inference (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
+
+Set `extractor.llm.reasoning_summary` to choose the summary detail Codex requests. It defaults to `concise`. With `extractor.return_reasoning=true`, completed summaries are saved in `reasoning_content` in the order the CLI emits them. If the CLI emits no summary, `reasoning_content` is `null`.
 
 Each call launches a fresh ephemeral Codex process in a document workspace. Shell commands have a restricted filesystem profile and no network access. Web search, apps, and plugins are disabled. The backend checks workspace access before inference. If sandboxing is unavailable, the extraction records an error. Use a job-local Hydra run directory on shared filesystems to keep temporary runtime state off shared storage.
 
@@ -223,7 +227,25 @@ The Hydra run directory contains prompts, final responses, execution events, and
 
 ### Prompt templates and schema descriptions
 
-Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message. Unrecognized settings in an inline `prompt_template` raise `TypeError`.
+Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message.
+
+Define reusable fragments as keys alongside the message templates and reference them by name in either message. A derived Hydra config can override each fragment individually.
+
+```yaml
+extractor:
+  prompt_template:
+    persona_preamble: You extract findings from biodiversity studies.
+    output_format: Return JSON that follows this schema description.
+    system_message: |
+      {persona_preamble}
+      {output_format}
+      {schema_description}
+    user_message: "{document}"
+```
+
+The backend fills placeholders in the message templates in one pass. Braces inside inserted fragments remain literal. Reference each fragment directly in a message template. An unused fragment key raises `TypeError`.
+
+OpenAI and vLLM reserve `document`, `schema`, and `schema_description`. Codex reserves `document_filename`, `schema_filename`, `schema`, and `schema_description`. Defining a fragment for a referenced built-in placeholder raises `ValueError`.
 
 OpenAI and vLLM prompts must reference `{document}` for inline source text on the first turn. Follow-ups with history can omit it. See [Codex file inputs](#codex-file-inputs) for how to attach the source document in Codex prompts.
 
