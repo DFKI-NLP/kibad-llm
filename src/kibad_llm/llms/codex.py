@@ -40,6 +40,7 @@ default_permissions = "document"
 approval_policy = "never"
 web_search = "disabled"
 model_reasoning_effort = {reasoning_effort}
+model_reasoning_summary = {reasoning_summary}
 [shell_environment_policy]
 inherit = "none"
 [features]
@@ -107,6 +108,8 @@ class Codex(LLM):
         timeout: float,
         artifact_dir: str,
         executable: str = "codex",
+        *,
+        reasoning_summary: str = "concise",
     ):
         """Configure the Codex CLI.
 
@@ -116,9 +119,11 @@ class Codex(LLM):
             timeout: Time limit for inference in seconds.
             artifact_dir: Directory for run diagnostics and temporary workspaces.
             executable: Codex CLI executable name or path.
+            reasoning_summary: Reasoning summary detail passed to the CLI.
         """
         self.model = model
         self.reasoning_effort = reasoning_effort
+        self.reasoning_summary = reasoning_summary
         self.timeout = timeout
         self.artifact_dir = Path(artifact_dir).resolve()
         self.executable = executable
@@ -159,14 +164,16 @@ class Codex(LLM):
         """
         templates, remaining_settings = get_message_templates(prompt_template)
         schema_description_kwargs = remaining_settings.pop(SCHEMA_DESCRIPTION_KWARGS_KEY, None)
-        if remaining_settings:
-            unknown_settings = ", ".join(sorted(repr(key) for key in remaining_settings))
+        placeholders = get_template_placeholders(templates)
+        unused_settings = set(remaining_settings) - placeholders
+        if unused_settings:
+            unused_settings_str = ", ".join(sorted(repr(key) for key in unused_settings))
             raise TypeError(
-                f"Codex prompt_template contains unrecognized settings {unknown_settings}."
+                f"Codex prompt_template contains unrecognized settings {unused_settings_str}."
             )
 
-        placeholders = get_template_placeholders(templates)
         bindings: dict[str, str] = {}
+
         input_artifacts: dict[str, str] = {}
         if _DOCUMENT_FILENAME_PLACEHOLDER in placeholders:
             bindings[_DOCUMENT_FILENAME_PLACEHOLDER] = _DOCUMENT_FILENAME
@@ -193,14 +200,45 @@ class Codex(LLM):
             bindings[_SCHEMA_FILENAME_PLACEHOLDER] = _SCHEMA_FILENAME
             input_artifacts[_SCHEMA_FILENAME] = serialized_schema
 
+        # add plain placeholder settings
+        for key, value in remaining_settings.items():
+            if key in placeholders:
+                if key in bindings:
+                    raise ValueError(
+                        f"Placeholder '{{{key}}}' is already bound to an internally defined value. "
+                        "Please remove the duplicate binding."
+                    )
+                bindings[key] = str(value)
+
         request = prepare_template_request(templates, bindings=bindings, history=history)
         request.input_artifacts = input_artifacts
         return request
 
-    def get_reasoning_from_chat_response(self, response: ChatResponse) -> None:
-        """Return unavailable reasoning and warn once without raising an extraction error."""
-        warn_once("Codex does not return reasoning content.")
-        return None
+    def get_reasoning_from_chat_response(self, response: ChatResponse) -> str | None:
+        """Return the reasoning summaries emitted by the Codex CLI.
+
+        Args:
+            response: Codex response whose raw value contains the CLI's JSONL event stream.
+
+        Returns:
+            Completed reasoning summaries in event order, or None when no summary is available.
+        """
+        raw = response.raw
+        if raw is None:
+            return None
+
+        summaries: list[str] = []
+        for line in StringIO(raw):
+            event = json.loads(line)
+            if event.get("type") != "item.completed":
+                continue
+            item = event["item"]
+            if item["type"] != "reasoning":
+                continue
+            summary = item["text"]
+            if summary.strip():
+                summaries.append(summary)
+        return "\n\n".join(summaries) or None
 
     def call_llm_chat_with_guided_decoding(
         self,
@@ -266,31 +304,42 @@ class Codex(LLM):
     def get_backend_metadata_from_chat_response(
         self, response: ChatResponse
     ) -> dict[str, Any] | None:
-        """Expose individual CLI usage reports through the shared metadata callback.
+        """Return the native usage reported for the completed CLI turn.
 
         Args:
             response: Codex response whose raw value contains the CLI's JSONL event stream.
 
         Returns:
-            A copy of the usage reports in event order, preserving native fields without
-            summing counters, or None when the CLI reported no usage.
+            Metadata containing the CLI's usage dictionary, or None when usage is unavailable.
 
         Raises:
-            ValueError: A CLI event is not valid JSON.
+            ValueError: A CLI event is not valid JSON, the event stream does not contain exactly
+                one completed turn, or it contains a failed turn.
             TypeError: Reported usage is not a JSON object.
         """
         raw = response.raw
         if raw is None:
             return None
-        usage_reports = []
+        completed_turn = None
         for line in StringIO(raw):
             event = json.loads(line)
-            usage = event.get("usage")
-            if usage is not None:
-                if not isinstance(usage, dict):
-                    raise TypeError(f"Unsupported Codex usage type: {type(usage).__name__}")
-                usage_reports.append(usage)
-        return {"usage": usage_reports} if usage_reports else None
+            event_type = event.get("type")
+            if event_type == "turn.failed":
+                raise ValueError("Unexpected Codex turn.failed event after a successful CLI exit.")
+            if event_type == "turn.completed":
+                if completed_turn is not None:
+                    raise ValueError("Multiple Codex turn.completed events in one response.")
+                completed_turn = event
+
+        if completed_turn is None:
+            raise ValueError("Missing Codex turn.completed event after a successful CLI exit.")
+        usage = completed_turn.get("usage")
+        if usage is None:
+            warn_once("Codex completed a turn without reporting token usage.")
+            return None
+        if not isinstance(usage, dict):
+            raise TypeError(f"Unsupported Codex usage type: {type(usage).__name__}")
+        return {"usage": usage}
 
     def _run(
         self,
@@ -330,6 +379,7 @@ class Codex(LLM):
             (state / "config.toml").write_text(
                 CODEX_CONFIG_TEMPLATE.format(
                     reasoning_effort=json.dumps(self.reasoning_effort),
+                    reasoning_summary=json.dumps(self.reasoning_summary),
                     executable=json.dumps(str(executable)),
                 ),
                 encoding="utf-8",

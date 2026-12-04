@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import subprocess  # nosec B404  # Used to run the fixed probe script and simulate CLI results.
+from unittest.mock import Mock
 
 from hydra.utils import instantiate
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
@@ -90,6 +91,33 @@ def test_codex_can_supply_the_same_schema_inline_and_as_a_file(tmp_path):
     assert request.input_artifacts == {schema_file: inline_schema}
 
 
+def test_codex_renders_prompt_fragments_with_file_placeholders(tmp_path):
+    """Render configured fragments in both messages while staging the requested inputs."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    document = "# Study\nThe observed habitat was a wetland."
+    schema = {"type": "object", "properties": {"habitat": {"type": "string"}}}
+
+    request = backend.prepare_request(
+        {
+            "system_message": "{instructions}\nUse {schema_filename}.",
+            "user_message": "Read {document_filename} and answer in {language}.",
+            "instructions": "Extract study findings.\nGive one supporting quote.",
+            "language": "English",
+        },
+        document=document,
+        schema=schema,
+    )
+
+    assert request.current_messages == [
+        SimpleChatMessage(
+            role=MessageRole.SYSTEM,
+            content="Extract study findings.\nGive one supporting quote.\nUse schema.json.",
+        ),
+        SimpleChatMessage(role=MessageRole.USER, content="Read input.md and answer in English."),
+    ]
+    assert request.input_artifacts == {"input.md": document, "schema.json": json.dumps(schema)}
+
+
 @pytest.mark.parametrize(
     "template",
     [
@@ -111,45 +139,49 @@ def test_codex_does_not_attach_files_for_literals_or_rendered_values(tmp_path, t
     assert request.input_artifacts == {}
 
 
-def test_schema_file_uses_evidence_adjusted_prompt_schema(tmp_path, monkeypatch):
-    """Use the evidence-adjusted prompt schema and preserve the original schema."""
+@pytest.mark.parametrize(
+    ("preset", "include_confidence"),
+    [
+        (CODEX_PRESET, False),
+        ("faktencheck_core_fields_schema_with_evidence_and_confidence_codex", True),
+    ],
+)
+def test_codex_preset_stages_wrapped_schema(tmp_path, monkeypatch, preset, include_confidence):
+    """Stage Markdown and wrap the supplied schema with evidence and optional confidence."""
     cfg = cfg_global(
         out_dir=tmp_path,
-        overrides=[f"experiment/predict={CODEX_PRESET}"],
+        overrides=[f"experiment/predict={preset}"],
     )
-    backend = instantiate(cfg.extractor.llm)
+    extractor = instantiate(cfg.extractor, _convert_="all")
     schema = {"type": "object", "properties": {"habitat": {"type": "string"}}}
-    inputs = {}
+    prediction = {"content": "Wald", "evidence_anchor": "Wälder"}
+    if include_confidence:
+        prediction["confidence"] = 4
 
-    def run(input_artifacts, prompt, artifact, events):
-        """Capture prepared inputs and return evidence-wrapped extraction content."""
-        inputs.update(input_artifacts)
-        events.write_text("", encoding="utf-8")
-        return json.dumps({"habitat": {"content": "Wald", "evidence_anchor": "Wälder"}})
+    def run(self, input_artifacts, prompt, artifact, events):
+        """Check the staged request and return a matching extraction response."""
+        assert input_artifacts["input.md"] == "Wälder"
+        assert "`input.md`" in prompt
+        assert "`schema.json`" in prompt
+        assert ('Verwende für "confidence" eine ganze Zahl von 1 bis 5.' in prompt) == (
+            include_confidence
+        )
+        field = json.loads(input_artifacts["schema.json"])["properties"]["habitat"]
+        assert set(field["required"]) == set(prediction)
+        if include_confidence:
+            score = field["properties"]["confidence"]
+            assert score["type"] == "integer"
+            assert score["enum"] == [1, 2, 3, 4, 5]
+        events.write_text('{"type": "turn.completed", "usage": {}}\n', encoding="utf-8")
+        return json.dumps({"habitat": prediction})
 
-    monkeypatch.setattr(backend, "_run", run)
-    result = extract_from_text(
-        text="Wälder",
-        text_id="fixture",
-        prompt_template={
-            **cfg.extractor.prompt_template,
-            "system_message": "Use {schema_filename}",
-            "user_message": "Read {document_filename}",
-        },
-        llm=backend,
-        schema=schema,
-        use_guided_decoding=False,
-        include_evidence=True,
-        use_wrapped_schema_in_prompt=True,
-        return_messages_formatted=True,
-    )
+    monkeypatch.setattr(Codex, "_run", run)
+    result = extractor(text="Wälder", text_id="fixture", schema=schema)
 
     assert result.errors == []
     assert result.structured == {"habitat": "Wald"}
-    assert result.messages_formatted == {"system": "Use schema.json", "user": "Read input.md"}
-    assert inputs["input.md"] == "Wälder"
-    field = json.loads(inputs["schema.json"])["properties"]["habitat"]
-    assert "evidence_anchor" in field["properties"]
+    metadata = result.structured_with_metadata["habitat"]
+    assert {key: metadata[key] for key in prediction} == prediction
     assert schema == {"type": "object", "properties": {"habitat": {"type": "string"}}}
 
 
@@ -175,7 +207,7 @@ def test_extractor_accepts_initial_codex_turn_without_files(tmp_path, monkeypatc
         """Return a model response for the fileless prompt."""
         assert input_artifacts == {}
         assert "Return an empty object." in prompt
-        events.write_text("", encoding="utf-8")
+        events.write_text('{"type": "turn.completed", "usage": {}}\n', encoding="utf-8")
         return "{}"
 
     monkeypatch.setattr(backend, "_run", run)
@@ -184,10 +216,12 @@ def test_extractor_accepts_initial_codex_turn_without_files(tmp_path, monkeypatc
         text_id="fixture",
         prompt_template={"user_message": "Return an empty object."},
         use_guided_decoding=False,
+        return_reasoning=True,
         llm=backend,
     )
     assert result.errors == []
     assert result.structured == {}
+    assert result.reasoning_content is None
 
 
 @pytest.mark.parametrize("filename", ["notes.txt", "../outside.md"])
@@ -264,18 +298,31 @@ def test_unsupported_preset_options_use_existing_error_result(
 
 
 @pytest.mark.parametrize(
-    "usage_reports",
+    "usage",
     [
-        [],
-        [{"input_tokens": 12, "cached_input_tokens": 4, "output_tokens": 3}],
-        [{"input_tokens": 12}, {"input_tokens": 7, "output_tokens": 2}],
+        None,
+        {},
+        {
+            "input_tokens": 12,
+            "cached_input_tokens": 4,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3,
+            "reasoning_output_tokens": 1,
+        },
     ],
 )
 @pytest.mark.parametrize("invalid_json", [False, True])
+@pytest.mark.parametrize(
+    ("summary_overrides", "expected_summary"),
+    [
+        ([], "concise"),
+        (["extractor.llm.reasoning_summary=detailed"], "detailed"),
+    ],
+)
 def test_file_backed_preset_stages_document_and_schema(
-    tmp_path, monkeypatch, usage_reports, invalid_json
+    tmp_path, monkeypatch, usage, invalid_json, summary_overrides, expected_summary
 ):
-    """Stage the preset's input files and retain usage when JSON parsing fails."""
+    """Stage the preset's inputs and retain reasoning and usage when JSON parsing fails."""
     cfg = cfg_global(
         out_dir=tmp_path,
         overrides=[
@@ -283,9 +330,11 @@ def test_file_backed_preset_stages_document_and_schema(
             "extractor.return_messages=true",
             "extractor.return_messages_formatted=true",
             "+extractor.truncate_user_message_formatted=null",
+            *summary_overrides,
         ],
     )
     assert cfg.extractor.llm.reasoning_effort == "high"
+    assert cfg.extractor.llm.reasoning_summary == expected_summary
     assert cfg.extractor.llm.timeout == 600
 
     quote = "Untersucht wurden Wälder."
@@ -298,7 +347,7 @@ def test_file_backed_preset_stages_document_and_schema(
     }
 
     def run_cli(args, *, cwd, **kwargs):
-        """Verify the staged inputs and simulate the CLI's final response and usage."""
+        """Verify the staged inputs and simulate the CLI's output."""
         assert (cwd / "input.md").read_bytes() == document.encode()
         schema_text = (cwd / "schema.json").read_text(encoding="utf-8")
         schema = json.loads(schema_text)
@@ -307,14 +356,41 @@ def test_file_backed_preset_stages_document_and_schema(
             (cwd / "probe").touch()
         else:
             assert schema_text not in kwargs["input"]
+            config = (cwd.parent / "state" / "config.toml").read_text(encoding="utf-8")
+            assert f'model_reasoning_summary = "{expected_summary}"' in config.splitlines()
             final = Path(args[args.index("--output-last-message") + 1])
             final.write_text(
                 "invalid JSON" if invalid_json else json.dumps(answer), encoding="utf-8"
             )
-            for usage in usage_reports:
-                kwargs["stdout"].write(
-                    json.dumps({"type": "turn.completed", "usage": usage}) + "\n"
-                )
+            events = [
+                {
+                    "type": "item.started",
+                    "item": {"id": "item_0", "type": "reasoning", "text": "Draft summary"},
+                },
+                {
+                    "type": "item.completed",
+                    "item": {"id": "item_0", "type": "reasoning", "text": "Read the source."},
+                },
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_1",
+                        "type": "agent_message",
+                        "text": "Checking evidence.",
+                    },
+                },
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_2",
+                        "type": "reasoning",
+                        "text": "Matched\u2028the habitat.",
+                    },
+                },
+                {"type": "turn.completed", "usage": usage},
+            ]
+            for event in events:
+                kwargs["stdout"].write(json.dumps(event, ensure_ascii=False) + "\n")
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setenv("CODEX_API_KEY", "test")
@@ -329,8 +405,9 @@ def test_file_backed_preset_stages_document_and_schema(
     else:
         assert result.errors == []
         assert result.structured["habitat"] == ["Wald"]
-    expected_metadata = {"usage": usage_reports} if usage_reports else None
+    expected_metadata = {"usage": usage} if usage is not None else None
     assert result.backend_metadata == expected_metadata
+    assert result.reasoning_content == "Read the source.\n\nMatched\u2028the habitat."
     assert "{schema_filename}" in result.messages["system"]
     assert "{document_filename}" in result.messages["user"]
     system = result.messages_formatted["system"]
@@ -451,21 +528,35 @@ def test_codex_keeps_refreshed_login_between_documents(tmp_path, monkeypatch, fi
 
 
 def test_codex_rejects_placeholder_alias_settings(tmp_path):
-    """Report unsupported settings even when the messages already use fixed field names."""
+    """Report only unused settings when messages reference built-in and custom fields."""
     backend = Codex("test-model", "high", 30, str(tmp_path))
-    with pytest.raises(
-        TypeError, match="Codex prompt_template contains unrecognized settings"
-    ) as raised:
+    with pytest.raises(TypeError) as raised:
         backend.prepare_request(
             {
-                "user_message": "Read {document_filename}. Use {schema}.",
+                "user_message": "{instructions}\nRead {document_filename}. Use {schema}.",
+                "instructions": "Extract study findings.",
                 "document_filename_placeholder": "source_file",
                 "schema_placeholder": "output_schema",
             },
             document="Text",
             schema={},
         )
-    assert "'document_filename_placeholder', 'schema_placeholder'" in str(raised.value)
+    assert str(raised.value) == (
+        "Codex prompt_template contains unrecognized settings "
+        "'document_filename_placeholder', 'schema_placeholder'."
+    )
+
+
+@pytest.mark.parametrize(
+    "field", ["document_filename", "schema_filename", "schema", "schema_description"]
+)
+def test_codex_rejects_duplicate_builtin_binding(tmp_path, field):
+    """Reject a fragment setting that uses a built-in Codex field name."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    template = {"user_message": f"Use {{{field}}}.", field: "Configured value"}
+
+    with pytest.raises(ValueError, match=rf"\{{{field}\}}.*already bound"):
+        backend.prepare_request(template, document="Source", schema={"type": "object"})
 
 
 def test_prepare_request_stages_files_for_the_current_turn_only(tmp_path):
@@ -553,11 +644,54 @@ def test_codex_keeps_usage_after_event_with_unicode_separator(tmp_path):
     raw = "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events)
     response = ChatResponse(message=ChatMessage(role=MessageRole.ASSISTANT, content="{}"), raw=raw)
 
-    assert backend.get_backend_metadata_from_chat_response(response) == {"usage": [usage]}
+    assert backend.get_backend_metadata_from_chat_response(response) == {"usage": usage}
 
 
-@pytest.mark.parametrize("event_log", ['{"usage":', '{"usage": "invalid"}'])
-def test_metadata_error_does_not_discard_response(tmp_path, monkeypatch, event_log):
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"type": "turn.completed"}',
+        '{"type": "turn.completed", "usage": null}',
+    ],
+)
+def test_metadata_warns_when_completed_turn_usage_is_unavailable(tmp_path, monkeypatch, raw):
+    """Warn about missing usage and mark the metadata as unavailable."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    response = ChatResponse(message=ChatMessage(role=MessageRole.ASSISTANT, content="{}"), raw=raw)
+    warn = Mock()
+    monkeypatch.setattr("kibad_llm.llms.codex.warn_once", warn)
+
+    assert backend.get_backend_metadata_from_chat_response(response) is None
+    warn.assert_called_once_with("Codex completed a turn without reporting token usage.")
+
+
+@pytest.mark.parametrize(
+    ("event_log", "expected_error"),
+    [
+        ('{"type":', "JSONDecodeError:"),
+        ("", "ValueError: Missing Codex turn.completed event"),
+        (
+            '{"type": "item.completed", "usage": {"input_tokens": 10}}',
+            "ValueError: Missing Codex turn.completed event",
+        ),
+        (
+            '{"type": "turn.completed", "usage": "invalid"}',
+            "TypeError: Unsupported Codex usage type",
+        ),
+        (
+            '{"type": "turn.completed"}\n{"type": "turn.completed", "usage": {}}',
+            "ValueError: Multiple Codex turn.completed events",
+        ),
+        ('{"type": "turn.failed"}', "ValueError: Unexpected Codex turn.failed event"),
+        (
+            '{"type": "turn.completed", "usage": {}}\n{"type": "turn.failed"}',
+            "ValueError: Unexpected Codex turn.failed event",
+        ),
+    ],
+)
+def test_metadata_error_does_not_discard_response(
+    tmp_path, monkeypatch, event_log, expected_error
+):
     """Use the shared callback error handling when CLI usage cannot be parsed."""
     backend = Codex("test-model", "high", 30, str(tmp_path))
 
@@ -577,4 +711,4 @@ def test_metadata_error_does_not_discard_response(tmp_path, monkeypatch, event_l
     assert result.structured == {}
     assert result.backend_metadata is None
     assert len(result.errors) == 1
-    assert result.errors[0].startswith(("JSONDecodeError:", "TypeError:"))
+    assert result.errors[0].startswith(expected_error)

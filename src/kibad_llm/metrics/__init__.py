@@ -7,6 +7,7 @@ Modules:
     errors: Error-collection metrics.
     tpfpfn: Raw tp/fp/fn entry collector for single- and multi-field.
     snippet_judge: LLM-judge metric comparing evidence snippets with gold entries.
+    usage: Backend usage totals and coverage.
 
 Classes:
     MetricCollection: Aggregate multiple sub-metrics.
@@ -18,6 +19,7 @@ Classes:
     TpFpFnCollector: Return raw tp/fp/fn entries for inspection.
     TpFpFnCollectorCollection: Return raw tp/fp/fn entries for multiple fields at once.
     SnippetJudgeMetric: Judge evidence snippets against gold entries with an LLM.
+    UsageCollector: Collect backend usage from predictions.
 """
 
 from .collection import MetricCollection
@@ -26,6 +28,7 @@ from .errors import ErrorCollector
 from .f1 import F1MicroMultipleFieldsMetric, F1MicroSingleFieldMetric
 from .snippet_judge import SnippetJudgeMetric
 from .tpfpfn import TpFpFnCollector, TpFpFnCollectorCollection
+from .usage import UsageCollector
 
 __all__ = [
     "MetricCollection",
@@ -37,4 +40,5 @@ __all__ = [
     "TpFpFnCollector",
     "TpFpFnCollectorCollection",
     "SnippetJudgeMetric",
+    "UsageCollector",
 ]

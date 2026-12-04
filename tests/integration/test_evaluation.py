@@ -1,7 +1,9 @@
 """Integration tests for the evaluation entry point and metric configurations."""
 
 from collections.abc import Iterator
+import json
 import os
+from pathlib import Path
 
 from hydra.core.global_hydra import GlobalHydra
 from hydra.core.hydra_config import HydraConfig
@@ -25,6 +27,27 @@ AVAILABLE_METRICS = [
 PREDICTIONS_FILE = PROJ_ROOT / "tests" / "fixtures" / "evaluation" / "predictions.jsonl"
 
 
+def _write_usage_predictions(directory: Path) -> Path:
+    """Write saved usage for a failed prediction and a multi-request prediction."""
+    predictions_file = directory / "predictions.jsonl"
+    rows = [
+        {
+            "file_name": "simple.pdf",
+            "backend_metadata": {"usage": {"input_tokens": 9, "cached_input_tokens": 0}},
+            "errors": ["Invalid prediction"],
+        },
+        {
+            "file_name": "chunking.pdf",
+            "backend_metadata_list": [
+                {"usage": {"input_tokens": 12, "input_tokens_details": {"cached_tokens": 3}}},
+                None,
+            ],
+        },
+    ]
+    predictions_file.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return predictions_file
+
+
 @pytest.fixture(scope="function", params=AVAILABLE_METRICS)
 def metric_name(request: pytest.FixtureRequest) -> str:
     """Return one metric config name for the parametrized evaluation tests."""
@@ -35,15 +58,19 @@ def metric_name(request: pytest.FixtureRequest) -> str:
 def cfg_evaluate(tmp_path, metric_name) -> Iterator[DictConfig]:
     """Build an evaluation config tailored to the parametrized metric under test."""
     overrides = [f"metric={metric_name}"]
+    predictions_file = PREDICTIONS_FILE
     # we need to allow missing predictions since the predictions file does not contain all references
     overrides.append("+dataset.allow_missing_predictions=true")
     if metric_name == "prediction_errors":
         # for this metric, we need to set a specific dataset that does not strip errors
         overrides.append("dataset=predictions_only")
+    elif metric_name == "prediction_usage":
+        overrides = ["experiment/evaluate=prediction_usage"]
+        predictions_file = _write_usage_predictions(tmp_path)
     cfg = cfg_global(out_dir=tmp_path, config_name="evaluate.yaml", overrides=overrides)
 
     with open_dict(cfg):
-        cfg.dataset.predictions.file = str(PREDICTIONS_FILE)
+        cfg.dataset.predictions.file = str(predictions_file)
         # this produces non-zero results
         if metric_name in ["confusion_matrix", "f1_micro_single_field", "tpfpfn_single_field"]:
             cfg.metric.field = "habitat"
@@ -53,7 +80,7 @@ def cfg_evaluate(tmp_path, metric_name) -> Iterator[DictConfig]:
             "tpfpfn_multiple_fields",
         ]:
             cfg.metric.fields = ["habitat", "landuse"]
-        elif metric_name == "prediction_errors":
+        elif metric_name in {"prediction_errors", "prediction_usage"}:
             pass  # no extra config needed
         elif metric_name == "snippet_judge":
             # the predictions contain no evidence snippets, so no judge calls are made
@@ -159,6 +186,24 @@ def test_evaluate(tmp_path, cfg_evaluate: DictConfig, metric_name: str) -> None:
         assert metric_type == "ErrorCollector"
         # we don't have any errors in the predictions file
         assert metric_scores == {"no_error": 4}
+    elif metric_name == "prediction_usage":
+        assert metric_type == "UsageCollector"
+        assert metric_scores == {
+            "totals": {
+                "/input_tokens": 21,
+                "/cached_input_tokens": 0,
+                "/input_tokens_details/cached_tokens": 3,
+            },
+            "coverage": {
+                "requests": 3,
+                "requests_with_usage": 2,
+                "requests_per_field": {
+                    "/input_tokens": 2,
+                    "/cached_input_tokens": 1,
+                    "/input_tokens_details/cached_tokens": 1,
+                },
+            },
+        }
     elif metric_name == "tpfpfn_single_field":
         assert metric_type == "TpFpFnCollector"
         assert metric_scores == {
