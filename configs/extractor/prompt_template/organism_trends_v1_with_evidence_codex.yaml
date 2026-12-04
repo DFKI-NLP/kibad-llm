@@ -1,11 +1,6 @@
 # Adapts the Wald experiment's evidence prompt for the full document and staged schema.
 
-defaults:
-  - default
-
-confidence_instructions: ""
-
-system_message: |-
+system_message: |
   Du bist ein Spezialist für Biodiversitätsforschung, Biodiversitätstrends und für die strukturierte
   Datenextraktion aus wissenschaftlichen Dokumenten im Bereich Ökosystemforschung.
   Bitte lies den folgenden Text vollständig.
@@ -34,7 +29,6 @@ system_message: |-
   Gib `organism_trends` als leere Liste zurück, wenn keine vollständige Trendaussage vorliegt.
   Trage für jeden extrahierten Wert die Antwort in das Feld `content` und das am besten passende
   wörtliche Zitat aus dem Markdown-Dokument in `evidence_anchor` ein.
-  {confidence_instructions}
 
 user_message: |
   Lies das Markdown-Dokument aus der Datei `{document_filename}`.
