@@ -108,13 +108,15 @@ def prepare_request(
     """
     templates, remaining_settings = get_message_templates(prompt_template)
     schema_description_kwargs = remaining_settings.pop(SCHEMA_DESCRIPTION_KWARGS_KEY, None)
-    if remaining_settings:
-        unknown_settings = ", ".join(sorted(repr(key) for key in remaining_settings))
-        raise TypeError(
-            f"Inline prompt_template contains unrecognized settings {unknown_settings}."
-        )
 
     placeholders = get_template_placeholders(templates)
+    unused_settings = set(remaining_settings) - placeholders
+    if unused_settings:
+        unused_settings_str = ", ".join(sorted(repr(key) for key in unused_settings))
+        raise TypeError(
+            f"Inline prompt_template contains unrecognized settings {unused_settings_str}."
+        )
+
     bindings: dict[str, str] = {}
     if SCHEMA_PLACEHOLDER in placeholders:
         if schema is None:
@@ -130,6 +132,16 @@ def prepare_request(
         )
     if DOCUMENT_PLACEHOLDER in placeholders:
         bindings[DOCUMENT_PLACEHOLDER] = document
+    # add plain placeholder settings
+    for key, value in remaining_settings.items():
+        if key in placeholders:
+            if key in bindings:
+                raise ValueError(
+                    f"Placeholder '{{{key}}}' is already bound to an internally defined value. "
+                    "Please remove the duplicate binding."
+                )
+            bindings[key] = str(value)
+
     request = prepare_template_request(templates, bindings=bindings, history=history)
     if not history and DOCUMENT_PLACEHOLDER not in placeholders:
         raise ValueError(
