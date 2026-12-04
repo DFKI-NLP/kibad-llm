@@ -421,12 +421,22 @@ def test_file_backed_preset_stages_document_and_schema(
     assert "evidence_anchor" in system
 
 
-def test_organism_trends_preset_stages_evidence_schema(tmp_path, monkeypatch):
-    """Run the Organism Trends preset with its staged V1 schema and match evidence."""
+@pytest.mark.parametrize(
+    ("preset", "include_confidence"),
+    [
+        ("organism_trends_with_evidence_codex", False),
+        ("organism_trends_with_evidence_and_confidence_codex", True),
+    ],
+)
+def test_organism_trends_preset_stages_evidence_schema(
+    tmp_path, monkeypatch, preset, include_confidence
+):
+    """Run the Organism Trends preset with its staged V1 schema and verify metadata."""
     cfg = cfg_global(
         out_dir=tmp_path,
-        overrides=["experiment/predict=organism_trends_with_evidence_codex"],
+        overrides=[f"experiment/predict={preset}"],
     )
+    assert not cfg.extractor.use_guided_decoding
     assert cfg.extractor.validate_with_schema
     quote = "Die Artenzahl der Wirbeltiere im Wald nahm ab."
     document = f"# Ergebnisse\n\n{quote}\n"
@@ -436,6 +446,10 @@ def test_organism_trends_preset_stages_evidence_schema(tmp_path, monkeypatch):
         "Antwortvariable": "Artenzahl",
         "Trend": "negative",
     }
+    metadata: dict[str, str | int] = {"evidence_anchor": quote}
+    if include_confidence:
+        metadata["confidence"] = 4
+    wrapped_trend = {field: {"content": value, **metadata} for field, value in trend.items()}
 
     def run(self, input_artifacts, prompt, artifact, events):
         """Verify both staged files and return an evidence-wrapped trend."""
@@ -443,14 +457,20 @@ def test_organism_trends_preset_stages_evidence_schema(tmp_path, monkeypatch):
         assert input_artifacts["input.md"] == document
         schema = json.loads(input_artifacts["schema.json"])
         assert schema["title"] == "EcosystemStudyOrganismTrendsV1"
-        trend_properties = schema["$defs"]["OrganismBiodiversityTrendV1"]["properties"]
-        assert set(trend_properties["Trend"]["properties"]) == {"content", "evidence_anchor"}
+        trend_field = schema["$defs"]["OrganismBiodiversityTrendV1"]["properties"]["Trend"]
+        expected_fields = set(wrapped_trend["Trend"])
+        assert set(trend_field["properties"]) == expected_fields
+        assert set(trend_field["required"]) == expected_fields
+        if include_confidence:
+            score = trend_field["properties"]["confidence"]
+            assert score["type"] == "integer"
+            assert score["enum"] == [1, 2, 3, 4, 5]
         assert "input.md" in prompt and "schema.json" in prompt
         assert quote not in prompt
+        assert ('Verwende für "confidence" eine ganze Zahl von 1 bis 5.' in prompt) == (
+            include_confidence
+        )
         events.write_text('{"type": "turn.completed", "usage": {}}\n', encoding="utf-8")
-        wrapped_trend = {
-            field: {"content": value, "evidence_anchor": quote} for field, value in trend.items()
-        }
         return json.dumps({"organism_trends": [wrapped_trend]})
 
     monkeypatch.setattr(Codex, "_run", run)
@@ -458,8 +478,9 @@ def test_organism_trends_preset_stages_evidence_schema(tmp_path, monkeypatch):
 
     assert result.errors == []
     assert result.structured == {"organism_trends": [trend]}
-    evidence = result.structured_with_metadata["organism_trends"][0]["Trend"]
-    assert evidence["evidence_num_matches"] == 1
+    trend_metadata = result.structured_with_metadata["organism_trends"][0]["Trend"]
+    assert {key: trend_metadata[key] for key in wrapped_trend["Trend"]} == wrapped_trend["Trend"]
+    assert trend_metadata["evidence_num_matches"] == 1
     assert len(list(tmp_path.glob("codex/*/prompt.txt"))) == 1
 
 
