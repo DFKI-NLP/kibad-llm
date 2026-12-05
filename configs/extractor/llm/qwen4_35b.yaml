@@ -1,0 +1,62 @@
+# Example configuration for using Qwen4-35B-A3B (FP8) with LlamaIndex
+#
+# This requires a local deployment of the Qwen4-35B-A3B-FP8 model that is compatible with the OpenAI API.
+# See models/README.md for instructions.
+#
+# HARDWARE: requires an 80GB GPU (e.g. A100-80GB / H100). According to https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B,
+# the GPU-resident FP8 weights take 39.7GB, which leaves too little room for the KV cache of long documents on a
+# single 48GB RTX A6000. The 20.5GB N-gram embedding table is offloaded to host RAM by default.
+#
+# VLLM VERSION: Qwen4 is newer than the vLLM version pinned in pyproject.toml (0.12.x). Serve it with a
+# recent vLLM via the `-vv` flag of run_with_llm.sh.
+#
+# The weights are stored locally at /ds/models/llms/Qwen4-35B-A3B-FP8 (downloaded with `hf download
+# --local-dir`), so they are served under the HF id via `--served-model-name`, which must match `model` below.
+#
+# To use as an argument for `predict`, use `extractor/llm=qwen4_35b`.
+# Run VLLM with `./run_with_llm.sh -vv latest -pa <80GB-partition> -v "/ds/models/llms/Qwen4-35B-A3B-FP8
+#  --served-model-name Qwen/Qwen4-35B-A3B-FP8 --trust-remote-code --max-model-len 65536
+#  --reasoning-parser qwen4 --limit-mm-per-prompt {\"image\":0,\"video\":0}"`
+# (no single quotes around the JSON: run_with_llm.sh expands the vLLM args unquoted, so they would be passed on)
+# The `qwen4` reasoning parser is taken from https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B. The recipe uses the docker
+# image `vllm/vllm-openai:qwen4`, so check that the chosen vLLM version (`-vv`) already ships this parser.
+# See https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8 for further VLLM options
+
+_target_: kibad_llm.llms.OpenAILikeVllm
+
+# get the API base URL from the environment variable LLM_API_BASE, defaulting to http://127.0.0.1:5001/v1
+api_base: ${oc.env:LLM_API_BASE,http://127.0.0.1:5001/v1}
+api_key: "dummy"
+# must match `--served-model-name` of the vllm serve call
+model: "Qwen/Qwen4-35B-A3B-FP8"
+# Recommended sampling for thinking mode (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8), top_p and top_k
+# are set in additional_kwargs below. Greedy decoding (temperature 0.0) is not used because it tends to cause endless repetitions in
+# reasoning traces of thinking models. Reproducibility is ensured via `seed` instead.
+# (non-thinking mode: temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5)
+temperature: 1.0
+
+# enable to correctly handle (i.e. remove) reasoning traces in the output
+is_chat_model: true
+# Supports up to 1M tokens natively (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8).
+# Use a lower value to save memory and improve performance.
+context_window: 65536
+# long reasoning traces with up to 32768 tokens take several minutes per request
+timeout: 900
+max_retries: 3
+
+# Specify additional parameters to the request body.
+additional_kwargs:
+  # the default is None, so we set it explicitly. With reasoning_effort "high", the reasoning trace and the final
+  # answer share this budget, so 8192 (as used for other models, see
+  # https://github.com/DFKI-NLP/kibad-llm/issues/198#issuecomment-3666155251) risks truncated JSON. 32768 still fits
+  # into context_window together with a chunk of max_char_buffer=20000 characters plus prompt and schema.
+  max_completion_tokens: 32768
+  seed: ${seed}
+  top_p: 0.95
+  # merged into the extra_body of every request (alongside structured_outputs for guided decoding)
+  extra_body:
+    top_k: 20
+    chat_template_kwargs:
+      # Supported: xhigh, high (model default), low, and a value that disables thinking: the model card says
+      # "off", the vLLM recipe says "none" (test which one the server accepts).
+      reasoning_effort: "high"
