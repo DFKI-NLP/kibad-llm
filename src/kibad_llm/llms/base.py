@@ -5,10 +5,6 @@ The default inline preparation requires a document field on the first turn and s
 schema JSON or a readable description when the template references the corresponding fields.
 `LLM` also defines the chat call and access to response content, reasoning, and metadata.
 
-Functions:
-    prepare_request: Render the requested document and schema fields as message text.
-    append_system_message_suffix: Append a backend-specific suffix to the system message of the current turn.
-
 Classes:
     MissingRawChatResponseError: Raised when a ChatResponse is missing the raw attribute.
     RawMessageExtractionError: Raised when a message cannot be extracted from a ChatResponse raw attribute.
@@ -27,7 +23,7 @@ from copy import deepcopy
 import json
 from typing import Any
 
-from llama_index.core.base.llms.types import ChatResponse, MessageRole
+from llama_index.core.base.llms.types import ChatResponse
 from pydantic import BaseModel
 
 from kibad_llm.llms.request import (
@@ -155,53 +151,8 @@ def prepare_request(
     return request
 
 
-def append_system_message_suffix(
-    request: PreparedRequest, suffix: str, *, has_history: bool
-) -> PreparedRequest:
-    """Append a backend-specific suffix to the system message of the current turn.
-
-    If the current turn has no system message and there is no history, a system message
-    containing only the suffix is prepended. With history, a missing system message is not added,
-    because the first turn already received the suffix.
-
-    Args:
-        request: Rendered request, as returned by
-            [`prepare_request`][kibad_llm.llms.base.prepare_request].
-        suffix: Text to append to the system message content.
-        has_history: Whether the request continues an earlier conversation.
-
-    Returns:
-        A new request whose current turn and full conversation contain the suffix.
-    """
-    current_messages = [
-        (
-            SimpleChatMessage(role=message.role, content=message.content + suffix)
-            if message.role == MessageRole.SYSTEM
-            else message
-        )
-        for message in request.current_messages
-    ]
-    if not has_history and not any(m.role == MessageRole.SYSTEM for m in current_messages):
-        current_messages.insert(0, SimpleChatMessage(role=MessageRole.SYSTEM, content=suffix))
-    num_history = len(request.messages) - len(request.current_messages)
-    return PreparedRequest(
-        current_messages=current_messages,
-        messages=list(request.messages[:num_history]) + current_messages,
-        input_artifacts=request.input_artifacts,
-    )
-
-
 class LLM(ABC):
-    """Prepare and execute chat requests with a model backend.
-
-    Attributes:
-        system_message_suffix: Optional text that the default
-            [`prepare_request`][kibad_llm.llms.base.LLM.prepare_request] appends to the system message
-            of every request, for model-specific instructions independent of the prompt template
-            (e.g. that tool calls are not permitted). `None` (default) leaves the messages unchanged.
-    """
-
-    system_message_suffix: str | None = None
+    """Prepare and execute chat requests with a model backend."""
 
     def prepare_request(
         self,
@@ -217,9 +168,7 @@ class LLM(ABC):
         files the referenced fields require in the returned request.
 
         The default calls the module-level [`prepare_request`][kibad_llm.llms.base.prepare_request],
-        which requires the document field on the first turn, and then appends
-        `system_message_suffix`, if set, with
-        [`append_system_message_suffix`][kibad_llm.llms.base.append_system_message_suffix]. Overrides can pass
+        which requires the document field on the first turn. Overrides can pass
         their bindings and rendered history to
         [`prepare_template_request`][kibad_llm.llms.request.prepare_template_request].
 
@@ -239,14 +188,7 @@ class LLM(ABC):
             TypeError: The inline template contains unrecognized prompt settings.
             ValueError: A template is invalid for the backend.
         """
-        request = prepare_request(
-            prompt_template, document=document, schema=schema, history=history
-        )
-        if self.system_message_suffix:
-            request = append_system_message_suffix(
-                request, self.system_message_suffix, has_history=bool(history)
-            )
-        return request
+        return prepare_request(prompt_template, document=document, schema=schema, history=history)
 
     @abstractmethod
     def call_llm_chat_with_guided_decoding(

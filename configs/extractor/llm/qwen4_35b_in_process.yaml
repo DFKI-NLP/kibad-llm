@@ -30,15 +30,6 @@ _target_: kibad_llm.llms.VllmInProcess
 # local path (preferred, see above) or HuggingFace model id
 model: ${oc.env:QWEN4_35B_PATH,Qwen/Qwen4-35B-A3B-FP8}
 
-# Qwen4 tends to answer via tool calls (special token <tool_call>), although no tools are provided, and the chat
-# template does not say so when no tools are given. So tell the model explicitly, independent of the prompt template
-# (appended to the system message of every request).
-system_message_suffix: |-
-
-
-  Du hast keinen Zugriff auf Werkzeuge (Tools). Rufe keine Funktionen auf und erzeuge keine Tool-Calls.
-  Antworte ausschließlich mit dem geforderten JSON-Objekt.
-
 # Initialization parameters for vLLM LLM engine.
 # See https://docs.vllm.ai/en/latest/api/vllm/entrypoints/llm/ for details.
 vllm_kwargs:
@@ -72,11 +63,6 @@ top_p: 0.95
 top_k: 20
 # min_p: 0 <- 0.0 is default, so no need to set this
 # repetition_penalty: 1.0 <- 1.0 is default and recommended by the model card
-# Backstop for system_message_suffix: never generate the special token <tool_call> (id 248058). Otherwise the model
-# may emit it directly after the reasoning, where the JSON grammar is not yet applied, and xgrammar rejects it
-# ("GrammarMatcher cannot accept special token id 248058").
-logit_bias:
-  248058: -100
 
 # 2) ... or direct parameters for the llm.chat(...) call (should be rarely needed).
 chat_template_kwargs:

@@ -35,15 +35,6 @@ model: "Qwen/Qwen4-35B-A3B-FP8"
 # (non-thinking mode: temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5)
 temperature: 1.0
 
-# Qwen4 tends to answer via tool calls (special token <tool_call>), although no tools are provided, and the chat
-# template does not say so when no tools are given. So tell the model explicitly, independent of the prompt template
-# (appended to the system message of every request).
-system_message_suffix: |-
-
-
-  Du hast keinen Zugriff auf Werkzeuge (Tools). Rufe keine Funktionen auf und erzeuge keine Tool-Calls.
-  Antworte ausschließlich mit dem geforderten JSON-Objekt.
-
 # enable to correctly handle (i.e. remove) reasoning traces in the output
 is_chat_model: true
 # Supports up to 1M tokens natively (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8).
@@ -62,11 +53,6 @@ additional_kwargs:
   max_completion_tokens: 32768
   seed: ${seed}
   top_p: 0.95
-  # Backstop for system_message_suffix: never generate the special token <tool_call> (id 248058). Otherwise the model
-  # may emit it directly after the reasoning, where the JSON grammar is not yet applied, and xgrammar rejects it
-  # ("GrammarMatcher cannot accept special token id 248058").
-  logit_bias:
-    248058: -100
   # merged into the extra_body of every request (alongside structured_outputs for guided decoding)
   extra_body:
     top_k: 20

@@ -4,12 +4,11 @@ import copy
 import json
 from types import SimpleNamespace
 
-from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
+from llama_index.core.base.llms.types import ChatMessage, ChatResponse
 from openai.types import CompletionUsage
 from openai.types.responses import ResponseUsage
 import pytest
 
-from kibad_llm.llms.base import SimpleChatMessage, prepare_request
 from kibad_llm.llms.openai import OpenAI
 from kibad_llm.llms.openai_like_vllm import OpenAILikeVllm
 
@@ -69,59 +68,3 @@ def test_backend_metadata_rejects_malformed_usage(backend_and_usage) -> None:
     response = ChatResponse(message=ChatMessage(content="{}"), raw={"usage": "invalid"})
     with pytest.raises(TypeError, match="Unsupported token usage type"):
         backend.get_backend_metadata_from_chat_response(response)
-
-
-SUFFIX = "\n\nKeine Tool-Calls."
-
-
-def _suffix_llm(suffix: str | None) -> OpenAILikeVllm:
-    """Create an `OpenAILikeVllm` with the given `system_message_suffix` (no server needed)."""
-    return OpenAILikeVllm(
-        model="dummy",
-        api_base="http://127.0.0.1:1/v1",
-        api_key="dummy",
-        system_message_suffix=suffix,
-    )
-
-
-def test_system_message_suffix_is_appended_to_system_message() -> None:
-    llm = _suffix_llm(SUFFIX)
-    request = llm.prepare_request(
-        {"system_message": "System.", "user_message": "{document}"}, document="Doc", schema=None
-    )
-    assert [(m.role, m.content) for m in request.current_messages] == [
-        (MessageRole.SYSTEM, "System." + SUFFIX),
-        (MessageRole.USER, "Doc"),
-    ]
-    assert request.messages == request.current_messages
-
-
-def test_system_message_suffix_adds_system_message_if_missing() -> None:
-    llm = _suffix_llm(SUFFIX)
-    request = llm.prepare_request({"user_message": "{document}"}, document="Doc", schema=None)
-    assert [(m.role, m.content) for m in request.messages] == [
-        (MessageRole.SYSTEM, SUFFIX),
-        (MessageRole.USER, "Doc"),
-    ]
-
-
-def test_system_message_suffix_is_not_added_again_with_history() -> None:
-    llm = _suffix_llm(SUFFIX)
-    first = llm.prepare_request(
-        {"system_message": "System.", "user_message": "{document}"}, document="Doc", schema=None
-    )
-    history = [*first.messages, SimpleChatMessage(role=MessageRole.ASSISTANT, content="{}")]
-    second = llm.prepare_request(
-        {"user_message": "Noch einmal."}, document="Doc", schema=None, history=history
-    )
-    assert second.messages[: len(history)] == history
-    assert [(m.role, m.content) for m in second.current_messages] == [
-        (MessageRole.USER, "Noch einmal.")
-    ]
-    assert sum(SUFFIX in m.content for m in second.messages) == 1
-
-
-def test_without_system_message_suffix_messages_are_unchanged() -> None:
-    template = {"system_message": "System.", "user_message": "{document}"}
-    request = _suffix_llm(None).prepare_request(template, document="Doc", schema=None)
-    assert request == prepare_request(template, document="Doc", schema=None)
