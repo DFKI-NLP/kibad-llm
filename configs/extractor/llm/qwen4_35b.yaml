@@ -73,6 +73,6 @@ additional_kwargs:
   extra_body:
     top_k: 20
     chat_template_kwargs:
-      # Supported: xhigh, high (model default), low, and a value that disables thinking: the model card says
-      # "off", the vLLM recipe says "none" (test which one the server accepts).
+      # Supported: xhigh, high (model default), low, and none (disables thinking; "off" works as well).
+      # Verified on the served model: "high" behaves like the default, "low" shortens and "none" removes the reasoning.
       reasoning_effort: "high"

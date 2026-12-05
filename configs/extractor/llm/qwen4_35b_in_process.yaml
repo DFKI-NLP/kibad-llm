@@ -80,8 +80,8 @@ logit_bias:
 
 # 2) ... or direct parameters for the llm.chat(...) call (should be rarely needed).
 chat_template_kwargs:
-  # Supported: xhigh, high (model default), low, and a value that disables thinking: the model card says
-  # "off", the vLLM recipe says "none" (test which one the server accepts).
+  # Supported: xhigh, high (model default), low, and none (disables thinking; "off" works as well).
+  # Verified on the served model: "high" behaves like the default, "low" shortens and "none" removes the reasoning.
   reasoning_effort: "high"
 
 # LlamaIndex-style request parameters (they get merged with the parameters above, but take lower precedence)
