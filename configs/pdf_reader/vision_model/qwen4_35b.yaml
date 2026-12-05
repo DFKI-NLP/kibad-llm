@@ -29,13 +29,14 @@ system_message: |-
 
 # parameters for `chat.completions.create`
 request_kwargs:
-  # Recommended sampling for non-thinking mode (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8). The recommended
-  # presence_penalty of 1.5 is left out on purpose: it penalizes repeating tokens, which tables (numbers, units,
-  # species names) legitimately do.
-  temperature: 0.7
-  top_p: 0.8
-  # enough for the tables of a full page
-  max_completion_tokens: 8192
+  # Thinking stays on (see `reasoning_effort` below), so use the recommended sampling for thinking mode (see
+  # https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8). Non-thinking sampling (temperature 0.7, top_p 0.8) with thinking
+  # enabled made the reasoning on dense figures run past the token limit without any answer.
+  temperature: 1.0
+  top_p: 0.95
+  # The reasoning trace and the answer share this budget. 8192 was used up by reasoning alone on a dense figure.
+  # 24576 plus a full page image (a few thousand tokens at 200 dpi) still fits into --max-model-len 65536.
+  max_completion_tokens: 24576
   seed: ${seed}
   # never generate the special token <tool_call> (id 248058), see configs/extractor/llm/qwen4_35b.yaml
   logit_bias:
@@ -43,6 +44,8 @@ request_kwargs:
   extra_body:
     top_k: 20
     chat_template_kwargs:
-      # Transcription needs little reasoning. "low" is accepted by the chat template; a value that disables thinking
-      # (model card: "off", vLLM recipe: "none") is faster, but has not been verified with our server yet.
+      # "low" is accepted by the chat template, but still reasons. Disabling thinking (model card: "off", vLLM recipe:
+      # "none") is faster and avoids running out of tokens, but the accepted value has not been verified with our
+      # server yet. When switching to it, also switch to non-thinking sampling (temperature 0.7, top_p 0.8) and lower
+      # max_completion_tokens to 8192.
       reasoning_effort: "low"

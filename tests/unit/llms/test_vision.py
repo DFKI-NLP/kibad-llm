@@ -11,12 +11,20 @@ import pytest
 from kibad_llm.llms.vision import EmptyVisionResponseError, OpenAICompatibleVisionModel
 
 
-def _make_model(content: str | None, finish_reason: str = "stop", **kwargs):
+def _make_model(
+    content: str | None,
+    finish_reason: str = "stop",
+    reasoning: str | None = None,
+    completion_tokens: int | None = None,
+    **kwargs,
+):
     """Create a vision model whose `openai` client is mocked.
 
     Args:
         content: Content of the mocked answer.
         finish_reason: Finish reason of the mocked answer.
+        reasoning: Reasoning trace of the mocked answer, in vLLM's `reasoning` field.
+        completion_tokens: Completion tokens reported in the usage of the mocked answer.
         **kwargs: Passed to [`OpenAICompatibleVisionModel`][kibad_llm.llms.vision.OpenAICompatibleVisionModel].
 
     Returns:
@@ -27,9 +35,11 @@ def _make_model(content: str | None, finish_reason: str = "stop", **kwargs):
         return_value=SimpleNamespace(
             choices=[
                 SimpleNamespace(
-                    finish_reason=finish_reason, message=SimpleNamespace(content=content)
+                    finish_reason=finish_reason,
+                    message=SimpleNamespace(content=content, reasoning=reasoning),
                 )
-            ]
+            ],
+            usage=SimpleNamespace(completion_tokens=completion_tokens),
         )
     )
     # the real client (it does not connect before the first request), with the request method mocked
@@ -78,6 +88,18 @@ def test_describe_raises_on_empty_content(content) -> None:
         model.describe(b"img", "prompt")
 
 
+def test_describe_reports_reasoning_that_used_up_the_budget(caplog) -> None:
+    """If reasoning used up the token limit, the error says so (and nothing else is logged)."""
+    model, _ = _make_model(
+        None, finish_reason="length", reasoning="hmm " * 100, completion_tokens=8192
+    )
+    with pytest.raises(EmptyVisionResponseError) as error:
+        model.describe(b"img", "prompt")
+    assert "8192 completion tokens, of which reasoning: 400 characters" in str(error.value)
+    assert "max_completion_tokens" in str(error.value)
+    assert caplog.records == []
+
+
 def test_describe_warns_on_truncation(caplog) -> None:
     """An answer cut off at the token limit is returned, but logged as possibly truncated."""
     model, _ = _make_model("| a |", finish_reason="length")
@@ -92,7 +114,9 @@ def test_pickling_and_hashing_ignore_the_client() -> None:
     assert model.client is model.client  # created once, on first access
 
     assert Hasher.hash(model) == fingerprint
-    restored = pickle.loads(pickle.dumps(model))
+    restored = pickle.loads(
+        pickle.dumps(model)
+    )  # nosec B301  # Round trip of an object created here.
     assert restored._client is None
     assert restored.model == "dummy"
     assert Hasher.hash(OpenAICompatibleVisionModel(model="other", api_base="x")) != fingerprint

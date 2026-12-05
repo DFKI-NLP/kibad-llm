@@ -118,10 +118,12 @@ class OpenAICompatibleVisionModel:
             The answer, stripped of surrounding whitespace.
 
         Raises:
-            EmptyVisionResponseError: If the answer has no content.
+            EmptyVisionResponseError: If the answer has no content, e.g. because reasoning used up
+                the token limit. The message reports how the completion tokens were spent.
 
         Warns:
-            UserWarning: If generation stopped at the token limit, so the answer may be truncated.
+            UserWarning: If generation stopped at the token limit after the answer started, so the
+                answer may be truncated.
         """
         image_url = f"data:image/{image_format};base64,{b64encode(image).decode('ascii')}"
         messages: list[dict[str, Any]] = []
@@ -141,14 +143,42 @@ class OpenAICompatibleVisionModel:
             model=self.model, messages=messages, **deepcopy(self.request_kwargs)  # type: ignore[arg-type]
         )
         choice = response.choices[0]
-        if choice.finish_reason == "length":
-            logger.warning(
-                "Vision model stopped at the token limit, the answer may be truncated. Consider "
-                "raising max_completion_tokens in request_kwargs."
-            )
         content = choice.message.content
+        truncated = choice.finish_reason == "length"
         if content is None or not content.strip():
-            raise EmptyVisionResponseError(
-                f"Vision model returned no content (finish_reason={choice.finish_reason!r})."
+            reason = (
+                f"the token limit was reached before the answer started ({_describe_budget(response)}). "
+                "Raise max_completion_tokens or lower the reasoning effort in request_kwargs."
+                if truncated
+                else f"finish_reason={choice.finish_reason!r}"
+            )
+            raise EmptyVisionResponseError(f"Vision model returned no content: {reason}")
+        if truncated:
+            logger.warning(
+                f"Vision model stopped at the token limit, the answer may be truncated "
+                f"({_describe_budget(response)}). Raise max_completion_tokens or lower the "
+                "reasoning effort in request_kwargs."
             )
         return content.strip()
+
+
+def _describe_budget(response: Any) -> str:
+    """Summarize how the completion tokens of a response were spent, for log messages.
+
+    vLLM returns the reasoning trace in the non-standard message field `reasoning` (older
+    versions: `reasoning_content`) when it is started with a reasoning parser.
+
+    Args:
+        response: A chat completion of the `openai` client.
+
+    Returns:
+        E.g. `"8192 completion tokens, of which reasoning: 31012 characters"`.
+    """
+    usage = getattr(response, "usage", None)
+    completion_tokens = getattr(usage, "completion_tokens", None)
+    message = response.choices[0].message
+    reasoning = getattr(message, "reasoning", None) or getattr(message, "reasoning_content", None)
+    reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
+    return (
+        f"{completion_tokens} completion tokens, of which reasoning: {reasoning_chars} characters"
+    )

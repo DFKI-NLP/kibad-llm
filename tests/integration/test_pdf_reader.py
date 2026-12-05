@@ -16,7 +16,9 @@ def pdf_reader_vision(tmp_path):
     Yields:
         The partial reader function.
     """
-    cfg = cfg_global(overrides=["pdf_directory=unused", "pdf_reader=pymupdf4llm_vision"], out_dir=tmp_path)
+    cfg = cfg_global(
+        overrides=["pdf_directory=unused", "pdf_reader=pymupdf4llm_vision"], out_dir=tmp_path
+    )
     yield instantiate(cfg.pdf_reader, _convert_="all")
     GlobalHydra.instance().clear()
 
@@ -37,7 +39,9 @@ def test_pymupdf4llm_vision(pdf_reader_vision, monkeypatch):
 
     monkeypatch.setattr(vision_model, "describe", describe)
 
-    result = pdf_reader_vision(file_name="BBDCY7DW.pdf", base_path=PROJ_ROOT / "tests" / "fixtures" / "pdfs")
+    result = pdf_reader_vision(
+        file_name="BBDCY7DW.pdf", base_path=PROJ_ROOT / "tests" / "fixtures" / "pdfs"
+    )
 
     # two figures and three pages with table captions
     assert len(prompts) == 5
