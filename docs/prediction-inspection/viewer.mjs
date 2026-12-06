@@ -136,9 +136,8 @@ function showEvidence() {
   const item = evidence[selectedEvidence];
   evidenceAnchor.hidden = !item;
   evidenceAnchor.textContent = item?.anchor ?? "";
-  const count = item?.spans.length;
-  evidenceStatus.textContent = count
-    ? `${count} source ${count === 1 ? "match" : "matches"}`
+  evidenceStatus.textContent = item?.spans.length
+    ? ""
     : item ? "This evidence anchor has no source match." : "No evidence anchors in this document.";
   for (const { mark, items } of highlights) {
     mark.setAttribute("aria-pressed", String(items.includes(selectedEvidence)));
@@ -155,7 +154,7 @@ function selectFromHighlight(items, fromKeyboard = false) {
   showLinkedEvidence(items);
   showEvidence();
   if (fromKeyboard) {
-    (byId("linked-evidence-options").querySelector('[aria-pressed="true"]') ?? evidenceStatus).focus();
+    byId("linked-evidence-options").querySelector('[aria-pressed="true"]')?.focus();
   } else if (window.matchMedia("(max-width: 50rem)").matches) {
     detailPane.scrollIntoView({ block: "nearest" });
   }
