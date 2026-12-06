@@ -3,6 +3,7 @@
 import { formatPath } from "./inspection.mjs";
 
 const HIGHLIGHT_COLORS = ["#dceede", "#f7e6bf", "#dee8f9", "#f6dfea", "#ebdff7", "#d9eff0"];
+let clearJumpHighlight;
 
 export function evidenceSegments(characters, evidence) {
   const events = new Map([[0, []], [characters.length, []]]);
@@ -82,13 +83,20 @@ export function renderSource(container, characters, evidence, selectEvidence) {
 
 /** Focus the start of an occurrence and briefly emphasize all its segments. */
 export function revealHighlights(highlights) {
+  clearJumpHighlight?.();
   const first = highlights[0].mark;
   first.focus({ preventScroll: true });
   first.scrollIntoView({ block: "center", inline: "nearest" });
-  const emphasis = { backgroundColor: "var(--evidence-emphasis)" };
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const keyframes = reducedMotion
-    ? [emphasis, emphasis]
-    : [emphasis, { ...emphasis, offset: 0.35 }, { backgroundColor: "var(--highlight)" }];
-  for (const { mark } of highlights) mark.animate(keyframes, 1100);
+  for (const { mark } of highlights) mark.setAttribute("data-jump-highlight", "");
+
+  function reset() {
+    for (const { mark } of highlights) mark.removeAttribute("data-jump-highlight");
+    clearJumpHighlight = undefined;
+  }
+
+  const timer = setTimeout(reset, 1700);
+  clearJumpHighlight = () => {
+    clearTimeout(timer);
+    reset();
+  };
 }
