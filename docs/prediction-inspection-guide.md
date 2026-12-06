@@ -4,7 +4,7 @@
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select a highlight to inspect the associated value. If several evidence items share the highlight, choose one in **Evidence at this highlight**. Open **Evidence without a source match** to review anchors without highlights.
 
-Use **Record**, **Field**, or **Full** to compare the saved prediction and reference for the selected record, its top-level field, or the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
+**Prediction and reference** compares the saved results for the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
 A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** in the header to turn off all tooltips.
 
@@ -32,7 +32,7 @@ The Python exporter joins saved artifacts and uses the existing evidence matcher
 
 The exporter removes the extension from the prediction's `file_name` and looks up the resulting ID in `zotitem_ptr_id` for Faktencheck JSONL or `Key` for the Wald CSV. It stores the saved result and reference separately as `prediction` and `reference`. The latter is omitted when a reference is unavailable. For the positive-only Wald reference, a document with no matching row gets an empty reference object, so any predicted values for it are marked **Missing reference**.
 
-The viewer aligns object fields by name and compares leaf values exactly. A `null` leaf counts as absent. Different leaf values appear separately with their respective borders. In **Field** and **Full**, a scalar and a list in the same field are also shown separately.
+The viewer aligns object fields by name and compares leaf values exactly. A `null` leaf counts as absent. Different leaf values appear separately with their respective borders. A scalar and a list in the same field are also shown separately.
 
 List entries with equal content pair one-to-one regardless of position. This match ignores object key order and null-valued object fields. For compound records that remain, the viewer tries these identifiers in order.
 
@@ -40,7 +40,7 @@ List entries with equal content pair one-to-one regardless of position. This mat
 - `taxa` uses `scientific_name`, then `german_name`.
 - `organism_trends` uses `Hauptgruppe_RoteListen`, `Lebensraum`, `Antwortvariable`, and `Trend` together, then tries the first three fields.
 
-An identifier must be nonempty and unique on both sides among the remaining entries. Ambiguous records stay separate. The **Record** view selects the aligned record associated with the current evidence, so it can show differences within that record.
+An identifier must be nonempty and unique on both sides among the remaining entries. Ambiguous records stay separate.
 
 The evidence badge uses the comparison saved in `reference_match`. Faktencheck checks for the value within its field. Organism Trends checks the full relation with `Untergruppe_RoteListen` excluded from the comparison.
 

@@ -55,14 +55,9 @@
           <p id="evidence-status" role="status" tabindex="0"
              aria-description="Shows whether evidence is available and how many source matches the selected anchor has in this document."></p>
           <div id="evidence-details"></div>
-          <section class="record-panel" id="comparison-panel" aria-labelledby="comparison-heading">
+          <section id="comparison-panel" aria-labelledby="comparison-heading">
             <h3 id="comparison-heading" tabindex="0"
                 aria-description="Compare the saved prediction with the reference for this document.">Prediction and reference</h3>
-            <div class="record-modes" role="group" aria-label="Comparison view">
-              <button type="button" data-mode="record" aria-description="Compare the records associated with the selected evidence.">Record</button>
-              <button type="button" data-mode="field" aria-description="Compare the entire field for the selected evidence.">Field</button>
-              <button type="button" data-mode="full" aria-description="Compare the complete prediction and reference for this document.">Full</button>
-            </div>
             <ul class="comparison-legend" aria-label="Value border legend" hidden>
               <li tabindex="0" class="comparison-value" data-comparison-status="correct"
                   aria-description="The same value appears in the prediction and the reference.">Correct</li>

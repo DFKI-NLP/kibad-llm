@@ -1,6 +1,5 @@
-/** Compare saved predictions and references at document, field, or record scope. */
+/** Compare a document's saved prediction and reference. */
 
-import { matchingRecords, recordKey } from "./document.mjs";
 import { isRecord, valueAtPath } from "./inspection.mjs";
 
 const trendIdentity = ["Hauptgruppe_RoteListen", "Lebensraum", "Antwortvariable"];
@@ -9,6 +8,15 @@ const recordIdentities = new Map([
   ["taxa", [["scientific_name"], ["german_name"]]],
   ["organism_trends", [[...trendIdentity, "Trend"], trendIdentity]],
 ]);
+
+/** Key for exact matches, ignoring object key order and null-valued fields. */
+function recordKey(value) {
+  if (Array.isArray(value)) return `[${value.map(recordKey).join(",")}]`;
+  if (!isRecord(value)) return JSON.stringify(value);
+  return `{${Object.keys(value).sort()
+    .filter((key) => value[key] !== null)
+    .map((key) => `${JSON.stringify(key)}:${recordKey(value[key])}`).join(",")}}`;
+}
 
 function identityKey(value, fields) {
   if (!isRecord(value)) return undefined;
@@ -88,35 +96,9 @@ function compare(prediction, reference, hasReference, field) {
   return { kind: "leaf", value: value ?? null, status };
 }
 
-function fieldItems(value) {
-  if (value === undefined) return [];
-  return Array.isArray(value) ? value : [value];
-}
-
-export function comparisonView(document, mode, evidence) {
-  const hasReference = document.reference !== undefined;
-  if (mode === "full") {
-    if (document.prediction === null && !hasReference) return undefined;
-    return compare(document.prediction, document.reference, hasReference);
-  }
-  if (evidence?.field === undefined) return undefined;
-
-  const field = evidence.field;
-  const prediction = valueAtPath(document.prediction, [field]);
-  const reference = valueAtPath(document.reference, [field]);
-  if (mode === "field") {
-    if (prediction === undefined && reference === undefined) return undefined;
-    return compare(prediction, reference, hasReference, field);
-  }
-
-  const predicted = new Set(matchingRecords(document.prediction, evidence));
-  const expected = new Set(matchingRecords(document.reference, evidence, true));
-  const pairs = evidence.fieldItem
-    ? alignItems(fieldItems(prediction), fieldItems(reference), field)
-    : [[prediction, reference]];
-  // Slice the aligned field so a record keeps its counterpart even when the selected leaf differs.
-  const items = pairs.filter(([left, right]) => predicted.has(left) || expected.has(right))
-    .map(([left, right]) => compare(left, right, hasReference));
-  if (items.length <= 1) return items[0];
-  return { kind: "array", items };
+/** Build the comparison tree when either side has data. */
+export function comparisonView({ prediction, reference }) {
+  const hasReference = reference !== undefined;
+  if (prediction === null && !hasReference) return undefined;
+  return compare(prediction, reference, hasReference);
 }

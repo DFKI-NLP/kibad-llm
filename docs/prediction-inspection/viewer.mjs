@@ -1,6 +1,6 @@
 /** Load an inspection export and coordinate document and evidence selection. */
 
-import { installComparisonPanel } from "./comparison-panel.mjs";
+import { createComparisonRenderer } from "./comparison-panel.mjs";
 import { renderEvidenceDetails } from "./details.mjs";
 import { documentEvidence } from "./document.mjs";
 import { formatPath, readInspection } from "./inspection.mjs";
@@ -16,7 +16,7 @@ const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const detailPane = byId("detail-pane");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
-const renderComparison = installComparisonPanel(byId("comparison-panel"));
+const renderComparison = createComparisonRenderer(byId("comparison-panel"));
 let documents = [];
 let selectedDocument;
 let evidence = [];
@@ -83,6 +83,7 @@ function showDocument() {
     `Evidence without a source match (${unmatched.length})`;
   showEvidenceChoices(byId("unmatched-evidence-options"), unmatched, () => showLinkedEvidence([]));
   showLinkedEvidence([]);
+  renderComparison(selectedDocument);
   showEvidence();
 }
 
@@ -93,7 +94,7 @@ function showEvidenceChoices(container, indices, beforeSelect) {
     button.type = "button";
     button.dataset.evidence = index;
     button.textContent = `${formatPath(item.path)} · ${item.value ?? item.anchor}`;
-    button.setAttribute("aria-description", "Show the prediction and reference associated with this evidence.");
+    button.setAttribute("aria-description", "Show details for this evidence item.");
     button.addEventListener("click", () => {
       selectedEvidence = index;
       beforeSelect?.();
@@ -121,7 +122,6 @@ function showEvidence() {
     button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
   }
   renderEvidenceDetails(byId("evidence-details"), item, selectedDocument.reference !== undefined);
-  renderComparison(selectedDocument, item);
   refreshTooltip();
 }
 

@@ -54,25 +54,17 @@ pre {
   font-size: .95rem;
 }
 
-.record-panel pre {
+#comparison-result {
   max-height: 21rem;
   overflow: auto;
   margin-top: .45rem;
 }
 
-.record-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .3rem;
-}
-
-.record-modes button,
 .evidence-choices button {
   min-height: 2rem;
   font-size: .85rem;
 }
 
-.record-modes [aria-pressed="true"],
 .evidence-choices [aria-pressed="true"] {
   border-color: var(--focus);
   background: var(--focus);

@@ -44,50 +44,24 @@ function appendComparison(container, node, depth = 0) {
   container.append(object ? "}" : "]");
 }
 
-export function installComparisonPanel(panel) {
-  const buttons = [...panel.querySelectorAll("button[data-mode]")];
+/** Create a renderer for the selected document's comparison. */
+export function createComparisonRenderer(panel) {
   const legend = panel.querySelector(".comparison-legend");
   const unavailable = panel.querySelector("#comparison-unavailable");
-  const output = panel.querySelector("pre");
-  let mode = "record";
-  let documentData;
-  let evidence;
+  const output = panel.querySelector("#comparison-result");
 
-  function render() {
-    const activeMode = evidence ? mode : "full";
-    for (const button of buttons) {
-      button.disabled = !evidence && button.dataset.mode !== "full";
-      button.setAttribute("aria-pressed", String(button.dataset.mode === activeMode));
-    }
-
+  return (documentData) => {
     const hasReference = documentData.reference !== undefined;
     legend.hidden = !hasReference;
     unavailable.hidden = hasReference;
-    const comparison = comparisonView(documentData, activeMode, evidence);
+    const comparison = comparisonView(documentData);
     if (comparison) {
       const content = document.createDocumentFragment();
       appendComparison(content, comparison);
       output.replaceChildren(content);
-    } else if (activeMode === "record") {
-      output.textContent = "No matching record.";
-    } else if (activeMode === "field") {
-      output.textContent = "This field is unavailable.";
     } else {
       output.textContent = "No prediction was saved.";
     }
     output.scrollTop = 0;
-  }
-
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      mode = button.dataset.mode;
-      render();
-    });
-  }
-
-  return (nextDocument, nextEvidence) => {
-    documentData = nextDocument;
-    evidence = nextEvidence;
-    render();
   };
 }
