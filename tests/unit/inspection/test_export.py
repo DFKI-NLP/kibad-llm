@@ -113,6 +113,21 @@ def test_export_cli_joins_compressed_source_by_filename_and_hash(
     assert "Warning: skipped 1" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("final_prediction", [[], "forest"])
+def test_export_rejects_non_object_predictions(final_prediction):
+    """Report the document whose saved result falls outside the inspection contract."""
+    with pytest.raises(ValueError, match=r"sample\.pdf: structured prediction must be"):
+        prepare_inspection(
+            {
+                "sample.pdf": {
+                    "text": "source",
+                    "structured": final_prediction,
+                    "structured_with_metadata": {},
+                }
+            }
+        )
+
+
 def test_source_archive_required_for_external_only_predictions():
     """An export without embedded or supplied Markdown explains how to continue."""
     with pytest.raises(ValueError, match=r"sample\.pdf.*--texts"):

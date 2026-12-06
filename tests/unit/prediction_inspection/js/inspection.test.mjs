@@ -49,6 +49,25 @@ test("opens the bundled example and rejects wrong versions and invalid spans", a
   assert.throws(() => readInspection(example), /Invalid extraction request in pond-survey/);
 });
 
+test("accepts object records and distinguishes how missing records are represented", () => {
+  const document = { file_name: "source.pdf", text: "", prediction: null, requests: [] };
+  const inspection = { version: 1, skipped: [], documents: [document] };
+  assert.equal(readInspection(inspection), inspection);
+
+  document.prediction = { habitat: ["forest"] };
+  document.reference = {};
+  assert.equal(readInspection(inspection), inspection);
+
+  document.prediction = [];
+  assert.throws(() => readInspection(inspection), /Prediction in source.*object or null/);
+
+  document.prediction = null;
+  for (const reference of [null, []]) {
+    document.reference = reference;
+    assert.throws(() => readInspection(inspection), /Reference in source.*must be a JSON object/);
+  }
+});
+
 test("validates request boundaries in code points rather than UTF-16 code units", () => {
   const request = { start: 0, end: 2, extraction: {}, evidence: [] };
   const inspection = {

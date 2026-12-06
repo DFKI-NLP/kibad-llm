@@ -140,7 +140,7 @@ def prepare_inspection(
         Versioned inspection data with inspectable documents and skipped filenames.
 
     Raises:
-        ValueError: If a prediction needs an archive or contains invalid request data.
+        ValueError: If a prediction needs a source archive or contains invalid data.
     """
     documents: list[dict[str, Any]] = []
     skipped = []
@@ -151,6 +151,10 @@ def prepare_inspection(
         if text is None:
             skipped.append(filename)
             continue
+
+        prediction = row.get("structured")
+        if prediction is not None and not isinstance(prediction, dict):
+            raise ValueError(f"{filename}: structured prediction must be a JSON object or null")
 
         reference = references.for_document(filename) if references is not None else None
         try:
@@ -164,7 +168,7 @@ def prepare_inspection(
         document: dict[str, Any] = {
             "file_name": filename,
             "text": text,
-            "prediction": row.get("structured"),
+            "prediction": prediction,
             "requests": requests,
         }
         if reference is not None:

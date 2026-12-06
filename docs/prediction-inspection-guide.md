@@ -39,7 +39,7 @@ InspectionDocument = {
   file_name: string
   text: string                // Exact source Markdown
   requests: ExtractionRequest[]
-  prediction: JSONValue       // Final saved structured result for the document
+  prediction: JSONObject | null // Final saved structured result for the document
   reference?: JSONObject      // Reference records for this document
 }
 
@@ -62,4 +62,4 @@ Evidence = {
 
 All offsets are zero-based, end-exclusive Unicode code points. A request's `start` and `end` locate its text in the document. Each evidence span is relative to that request text. An empty `spans` array means the anchor had no source match.
 
-Every document has a `prediction` key containing the saved `structured` value, or `null` if no final result was saved. Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.
+The prediction and reference use the same object shape for the chosen extraction format. For example, each Organism Trends object can have an `organism_trends` field whose value is an array. Every document has a `prediction` key containing the saved `structured` object, or `null` if no final result was saved. Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.

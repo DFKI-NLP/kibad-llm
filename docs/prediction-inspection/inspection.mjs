@@ -40,6 +40,12 @@ export function readInspection(data) {
     if (!Object.hasOwn(entry, "prediction")) {
       throw new Error(`Missing prediction in ${entry.file_name}. Re-export the inspection JSON.`);
     }
+    if (entry.prediction !== null && !isRecord(entry.prediction)) {
+      throw new Error(`Prediction in ${entry.file_name} must be a JSON object or null.`);
+    }
+    if (Object.hasOwn(entry, "reference") && !isRecord(entry.reference)) {
+      throw new Error(`Reference in ${entry.file_name} must be a JSON object when provided.`);
+    }
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {
       if (!isRecord(request) || !rangeFits(request.start, request.end, length) ||
