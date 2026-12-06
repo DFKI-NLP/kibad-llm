@@ -43,12 +43,10 @@ pre {
   text-decoration-style: double;
 }
 
-#evidence-details {
-  display: grid;
-  gap: .65rem;
+#evidence-anchor {
+  overflow-wrap: anywhere;
 }
 
-#evidence-details:empty,
 #evidence-status:empty,
 .evidence-metadata:empty {
   display: none;

@@ -48,13 +48,16 @@
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
           <h2 id="detail-heading" tabindex="0"
               aria-description="Review evidence, the final prediction, and reference records for the selected document.">Extraction details</h2>
-          <div id="linked-evidence" hidden>
-            <h3 tabindex="0" aria-description="Choose which evidence item to inspect at this shared source location.">Evidence at this highlight</h3>
+          <p id="evidence-anchor" tabindex="0" hidden
+             aria-description="Evidence text supplied by the model. Its matches are highlighted in the document."></p>
+          <section id="linked-evidence" aria-labelledby="linked-evidence-heading" hidden>
+            <h3 id="linked-evidence-heading" tabindex="0"
+                aria-description="Select an evidence item to see its quote and details.">Evidence at this highlight</h3>
             <div class="evidence-choices" id="linked-evidence-options"></div>
-          </div>
+          </section>
           <p id="evidence-status" role="status" tabindex="0"
              aria-description="Shows whether evidence is available and how many source matches the selected anchor has in this document."></p>
-          <div id="evidence-details"></div>
+          <div id="evidence-metadata" class="evidence-metadata"></div>
           <section id="comparison-panel" aria-labelledby="comparison-heading">
             <h3 id="comparison-heading" tabindex="0"
                 aria-description="Compare the saved prediction with the reference for this document.">Prediction and reference</h3>

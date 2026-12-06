@@ -1,7 +1,7 @@
 /** Load an inspection export and coordinate document and evidence selection. */
 
 import { createComparisonRenderer } from "./comparison-panel.mjs";
-import { renderEvidenceDetails } from "./details.mjs";
+import { renderEvidenceMetadata } from "./details.mjs";
 import { documentEvidence, evidenceForValue } from "./document.mjs";
 import { formatPath, readInspection } from "./inspection.mjs";
 import { renderSource, revealHighlights } from "./source.mjs";
@@ -13,6 +13,7 @@ const input = byId("inspection-file");
 const loadStatus = byId("load-status");
 const workspace = byId("workspace");
 const documentSelect = byId("document-select");
+const evidenceAnchor = byId("evidence-anchor");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const detailPane = byId("detail-pane");
@@ -83,8 +84,9 @@ function showDocument() {
   unmatchedSection.open = false;
   unmatchedSection.querySelector("summary").textContent =
     `Evidence without a source match (${unmatched.length})`;
-  showEvidenceChoices(byId("unmatched-evidence-options"), unmatched, () => showLinkedEvidence([]));
-  showLinkedEvidence([]);
+  showEvidenceChoices(byId("unmatched-evidence-options"), unmatched, (index) => showLinkedEvidence([index]));
+  const initialHighlight = highlights.find(({ items }) => items.includes(selectedEvidence));
+  showLinkedEvidence(initialHighlight?.items ?? (evidence.length ? [selectedEvidence] : []));
   valueEvidence.hidden = true;
   renderComparison(selectedDocument);
   showEvidence();
@@ -116,7 +118,7 @@ function showEvidenceChoices(container, indices, beforeSelect) {
     button.setAttribute("aria-description", "Show details for this evidence item.");
     button.addEventListener("click", () => {
       selectedEvidence = index;
-      beforeSelect?.();
+      beforeSelect?.(index);
       showEvidence();
     });
     return button;
@@ -124,12 +126,16 @@ function showEvidenceChoices(container, indices, beforeSelect) {
 }
 
 function showLinkedEvidence(items) {
-  byId("linked-evidence").hidden = items.length <= 1;
-  showEvidenceChoices(byId("linked-evidence-options"), items.length > 1 ? items : []);
+  byId("linked-evidence").hidden = !items.length;
+  byId("linked-evidence-heading").textContent = evidence[items[0]]?.spans.length
+    ? "Evidence at this highlight" : "Selected evidence";
+  showEvidenceChoices(byId("linked-evidence-options"), items);
 }
 
 function showEvidence() {
   const item = evidence[selectedEvidence];
+  evidenceAnchor.hidden = !item;
+  evidenceAnchor.textContent = item?.anchor ?? "";
   const count = item?.spans.length;
   evidenceStatus.textContent = count
     ? `${count} source ${count === 1 ? "match" : "matches"}`
@@ -140,7 +146,7 @@ function showEvidence() {
   for (const button of detailPane.querySelectorAll("button[data-evidence]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
   }
-  renderEvidenceDetails(byId("evidence-details"), item, selectedDocument.reference !== undefined);
+  renderEvidenceMetadata(byId("evidence-metadata"), item, selectedDocument.reference !== undefined);
   refreshTooltip();
 }
 
