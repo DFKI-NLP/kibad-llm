@@ -1,6 +1,7 @@
-/** Load an inspection export and coordinate document, request, and evidence selection. */
+/** Load an inspection export and coordinate document and evidence selection. */
 
-import { renderDetails } from "./details.mjs";
+import { installRecordPanel, renderEvidenceDetails } from "./details.mjs";
+import { documentEvidence } from "./document.mjs";
 import { formatPath, readInspection } from "./inspection.mjs";
 import { renderSource } from "./source.mjs";
 import { installTooltips } from "./tooltips.mjs";
@@ -10,15 +11,15 @@ const input = byId("inspection-file");
 const loadStatus = byId("load-status");
 const workspace = byId("workspace");
 const documentSelect = byId("document-select");
-const requestSelect = byId("request-select");
-const evidenceSelect = byId("evidence-select");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
-const refreshTooltip = installTooltips(byId("detail-pane"));
+const detailPane = byId("detail-pane");
+const refreshTooltip = installTooltips(detailPane);
+const renderPrediction = installRecordPanel(byId("prediction-panel"));
+const renderReference = installRecordPanel(byId("reference-panel"), true);
 let documents = [];
 let selectedDocument;
-let request;
-let sourceCharacters = [];
+let evidence = [];
 let highlights = [];
 let selectedEvidence;
 let loadSequence = 0;
@@ -66,83 +67,73 @@ async function loadInspection(label, read) {
 
 function showDocument() {
   selectedDocument = documents[Number(documentSelect.value)];
-  sourceCharacters = Array.from(selectedDocument.text);
-  byId("document-prediction").textContent = selectedDocument.prediction === null
-    ? "No prediction was saved."
-    : JSON.stringify(selectedDocument.prediction, null, 2);
-  requestSelect.replaceChildren(...selectedDocument.requests.map((_, index) =>
-    new Option(`Request ${index + 1}`, index)
-  ));
-  byId("request-navigation").hidden = selectedDocument.requests.length <= 1;
-  showRequest();
-}
-
-function showRequest() {
-  request = selectedDocument.requests[Number(requestSelect.value)];
-  const characters = request ? sourceCharacters.slice(request.start, request.end) : sourceCharacters;
-  const evidence = request?.evidence ?? [];
-
-  selectedEvidence = evidence.length ? 0 : undefined;
+  const characters = Array.from(selectedDocument.text);
+  evidence = documentEvidence(selectedDocument);
+  const firstHighlight = evidence.findIndex((item) => item.spans.length);
+  selectedEvidence = firstHighlight < 0 ? 0 : firstHighlight;
   highlights = renderSource(source, characters, evidence, selectFromHighlight);
   source.scrollTop = 0;
   byId("source-status").hidden = Boolean(characters.length);
 
-  byId("reasoning").open = false;
-  byId("reasoning").hidden = !request?.reasoning;
-  byId("reasoning-text").textContent = request?.reasoning ?? "";
-  byId("evidence-navigation").hidden = !evidence.length;
-  showEvidenceOptions();
+  const unmatched = evidence.flatMap((item, index) => item.spans.length ? [] : [index]);
+  const unmatchedSection = byId("unmatched-evidence");
+  unmatchedSection.hidden = !unmatched.length;
+  unmatchedSection.open = false;
+  unmatchedSection.querySelector("summary").textContent =
+    `Evidence without a source match (${unmatched.length})`;
+  showEvidenceChoices(byId("unmatched-evidence-options"), unmatched, () => showLinkedEvidence([]));
+  showLinkedEvidence([]);
   showEvidence();
 }
 
-function showEvidenceOptions(linkedItems = []) {
-  const evidence = request?.evidence ?? [];
-  const options = evidence.map((item, index) => {
-    const excerpt = item.anchor.replace(/\s+/g, " ").trim().slice(0, 65);
-    const suffix = item.spans.length ? "" : " (no source match)";
-    return new Option(`${formatPath(item.path)} · ${excerpt}${suffix}`, index);
-  });
-  evidenceSelect.replaceChildren();
-  if (linkedItems.length > 1) {
-    const linked = document.createElement("optgroup");
-    linked.label = "In this highlight";
-    const other = document.createElement("optgroup");
-    other.label = "Other evidence";
-    const linkedSet = new Set(linkedItems);
-    options.forEach((option, index) => (linkedSet.has(index) ? linked : other).append(option));
-    evidenceSelect.append(linked);
-    if (other.children.length) evidenceSelect.append(other);
-  } else {
-    evidenceSelect.append(...options);
-  }
-  if (selectedEvidence !== undefined) evidenceSelect.value = selectedEvidence;
+function showEvidenceChoices(container, indices, beforeSelect) {
+  container.replaceChildren(...indices.map((index) => {
+    const item = evidence[index];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.evidence = index;
+    button.textContent = `${formatPath(item.path)} · ${item.value ?? item.anchor}`;
+    button.setAttribute("aria-description", "Show the prediction and reference associated with this evidence.");
+    button.addEventListener("click", () => {
+      selectedEvidence = index;
+      beforeSelect?.();
+      showEvidence();
+    });
+    return button;
+  }));
+}
+
+function showLinkedEvidence(items) {
+  byId("linked-evidence").hidden = items.length <= 1;
+  showEvidenceChoices(byId("linked-evidence-options"), items.length > 1 ? items : []);
 }
 
 function showEvidence() {
-  const item = request?.evidence[selectedEvidence];
-  if (item) {
-    const count = item.spans.length;
-    evidenceStatus.textContent = count
-      ? `${count} source ${count === 1 ? "match" : "matches"}`
-      : "This evidence anchor has no source match.";
-  } else {
-    evidenceStatus.textContent = request ? "No evidence anchors in this request." : "No extraction requests.";
-  }
+  const item = evidence[selectedEvidence];
+  const count = item?.spans.length;
+  evidenceStatus.textContent = count
+    ? `${count} source ${count === 1 ? "match" : "matches"}`
+    : item ? "This evidence anchor has no source match." : "No evidence anchors in this document.";
   for (const { mark, items } of highlights) {
     mark.setAttribute("aria-pressed", String(items.includes(selectedEvidence)));
   }
-  renderDetails(byId("evidence-details"), selectedDocument, request, item);
+  for (const button of detailPane.querySelectorAll("button[data-evidence]")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
+  }
+  renderEvidenceDetails(byId("evidence-details"), item, selectedDocument.reference !== undefined);
+  renderPrediction(selectedDocument.prediction, item);
+  renderReference(selectedDocument.reference, item);
   refreshTooltip();
 }
 
 function selectFromHighlight(items, fromKeyboard = false) {
   if (!items.includes(selectedEvidence)) selectedEvidence = items[0];
-  showEvidenceOptions(items);
+  showLinkedEvidence(items);
   showEvidence();
   if (fromKeyboard) {
-    evidenceSelect.focus();
+    (byId("linked-evidence-options").querySelector('[aria-pressed="true"]') ?? evidenceStatus).focus();
   } else if (window.matchMedia("(max-width: 50rem)").matches) {
-    byId("detail-pane").scrollIntoView({ block: "nearest" });
+    detailPane.scrollIntoView({ block: "nearest" });
   }
 }
 
@@ -162,10 +153,3 @@ byId("load-example").addEventListener("click", () => {
 });
 
 documentSelect.addEventListener("change", showDocument);
-requestSelect.addEventListener("change", showRequest);
-evidenceSelect.addEventListener("change", () => {
-  selectedEvidence = Number(evidenceSelect.value);
-  showEvidence();
-  highlights.find(({ items }) => items.includes(selectedEvidence))
-    ?.mark.scrollIntoView({ block: "nearest" });
-});

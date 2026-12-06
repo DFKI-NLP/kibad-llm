@@ -4,10 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import {
-  enclosingRecord,
-  readInspection,
-} from "../../../../docs/prediction-inspection/inspection.mjs";
+import { readInspection } from "../../../../docs/prediction-inspection/inspection.mjs";
 import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
 
 test("rebuilds the exact source with overlapping and repeated Unicode spans", () => {
@@ -26,13 +23,6 @@ test("rebuilds the exact source with overlapping and repeated Unicode spans", ()
     { text: " ", items: [] },
     { text: "ferns", items: [0] },
   ]);
-});
-
-test("shows the nearest compound or falls back to the full extraction", () => {
-  const taxon = { german_name: "Wasserkäfer", species_group: "insects" };
-  const extraction = { "taxa": [taxon], "habitat": ["pond margin"] };
-  assert.equal(enclosingRecord(extraction, ["taxa", 0, "german_name"]), taxon);
-  assert.equal(enclosingRecord(extraction, ["habitat", 0]), extraction);
 });
 
 test("opens the bundled example and rejects wrong versions and invalid spans", async () => {

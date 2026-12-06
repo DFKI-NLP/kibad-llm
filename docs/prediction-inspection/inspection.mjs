@@ -1,6 +1,6 @@
 /** Read the inspection JSON contract and look up values in the extraction tree. */
 
-function isRecord(value) {
+export function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -73,14 +73,4 @@ export function formatPath(path) {
     if (typeof part === "number") return `[${part}]`;
     return index === 0 ? part : `.${part}`;
   }).join("") || "Extraction";
-}
-
-export function enclosingRecord(extraction, path) {
-  for (let index = path.length - 1; index >= 0; index--) {
-    if (typeof path[index] === "number") {
-      const record = valueAtPath(extraction, path.slice(0, index + 1));
-      if (isRecord(record)) return record;
-    }
-  }
-  return extraction;
 }

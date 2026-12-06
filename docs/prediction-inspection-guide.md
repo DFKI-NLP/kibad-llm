@@ -2,7 +2,9 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) and choose **Load example** to try it. To review your own run, export its predictions to inspection JSON and open that file in the viewer. The browser reads your file locally.
 
-Choose a document and, for chunked predictions, a request. The source pane shows the Markdown sent to that request with evidence highlighted by field. The **Prediction** section shows the document's final saved result independently of the selected request. Select a highlight or choose an evidence item to see its confidence, enclosing extraction record, and corresponding reference field when available. With multiple requests, the details can also show the corresponding field from the final prediction. The evidence list also includes anchors that could not be located in the source. Saved reasoning appears with the selected request. Hover over an item in **Extraction details** or focus it with the keyboard to read its tooltip. Press Escape to dismiss it.
+Choose a document to see its full source Markdown with evidence highlighted across all requests. Select a highlight to inspect the associated value. If several evidence items share the highlight, choose one in **Evidence at this highlight**. Open **Evidence without a source match** to review anchors without highlights.
+
+The **Prediction** and **Reference** panels each have three views. **Record** shows the saved record or value matching the selected evidence. **Field** shows all data for its top-level field. **Full** shows the entire document result. Record matching uses saved values and fields, so it works when records appear in a different order. A value that was dropped from the final prediction may still have an evidence highlight. Hover over or focus the controls and values in **Extraction details** for help. Press Escape to dismiss a tooltip.
 
 ## Export a prediction file
 
@@ -22,7 +24,7 @@ To include references, add `--reference PATH --reference-format faktencheck` for
 
 ## How the viewer works
 
-The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, the final prediction, each request's extraction and evidence, and optional reference records. Markdown is displayed as plain text so highlights line up with that source. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
+The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, the final prediction, each request's extraction and evidence, and optional reference records. The viewer offsets request-relative evidence into the full document. Markdown is displayed as plain text so highlights line up with that source. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
 
 ## Inspection JSON format (v1)
 

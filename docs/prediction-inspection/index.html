@@ -32,38 +32,48 @@
         <label for="document-select">Document
           <select id="document-select"></select>
         </label>
-        <label for="request-select" id="request-navigation">Request
-          <select id="request-select"></select>
-        </label>
       </div>
 
       <div class="review">
         <section class="pane" aria-labelledby="source-heading">
           <h2 id="source-heading">Source Markdown</h2>
-          <p id="source-status" hidden>This request has no source text.</p>
+          <p id="source-status" hidden>This document has no source text.</p>
           <pre id="source" tabindex="0" aria-labelledby="source-heading"></pre>
         </section>
 
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
           <h2 id="detail-heading" tabindex="0"
-              aria-description="Review evidence, extracted records, and the final prediction for the selected document.">Extraction details</h2>
-          <label for="evidence-select" id="evidence-navigation"
-                 aria-description="Choose an extracted value to review its evidence and record.">Evidence
-            <select id="evidence-select" aria-description="Choose an extracted value to review its evidence and record."></select>
-          </label>
+              aria-description="Review evidence, the final prediction, and reference records for the selected document.">Extraction details</h2>
+          <div id="linked-evidence" hidden>
+            <h3 tabindex="0" aria-description="Choose which evidence item to inspect at this shared source location.">Evidence at this highlight</h3>
+            <div class="evidence-choices" id="linked-evidence-options"></div>
+          </div>
           <p id="evidence-status" role="status" tabindex="0"
-             aria-description="Shows whether evidence is available and how many times the selected anchor matched this request's source text."></p>
+             aria-description="Shows whether evidence is available and how many source matches the selected anchor has in this document."></p>
           <div id="evidence-details"></div>
-          <section aria-labelledby="prediction-heading">
+          <section class="record-panel" id="prediction-panel" aria-labelledby="prediction-heading">
             <h3 id="prediction-heading" tabindex="0"
-                aria-description="The final saved structured result for the whole document, including results combined across requests.">Prediction</h3>
-            <pre id="document-prediction" tabindex="0"
-                 aria-description="The final saved structured result for the whole document, including results combined across requests."></pre>
+                aria-description="Inspect the saved prediction for the selected document.">Prediction</h3>
+            <div class="record-modes" role="group" aria-label="Prediction view">
+              <button type="button" data-mode="record" aria-description="Show the records matching the selected evidence.">Record</button>
+              <button type="button" data-mode="field" aria-description="Show the entire field for the selected evidence.">Field</button>
+              <button type="button" data-mode="full" aria-description="Show the complete saved prediction for this document.">Full</button>
+            </div>
+            <pre id="document-prediction" tabindex="0" aria-description="The saved prediction in the selected view."></pre>
           </section>
-          <details id="reasoning" hidden>
-            <summary aria-description="The reasoning text or summary saved with the selected extraction request.">Saved reasoning</summary>
-            <pre id="reasoning-text" tabindex="0"
-                 aria-description="The reasoning text or summary saved with the selected extraction request."></pre>
+          <section class="record-panel" id="reference-panel" aria-labelledby="reference-heading">
+            <h3 id="reference-heading" tabindex="0"
+                aria-description="Inspect the reference data for the selected document.">Reference</h3>
+            <div class="record-modes" role="group" aria-label="Reference view">
+              <button type="button" data-mode="record" aria-description="Show the records matching the selected evidence.">Record</button>
+              <button type="button" data-mode="field" aria-description="Show the entire field for the selected evidence.">Field</button>
+              <button type="button" data-mode="full" aria-description="Show the complete reference data for this document.">Full</button>
+            </div>
+            <pre id="document-reference" tabindex="0" aria-description="The reference data in the selected view."></pre>
+          </section>
+          <details id="unmatched-evidence" hidden>
+            <summary aria-description="Review evidence anchors that the exporter could not find in the source Markdown."></summary>
+            <div class="evidence-choices" id="unmatched-evidence-options"></div>
           </details>
         </section>
       </div>

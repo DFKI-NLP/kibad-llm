@@ -38,10 +38,6 @@ pre {
   text-decoration-style: double;
 }
 
-#evidence-select {
-  width: 100%;
-}
-
 #evidence-details {
   display: grid;
   gap: .65rem;
@@ -52,22 +48,47 @@ pre {
   display: none;
 }
 
-#evidence-details h3,
-#prediction-heading {
+#detail-pane h3 {
   margin: 0 0 .25rem;
   font-size: .95rem;
 }
 
-#evidence-details pre,
-#document-prediction,
-#reasoning pre {
+.record-panel pre {
   max-height: 21rem;
   overflow: auto;
+  margin-top: .45rem;
 }
 
-#evidence-details details > pre,
-#reasoning pre {
-  margin-top: .35rem;
+.record-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+
+.record-modes button,
+.evidence-choices button {
+  min-height: 2rem;
+  font-size: .85rem;
+}
+
+.record-modes [aria-pressed="true"],
+.evidence-choices [aria-pressed="true"] {
+  border-color: var(--focus);
+  background: var(--focus);
+  color: var(--surface);
+}
+
+.evidence-choices {
+  display: grid;
+  gap: .3rem;
+  max-height: 12rem;
+  overflow: auto;
+  padding: .3rem;
+}
+
+.evidence-choices button {
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .evidence-metadata {
