@@ -22,4 +22,44 @@ To include references, add `--reference PATH --reference-format faktencheck` for
 
 ## How the viewer works
 
-The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, each request's extraction and evidence, and optional aggregate and reference records. Markdown is displayed as plain text so highlights line up with that source. Evidence spans use Unicode code point offsets into the request text. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
+The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, each request's extraction and evidence, and optional aggregate and reference records. Markdown is displayed as plain text so highlights line up with that source. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
+
+## Inspection JSON format (v1)
+
+In this pseudocode, `?` marks an optional key. `JSONValue` is any JSON value, including `null`, and `JSONObject` is a JSON object.
+
+```typescript
+Inspection = {
+  version: 1
+  skipped: string[]           // Filenames skipped because no matching source text was found
+  documents: InspectionDocument[]
+}
+
+InspectionDocument = {
+  file_name: string
+  text: string                // Exact source Markdown
+  requests: ExtractionRequest[]
+  aggregate?: JSONValue       // Final structured result for multi-request output
+  reference?: JSONObject      // Reference records for this document
+}
+
+ExtractionRequest = {
+  start: integer              // Offset into the document text
+  end: integer
+  extraction: JSONValue       // Structured output with metadata wrappers removed
+  evidence: Evidence[]
+  reasoning?: string
+}
+
+Evidence = {
+  path: (string | integer)[]  // Object keys and array indices into extraction
+  anchor: string
+  spans: [integer, integer][] // Pairs of offsets into the request text
+  confidence?: number
+  reference_match?: boolean
+}
+```
+
+All offsets are zero-based, end-exclusive Unicode code points. A request's `start` and `end` locate its text in the document. Each evidence span is relative to that request text. An empty `spans` array means the anchor had no source match.
+
+Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.
