@@ -69,7 +69,13 @@
             <p id="comparison-unavailable" tabindex="0" hidden
                aria-description="Values have no comparison status when a reference is unavailable.">No reference is available for this document.</p>
             <pre id="comparison-result" tabindex="0"
-                 aria-description="The combined data. Value borders show comparison status when a reference is available."></pre>
+                 aria-description="Select a predicted value to show its evidence. Value borders show comparison status when a reference is available."></pre>
+          </section>
+          <section id="value-evidence" aria-labelledby="value-evidence-heading" hidden>
+            <h3 id="value-evidence-heading" tabindex="-1"
+                aria-description="Evidence from all requests for the selected predicted value."></h3>
+            <p>No evidence was saved for this predicted value.</p>
+            <ol class="evidence-choices" aria-label="Evidence occurrences"></ol>
           </section>
           <details id="unmatched-evidence" hidden>
             <summary aria-description="Review evidence anchors that the exporter could not find in the source Markdown."></summary>

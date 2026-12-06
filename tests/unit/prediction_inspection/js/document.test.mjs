@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { documentEvidence } from "../../../../docs/prediction-inspection/document.mjs";
+import { documentEvidence, evidenceForValue } from "../../../../docs/prediction-inspection/document.mjs";
 import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
 
 test("projects all request spans into the full Unicode source", () => {
@@ -34,12 +34,68 @@ test("keeps evidence for a request value that is absent from the final predictio
       ],
     }],
   });
-  assert.deepEqual(evidence, {
-    path: ["taxa", "german_name"],
-    value: "moss",
-    anchor: "mosses",
-    spans: [],
-    confidence: 4,
-    reference_match: false,
-  });
+  assert.deepEqual(evidence.path, ["taxa", "german_name"]);
+  assert.equal(evidence.value, "moss");
+  assert.equal(evidence.anchor, "mosses");
+  assert.deepEqual(evidence.spans, []);
+  assert.equal(evidence.confidence, 4);
+  assert.equal(evidence.reference_match, false);
+});
+
+test("lists every matching occurrence in source order followed by unmatched anchors", () => {
+  const prediction = { habitat: ["forest", "pond"], climate: "forest" };
+  const evidence = documentEvidence({ requests: [
+    { start: 20, extraction: { habitat: ["pond", "forest"] }, evidence: [
+      { path: ["habitat", 1], anchor: "forest", spans: [[2, 8], [11, 17]] },
+      { path: ["habitat", 1], anchor: "woodland", spans: [] },
+    ] },
+    { start: 0, extraction: { habitat: ["forest"], climate: "forest" }, evidence: [
+      { path: ["habitat", 0], anchor: "forest", spans: [[3, 9]] },
+      { path: ["climate"], anchor: "forest", spans: [[3, 9]] },
+    ] },
+  ] });
+
+  assert.deepEqual(evidenceForValue(prediction, ["habitat", 0], evidence), [
+    { index: 2, anchor: "forest", span: [3, 9] },
+    { index: 0, anchor: "forest", span: [22, 28] },
+    { index: 0, anchor: "forest", span: [31, 37] },
+    { index: 1, anchor: "woodland" },
+  ]);
+  assert.deepEqual(evidenceForValue(prediction, ["habitat", 1], evidence), []);
+});
+
+test("keeps the same leaf in different records tied to its own evidence", () => {
+  const trend = { Hauptgruppe_RoteListen: "ferns", Trend: "increase" };
+  const prediction = {
+    organism_trends: [
+      { ...trend, Lebensraum: "woodland" },
+      { ...trend, Lebensraum: "pond" },
+    ],
+  };
+  const evidence = documentEvidence({ requests: [
+    { start: 0, extraction: { organism_trends: [
+      { Lebensraum: "pond", ...trend },
+      { Lebensraum: "woodland", Untergruppe_RoteListen: null, ...trend },
+    ] }, evidence: [
+      { path: ["organism_trends", 0, "Trend"], anchor: "pond ferns recovered", spans: [[0, 20]] },
+      { path: ["organism_trends", 1, "Trend"], anchor: "woodland ferns increased", spans: [[22, 46]] },
+    ] },
+  ] });
+
+  assert.deepEqual(evidenceForValue(prediction, ["organism_trends", 0, "Trend"], evidence), [
+    { index: 1, anchor: "woodland ferns increased", span: [22, 46] },
+  ]);
+  assert.deepEqual(evidenceForValue(prediction, ["organism_trends", 1, "Trend"], evidence), [
+    { index: 0, anchor: "pond ferns recovered", span: [0, 20] },
+  ]);
+});
+
+test("distinguishes values in conflicting single-record extractions", () => {
+  const prediction = { location: { country: "Germany", town: "Berlin" } };
+  const evidence = documentEvidence({ requests: [
+    { start: 0, extraction: { location: { country: "Germany", town: "Bremen" } }, evidence: [
+      { path: ["location", "country"], anchor: "Germany", spans: [[0, 7]] },
+    ] },
+  ] });
+  assert.deepEqual(evidenceForValue(prediction, ["location", "country"], evidence), []);
 });

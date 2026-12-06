@@ -16,12 +16,12 @@ test("rebuilds the exact source with overlapping and repeated Unicode spans", ()
   ]);
   assert.equal(segments.map(({ text }) => text).join(""), "🪲 ferns rocks ferns");
   assert.deepEqual(segments, [
-    { text: "🪲 ", items: [] },
-    { text: "fe", items: [0] },
-    { text: "rns", items: [0, 1] },
-    { text: " rocks", items: [1] },
-    { text: " ", items: [] },
-    { text: "ferns", items: [0] },
+    { start: 0, end: 2, text: "🪲 ", items: [] },
+    { start: 2, end: 4, text: "fe", items: [0] },
+    { start: 4, end: 7, text: "rns", items: [0, 1] },
+    { start: 7, end: 13, text: " rocks", items: [1] },
+    { start: 13, end: 14, text: " ", items: [] },
+    { start: 14, end: 19, text: "ferns", items: [0] },
   ]);
 });
 

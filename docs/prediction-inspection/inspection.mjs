@@ -4,6 +4,15 @@ export function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Key for exact matches, ignoring object key order and null-valued fields. */
+export function recordKey(value) {
+  if (Array.isArray(value)) return `[${value.map(recordKey).join(",")}]`;
+  if (!isRecord(value)) return JSON.stringify(value);
+  return `{${Object.keys(value).sort()
+    .filter((key) => value[key] !== null)
+    .map((key) => `${JSON.stringify(key)}:${recordKey(value[key])}`).join(",")}}`;
+}
+
 function rangeFits(start, end, length) {
   return Number.isInteger(start) && Number.isInteger(end) &&
     0 <= start && start <= end && end <= length;

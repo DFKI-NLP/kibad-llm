@@ -1,4 +1,4 @@
-/* Source annotations and the selected-record details. */
+/* Source annotations, evidence details, and the prediction comparison. */
 pre {
   margin: 0;
   padding: .8rem;
@@ -20,6 +20,7 @@ pre {
 }
 
 .evidence-highlight {
+  --evidence-emphasis: #ffd579;
   background: var(--highlight, #edf0c9);
   color: var(--ink);
   border-radius: .13rem;
@@ -58,6 +59,15 @@ pre {
   max-height: 21rem;
   overflow: auto;
   margin-top: .45rem;
+}
+
+#value-evidence {
+  overflow-wrap: anywhere;
+}
+
+#value-evidence ol {
+  margin: 0;
+  padding-inline-start: 1.65rem;
 }
 
 .evidence-choices button {
@@ -117,6 +127,24 @@ pre {
   border-radius: .2em;
   padding: 0 .2em;
   box-decoration-break: clone;
+}
+
+button.predicted-value {
+  min-height: 0;
+  padding: 0 .2em;
+  border: 1px solid transparent;
+  border-radius: .2em;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+button.predicted-value:hover,
+button.predicted-value[aria-current="true"] {
+  text-decoration-thickness: .14em;
 }
 
 .comparison-value[data-comparison-status="correct"] {

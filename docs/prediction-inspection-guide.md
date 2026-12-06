@@ -6,6 +6,8 @@ Choose a document to see its full source Markdown with evidence highlighted acro
 
 **Prediction and reference** compares the saved results for the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
+Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Select an occurrence to jump to its Markdown span and briefly emphasize it. Anchors that the exporter could not locate appear at the end with **No source match**.
+
 A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** in the header to turn off all tooltips.
 
 ## Export a prediction file
@@ -43,6 +45,8 @@ List entries with equal content pair one-to-one regardless of position. This mat
 An identifier must be nonempty and unique on both sides among the remaining entries. Ambiguous records stay separate.
 
 The evidence badge uses the comparison saved in `reference_match`. Faktencheck checks for the value within its field. Organism Trends checks the full relation with `Untergruppe_RoteListen` excluded from the comparison.
+
+The evidence list for a predicted value matches the field and value in each request's extraction. For a compound record, the enclosing record must also match, ignoring object key order and null-valued fields. Request and prediction lists can have different item orders.
 
 ## Inspection JSON format (v1)
 

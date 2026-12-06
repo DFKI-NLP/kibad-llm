@@ -1,6 +1,6 @@
 /** Compare a document's saved prediction and reference. */
 
-import { isRecord, valueAtPath } from "./inspection.mjs";
+import { isRecord, recordKey, valueAtPath } from "./inspection.mjs";
 
 const trendIdentity = ["Hauptgruppe_RoteListen", "Lebensraum", "Antwortvariable"];
 const recordIdentities = new Map([
@@ -8,15 +8,6 @@ const recordIdentities = new Map([
   ["taxa", [["scientific_name"], ["german_name"]]],
   ["organism_trends", [[...trendIdentity, "Trend"], trendIdentity]],
 ]);
-
-/** Key for exact matches, ignoring object key order and null-valued fields. */
-function recordKey(value) {
-  if (Array.isArray(value)) return `[${value.map(recordKey).join(",")}]`;
-  if (!isRecord(value)) return JSON.stringify(value);
-  return `{${Object.keys(value).sort()
-    .filter((key) => value[key] !== null)
-    .map((key) => `${JSON.stringify(key)}:${recordKey(value[key])}`).join(",")}}`;
-}
 
 function identityKey(value, fields) {
   if (!isRecord(value)) return undefined;
@@ -63,27 +54,28 @@ function alignItems(prediction, reference, field) {
   return pairs;
 }
 
-function compare(prediction, reference, hasReference, field) {
+function compare(prediction, reference, hasReference, path) {
   const p = prediction ?? undefined;
   const r = reference ?? undefined;
   const value = p ?? r;
   if (Array.isArray(value) && (p === undefined || r === undefined || Array.isArray(r))) {
-    const items = alignItems(p ?? [], r ?? [], field)
-      .map(([left, right]) => compare(left, right, hasReference));
+    // Alignment keeps prediction positions and appends reference-only entries.
+    const items = alignItems(p ?? [], r ?? [], path.at(-1))
+      .map(([left, right], index) => compare(left, right, hasReference, [...path, index]));
     return { kind: "array", items };
   }
   if (isRecord(value) && (p === undefined || r === undefined || isRecord(r))) {
     const keys = new Set([...Object.keys(p ?? {}), ...Object.keys(r ?? {})]);
     const fields = [...keys].map((key) => [
       key,
-      compare(valueAtPath(p, [key]), valueAtPath(r, [key]), hasReference, key),
+      compare(valueAtPath(p, [key]), valueAtPath(r, [key]), hasReference, [...path, key]),
     ]);
     return { kind: "object", fields };
   }
   if (p !== undefined && r !== undefined && p !== r) {
     return {
       kind: "alternatives",
-      items: [compare(p, undefined, hasReference, field), compare(undefined, r, hasReference, field)],
+      items: [compare(p, undefined, hasReference, path), compare(undefined, r, hasReference, path)],
     };
   }
 
@@ -93,12 +85,12 @@ function compare(prediction, reference, hasReference, field) {
     else if (r === undefined) status = "missing-reference";
     else status = "correct";
   }
-  return { kind: "leaf", value: value ?? null, status };
+  return { kind: "leaf", value: value ?? null, status, predictionPath: p === undefined ? undefined : path };
 }
 
 /** Build the comparison tree when either side has data. */
 export function comparisonView({ prediction, reference }) {
   const hasReference = reference !== undefined;
   if (prediction === null && !hasReference) return undefined;
-  return compare(prediction, reference, hasReference);
+  return compare(prediction, reference, hasReference, []);
 }

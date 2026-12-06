@@ -23,6 +23,10 @@ test("pairs reordered scalar entries once and shows values each side is missing"
     ["meadow", "missing-reference"],
     ["river", "missing-prediction"],
   ]);
+  const { habitat } = Object.fromEntries(view.fields);
+  assert.deepEqual(habitat.items.map((item) => item.predictionPath), [
+    ["habitat", 0], ["habitat", 1], ["habitat", 2], ["habitat", 3], undefined,
+  ]);
 });
 
 test("distinguishes an unavailable reference, empty reference, and absent prediction", () => {
@@ -91,6 +95,12 @@ test("aligns both exact and differing Wald trends in the document", () => {
     ["abundance", "correct"],
     ["increase", "correct"],
   ]);
+  const { Trend: differingTrend } = Object.fromEntries(trends.items[0].fields);
+  const { Trend: sharedTrend } = Object.fromEntries(trends.items[1].fields);
+  assert.deepEqual(differingTrend.items.map((item) => item.predictionPath), [
+    ["organism_trends", 0, "Trend"], undefined,
+  ]);
+  assert.deepEqual(sharedTrend.predictionPath, ["organism_trends", 1, "Trend"]);
 });
 
 test("does not guess at an ambiguous compound pairing", () => {

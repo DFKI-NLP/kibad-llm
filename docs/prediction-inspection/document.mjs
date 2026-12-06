@@ -1,13 +1,41 @@
-/** Project request evidence onto the full document. */
+/** Project request evidence onto the full document and match it to predictions. */
 
-import { valueAtPath } from "./inspection.mjs";
+import { isRecord, recordKey, valueAtPath } from "./inspection.mjs";
+
+/** Match list entries by their content because request and prediction order can differ. */
+function valueKey(extraction, path, value) {
+  if (value == null || typeof value === "object") return undefined;
+  const fields = path.map((part, index) => typeof part === "number"
+    ? [recordKey(valueAtPath(extraction, path.slice(0, index + 1)))] : part);
+  const fieldValue = valueAtPath(extraction, path.slice(0, 1));
+  const compound = isRecord(fieldValue) ? recordKey(fieldValue) : undefined;
+  return JSON.stringify([fields, value, compound]);
+}
 
 /** Resolve extracted values and offset evidence spans into the full source. */
 export function documentEvidence(document) {
-  return document.requests.flatMap((request) => request.evidence.map((item) => ({
-    ...item,
-    path: item.path.filter((part) => typeof part === "string"),
-    value: valueAtPath(request.extraction, item.path),
-    spans: item.spans.map(([start, end]) => [request.start + start, request.start + end]),
-  })));
+  return document.requests.flatMap((request) => request.evidence.map((item) => {
+    const value = valueAtPath(request.extraction, item.path);
+    return {
+      ...item,
+      path: item.path.filter((part) => typeof part === "string"),
+      value,
+      key: valueKey(request.extraction, item.path, value),
+      spans: item.spans.map(([start, end]) => [request.start + start, request.start + end]),
+    };
+  }));
+}
+
+/** List a predicted value's evidence occurrences in source order, then unmatched anchors. */
+export function evidenceForValue(prediction, path, evidence) {
+  const key = valueKey(prediction, path, valueAtPath(prediction, path));
+  if (key === undefined) return [];
+  const matches = evidence.flatMap(({ key: evidenceKey, anchor, spans }, index) => {
+    if (evidenceKey !== key) return [];
+    if (!spans.length) return [{ index, anchor }];
+    return spans.map((span) => ({ index, anchor, span }));
+  });
+  return matches.sort((a, b) =>
+    (a.span?.[0] ?? Number.MAX_SAFE_INTEGER) - (b.span?.[0] ?? Number.MAX_SAFE_INTEGER)
+  );
 }

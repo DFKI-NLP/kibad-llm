@@ -2,10 +2,11 @@
 
 import { createComparisonRenderer } from "./comparison-panel.mjs";
 import { renderEvidenceDetails } from "./details.mjs";
-import { documentEvidence } from "./document.mjs";
+import { documentEvidence, evidenceForValue } from "./document.mjs";
 import { formatPath, readInspection } from "./inspection.mjs";
-import { renderSource } from "./source.mjs";
+import { renderSource, revealHighlights } from "./source.mjs";
 import { installTooltips } from "./tooltips.mjs";
+import { renderValueEvidence } from "./value-evidence.mjs";
 
 const byId = (id) => document.getElementById(id);
 const input = byId("inspection-file");
@@ -15,8 +16,9 @@ const documentSelect = byId("document-select");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const detailPane = byId("detail-pane");
+const valueEvidence = byId("value-evidence");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
-const renderComparison = createComparisonRenderer(byId("comparison-panel"));
+const renderComparison = createComparisonRenderer(byId("comparison-panel"), showValueEvidence);
 let documents = [];
 let selectedDocument;
 let evidence = [];
@@ -83,8 +85,25 @@ function showDocument() {
     `Evidence without a source match (${unmatched.length})`;
   showEvidenceChoices(byId("unmatched-evidence-options"), unmatched, () => showLinkedEvidence([]));
   showLinkedEvidence([]);
+  valueEvidence.hidden = true;
   renderComparison(selectedDocument);
   showEvidence();
+}
+
+/** Show the saved evidence for a selected predicted leaf. */
+function showValueEvidence(path, value) {
+  const matches = evidenceForValue(selectedDocument.prediction, path, evidence);
+  renderValueEvidence(valueEvidence, { path, value, matches }, jumpToEvidence);
+}
+
+/** Select an evidence item and reveal exactly the segments of the chosen occurrence. */
+function jumpToEvidence(index, [start, end]) {
+  const segments = highlights.filter((segment) => segment.start >= start && segment.end <= end);
+  if (!segments.length) return;
+  selectedEvidence = index;
+  showLinkedEvidence(segments[0].items);
+  showEvidence();
+  revealHighlights(segments);
 }
 
 function showEvidenceChoices(container, indices, beforeSelect) {

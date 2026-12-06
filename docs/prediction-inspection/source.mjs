@@ -23,8 +23,11 @@ export function evidenceSegments(characters, evidence) {
       if (count === 0) active.delete(item);
       else active.set(item, count);
     }
+    const end = boundaries[index + 1];
     return {
-      text: characters.slice(start, boundaries[index + 1]).join(""),
+      start,
+      end,
+      text: characters.slice(start, end).join(""),
       items: [...active.keys()].sort((a, b) => a - b),
     };
   });
@@ -64,15 +67,28 @@ function createHighlight(text, items, evidence, selectEvidence) {
 export function renderSource(container, characters, evidence, selectEvidence) {
   const fragment = document.createDocumentFragment();
   const highlights = [];
-  for (const { text, items } of evidenceSegments(characters, evidence)) {
+  for (const { start, end, text, items } of evidenceSegments(characters, evidence)) {
     if (!items.length) {
       fragment.append(text);
     } else {
       const mark = createHighlight(text, items, evidence, selectEvidence);
-      highlights.push({ mark, items });
+      highlights.push({ mark, items, start, end });
       fragment.append(mark);
     }
   }
   container.replaceChildren(fragment);
   return highlights;
+}
+
+/** Focus the start of an occurrence and briefly emphasize all its segments. */
+export function revealHighlights(highlights) {
+  const first = highlights[0].mark;
+  first.focus({ preventScroll: true });
+  first.scrollIntoView({ block: "center", inline: "nearest" });
+  const emphasis = { backgroundColor: "var(--evidence-emphasis)" };
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const keyframes = reducedMotion
+    ? [emphasis, emphasis]
+    : [emphasis, { ...emphasis, offset: 0.35 }, { backgroundColor: "var(--highlight)" }];
+  for (const { mark } of highlights) mark.animate(keyframes, 1100);
 }

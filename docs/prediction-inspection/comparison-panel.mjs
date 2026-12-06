@@ -8,25 +8,38 @@ const statusDescriptions = {
   "missing-reference": "Missing reference. This value appears only in the prediction.",
 };
 
-function appendComparison(container, node, depth = 0) {
+/** Render a leaf as a button when it belongs to the saved prediction. */
+function renderLeaf(node, selectValue) {
+  const text = JSON.stringify(node.value);
+  const predicted = node.predictionPath !== undefined;
+  if (!predicted && !node.status) return text;
+
+  const leaf = document.createElement(predicted ? "button" : "span");
+  leaf.textContent = text;
+  if (node.status) {
+    leaf.classList.add("comparison-value");
+    leaf.dataset.comparisonStatus = node.status;
+  }
+  if (predicted) {
+    leaf.type = "button";
+    leaf.classList.add("predicted-value");
+    leaf.setAttribute("aria-controls", "value-evidence");
+    leaf.addEventListener("click", () => selectValue(leaf, node.predictionPath, node.value));
+  }
+  const description = [statusDescriptions[node.status], predicted && "Show evidence for this predicted value."];
+  leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
+  return leaf;
+}
+
+function appendComparison(container, node, selectValue, depth = 0) {
   if (node.kind === "leaf") {
-    const text = JSON.stringify(node.value);
-    if (!node.status) {
-      container.append(text);
-    } else {
-      const leaf = document.createElement("span");
-      leaf.className = "comparison-value";
-      leaf.dataset.comparisonStatus = node.status;
-      leaf.setAttribute("aria-description", statusDescriptions[node.status]);
-      leaf.textContent = text;
-      container.append(leaf);
-    }
+    container.append(renderLeaf(node, selectValue));
     return;
   }
   if (node.kind === "alternatives") {
-    appendComparison(container, node.items[0], depth);
+    appendComparison(container, node.items[0], selectValue, depth);
     container.append(" | ");
-    appendComparison(container, node.items[1], depth);
+    appendComparison(container, node.items[1], selectValue, depth);
     return;
   }
 
@@ -37,7 +50,7 @@ function appendComparison(container, node, depth = 0) {
   for (const [key, child] of values) {
     container.append(separator, "\n", "  ".repeat(depth + 1));
     if (object) container.append(JSON.stringify(key), ": ");
-    appendComparison(container, child, depth + 1);
+    appendComparison(container, child, selectValue, depth + 1);
     separator = ",";
   }
   if (separator) container.append("\n", "  ".repeat(depth));
@@ -45,10 +58,17 @@ function appendComparison(container, node, depth = 0) {
 }
 
 /** Create a renderer for the selected document's comparison. */
-export function createComparisonRenderer(panel) {
+export function createComparisonRenderer(panel, onSelectValue) {
   const legend = panel.querySelector(".comparison-legend");
   const unavailable = panel.querySelector("#comparison-unavailable");
   const output = panel.querySelector("#comparison-result");
+
+  /** Mark the value whose evidence is open and provide its prediction path. */
+  function selectValue(button, path, value) {
+    output.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
+    button.setAttribute("aria-current", "true");
+    onSelectValue(path, value);
+  }
 
   return (documentData) => {
     const hasReference = documentData.reference !== undefined;
@@ -57,7 +77,7 @@ export function createComparisonRenderer(panel) {
     const comparison = comparisonView(documentData);
     if (comparison) {
       const content = document.createDocumentFragment();
-      appendComparison(content, comparison);
+      appendComparison(content, comparison, selectValue);
       output.replaceChildren(content);
     } else {
       output.textContent = "No prediction was saved.";
