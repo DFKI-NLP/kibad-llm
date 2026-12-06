@@ -6,7 +6,7 @@ Choose a document to see its full source Markdown with evidence highlighted acro
 
 Use **Record**, **Field**, or **Full** to compare the saved prediction and reference for the selected record, its top-level field, or the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
-The viewer pairs matching list values regardless of order. Unambiguous compound records can also be paired by their identifying fields, such as a taxon name or a trend's organism group, habitat, and response variable. Values are compared within those records. A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** in the header to turn off all tooltips.
+A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** in the header to turn off all tooltips.
 
 ## Export a prediction file
 
@@ -22,11 +22,27 @@ Use the original `predict.py` output. Omit `--texts` if it already contains the 
 
 The exporter checks the SHA-256 of the exact source text against the prediction's `text_hash` for the same filename. When an archive is provided, it warns and skips documents without a match. If every document is skipped, it stops with an error. For future runs, set `store_text_in_predictions=true` to retain the exact Markdown together with its predictions.
 
-To include Faktencheck Core references, add `--reference data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl --reference-format faktencheck` to use the original database export. For the Wald CSV, add `--reference PATH --reference-format organism-trends`. Faktencheck compares a value within its field. Organism Trends compares the enclosing relation using the full-compound evaluation rule, which ignores `Untergruppe_RoteListen`. A document absent from the positive-only Wald reference has an empty reference.
+To include Faktencheck Core references, add `--reference data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl --reference-format faktencheck` to use the original database export. For the Wald CSV, add `--reference PATH --reference-format organism-trends`.
 
 ## How the viewer works
 
 The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, the final prediction, each request's extraction and evidence, and optional reference records. The viewer offsets request-relative evidence into the full document. Markdown is displayed as plain text so highlights line up with that source. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
+
+### Prediction and reference matching
+
+The exporter removes the extension from the prediction's `file_name` and looks up the resulting ID in `zotitem_ptr_id` for Faktencheck JSONL or `Key` for the Wald CSV. It stores the saved result and reference separately as `prediction` and `reference`. The latter is omitted when a reference is unavailable. For the positive-only Wald reference, a document with no matching row gets an empty reference object, so any predicted values for it are marked **Missing reference**.
+
+The viewer aligns object fields by name and compares leaf values exactly. A `null` leaf counts as absent. Different leaf values appear separately with their respective borders. In **Field** and **Full**, a scalar and a list in the same field are also shown separately.
+
+List entries with equal content pair one-to-one regardless of position. This match ignores object key order and null-valued object fields. For compound records that remain, the viewer tries these identifiers in order.
+
+- `ecosystem_type` uses `term`.
+- `taxa` uses `scientific_name`, then `german_name`.
+- `organism_trends` uses `Hauptgruppe_RoteListen`, `Lebensraum`, `Antwortvariable`, and `Trend` together, then tries the first three fields.
+
+An identifier must be nonempty and unique on both sides among the remaining entries. Ambiguous records stay separate. The **Record** view selects the aligned record associated with the current evidence, so it can show differences within that record.
+
+The evidence badge uses the comparison saved in `reference_match`. Faktencheck checks for the value within its field. Organism Trends checks the full relation with `Untergruppe_RoteListen` excluded from the comparison.
 
 ## Inspection JSON format (v1)
 
@@ -66,4 +82,4 @@ Evidence = {
 
 All offsets are zero-based, end-exclusive Unicode code points. A request's `start` and `end` locate its text in the document. Each evidence span is relative to that request text. An empty `spans` array means the anchor had no source match.
 
-The prediction and reference use the same object shape for the chosen extraction format. For example, each Organism Trends object can have an `organism_trends` field whose value is an array. Every document has a `prediction` key containing the saved `structured` object, or `null` if no final result was saved. Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.
+Available predictions and references are document-level JSON objects with fields from the chosen extraction format. For example, each Organism Trends object can have an `organism_trends` field whose value is an array. Every document has a `prediction` key containing the saved `structured` object, or `null` if no final result was saved. Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.
