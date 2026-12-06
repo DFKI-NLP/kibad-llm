@@ -1,0 +1,129 @@
+"""Exercise the prediction inspection exporter with saved artifact shapes."""
+
+import gzip
+from hashlib import sha256
+import json
+import sys
+
+import pytest
+
+from kibad_llm.inspection.__main__ import main
+from kibad_llm.inspection.export import prepare_inspection
+
+
+def test_chunk_evidence_is_matched_within_its_request():
+    """Repeated evidence, overlap, missing anchors, and reasoning remain independently selectable."""
+    text = "pine | 🌱 pine  tree, pine tree"
+    start = text.index("🌱")
+    wrapped = {
+        "trees": [
+            {
+                "taxon": {
+                    "content": "pine",
+                    "evidence_anchor": "pine",
+                    "first_evidence_snippet": "wrong",
+                },
+                "habitat": {"content": "forest", "evidence_anchor": "pine tree", "confidence": 4},
+                "trend": {"content": "falling", "evidence_anchor": "missing"},
+            }
+        ]
+    }
+    result = prepare_inspection(
+        {
+            "sample.pdf": {
+                "text": text,
+                "structured": {"trees": []},
+                "structured_with_metadata_list": [None, wrapped],
+                "character_start_list": [0, start],
+                "character_end_list": [start, len(text)],
+                "reasoning_content_list": [None, "The second request contains both matches."],
+            }
+        }
+    )
+    document = result["documents"][0]
+    assert document["aggregate"] == {"trees": []}
+    empty, request = document["requests"]
+    assert empty == {"start": 0, "end": start, "extraction": None, "evidence": []}
+    assert request["start"] == start
+    assert request["reasoning"] == "The second request contains both matches."
+    assert request["extraction"] == {
+        "trees": [{"taxon": "pine", "habitat": "forest", "trend": "falling"}]
+    }
+    assert request["evidence"] == [
+        {"path": ["trees", 0, "taxon"], "anchor": "pine", "spans": [(2, 6), (14, 18)]},
+        {
+            "path": ["trees", 0, "habitat"],
+            "anchor": "pine tree",
+            "spans": [(2, 12), (14, 23)],
+            "confidence": 4,
+        },
+        {"path": ["trees", 0, "trend"], "anchor": "missing", "spans": []},
+    ]
+
+
+def test_export_cli_joins_compressed_source_by_filename_and_hash(tmp_path, monkeypatch, capsys):
+    """The CLI keeps exact matches and reports rows whose own source text differs."""
+    predictions = tmp_path / "predictions.jsonl"
+    sources = tmp_path / "texts.jsonl.gz"
+    output = tmp_path / "inspection.json"
+    text = "sample\r\ntext"
+    digest = sha256(text.encode("utf-8")).hexdigest()
+    predictions.write_text(
+        "\n".join(
+            json.dumps(
+                {
+                    "file_name": name,
+                    "text_hash": digest,
+                    "structured_with_metadata": {"habitat": []},
+                }
+            )
+            for name in ("correct.pdf", "different.pdf")
+        ),
+        encoding="utf-8",
+    )
+    with gzip.open(sources, "wt", encoding="utf-8") as file:
+        for name, content in (("correct.pdf", text), ("different.pdf", "sample\ntext")):
+            file.write(
+                json.dumps({"file_name": name, "text": content, "text_hash": digest}) + "\n"
+            )
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["inspection", str(predictions), "--texts", str(sources), "--output", str(output)],
+    )
+    main()
+
+    result = json.loads(output.read_text(encoding="utf-8"))
+    assert result["skipped"] == ["different.pdf"]
+    assert result["documents"] == [
+        {
+            "file_name": "correct.pdf",
+            "text": text,
+            "requests": [
+                {"start": 0, "end": len(text), "extraction": {"habitat": []}, "evidence": []}
+            ],
+        }
+    ]
+    assert "Warning: skipped 1" in capsys.readouterr().err
+
+
+def test_source_archive_required_for_external_only_predictions():
+    """An export without embedded or supplied Markdown explains how to continue."""
+    with pytest.raises(ValueError, match=r"sample\.pdf.*--texts"):
+        prepare_inspection({"sample.pdf": {"structured_with_metadata": {}}})
+
+
+def test_misaligned_call_metadata_names_the_document():
+    """Misaligned lists should never produce highlights on a different request."""
+    with pytest.raises(ValueError, match=r"sample\.pdf: character_end_list"):
+        prepare_inspection(
+            {
+                "sample.pdf": {
+                    "text": "source",
+                    "structured_with_metadata_list": [{}],
+                    "character_start_list": [0],
+                    "character_end_list": [],
+                }
+            }
+        )

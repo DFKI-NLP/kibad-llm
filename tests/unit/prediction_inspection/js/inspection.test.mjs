@@ -1,0 +1,59 @@
+/** Test the viewer's JSON contract and Unicode evidence segmentation. */
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+import {
+  enclosingRecord,
+  readInspection,
+} from "../../../../docs/prediction-inspection/inspection.mjs";
+import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
+
+test("rebuilds the exact source with overlapping and repeated Unicode spans", () => {
+  const characters = Array.from("🪲 ferns rocks ferns");
+  const segments = evidenceSegments(characters, [
+    { spans: [[2, 7], [14, 19]] },
+    { spans: [[4, 13]] },
+    { spans: [] },
+  ]);
+  assert.equal(segments.map(({ text }) => text).join(""), "🪲 ferns rocks ferns");
+  assert.deepEqual(segments, [
+    { text: "🪲 ", items: [] },
+    { text: "fe", items: [0] },
+    { text: "rns", items: [0, 1] },
+    { text: " rocks", items: [1] },
+    { text: " ", items: [] },
+    { text: "ferns", items: [0] },
+  ]);
+});
+
+test("shows the nearest compound or falls back to the full extraction", () => {
+  const taxon = { german_name: "Wasserkäfer", species_group: "insects" };
+  const extraction = { "taxa": [taxon], "habitat": ["pond margin"] };
+  assert.equal(enclosingRecord(extraction, ["taxa", 0, "german_name"]), taxon);
+  assert.equal(enclosingRecord(extraction, ["habitat", 0]), extraction);
+});
+
+test("opens the bundled example and rejects wrong versions and invalid spans", async () => {
+  const example = JSON.parse(await readFile(
+    new URL("../../../../docs/prediction-inspection/example.json", import.meta.url),
+    "utf8"
+  ));
+  assert.equal(readInspection(example), example);
+  assert.throws(() => readInspection({ ...example, version: 2 }), /version 1/);
+  example.documents[0].requests[0].evidence[0].spans[0] = [1, 2000];
+  assert.throws(() => readInspection(example), /Invalid extraction request in pond-survey/);
+});
+
+test("validates request boundaries in code points rather than UTF-16 code units", () => {
+  const request = { start: 0, end: 2, extraction: {}, evidence: [] };
+  const inspection = {
+    version: 1,
+    skipped: [],
+    documents: [{ file_name: "source.pdf", text: "🪲x", requests: [request] }],
+  };
+  assert.equal(readInspection(inspection), inspection);
+  request.end = 3;
+  assert.throws(() => readInspection(inspection), /Invalid extraction request in source/);
+});

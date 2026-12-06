@@ -1,0 +1,77 @@
+/** Read the inspection JSON contract and look up values in the extraction tree. */
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function rangeFits(start, end, length) {
+  return Number.isInteger(start) && Number.isInteger(end) &&
+    0 <= start && start <= end && end <= length;
+}
+
+function codePointLength(text) {
+  // An astral character occupies two UTF-16 code units and one code point.
+  const surrogatePairs = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g);
+  return text.length - (surrogatePairs?.length ?? 0);
+}
+
+function isEvidence(evidence, length) {
+  return isRecord(evidence) && Array.isArray(evidence.path) &&
+    evidence.path.every((part) => typeof part === "string" || Number.isInteger(part)) &&
+    typeof evidence.anchor === "string" &&
+    Array.isArray(evidence.spans) &&
+    evidence.spans.every((span) =>
+      Array.isArray(span) && span.length === 2 &&
+      span[0] < span[1] && rangeFits(span[0], span[1], length)
+    );
+}
+
+export function readInspection(data) {
+  if (!isRecord(data) || data.version !== 1 || !Array.isArray(data.documents) ||
+      !Array.isArray(data.skipped) || !data.skipped.every((name) => typeof name === "string")) {
+    throw new Error("Expected a version 1 inspection JSON export.");
+  }
+
+  for (const entry of data.documents) {
+    if (!isRecord(entry) || typeof entry.file_name !== "string" ||
+        typeof entry.text !== "string" || !Array.isArray(entry.requests)) {
+      throw new Error("An inspection document is missing its filename, source text, or requests.");
+    }
+    const length = codePointLength(entry.text);
+    for (const request of entry.requests) {
+      if (!isRecord(request) || !rangeFits(request.start, request.end, length) ||
+          !Object.hasOwn(request, "extraction") || !Array.isArray(request.evidence) ||
+          !request.evidence.every((evidence) => isEvidence(evidence, request.end - request.start))) {
+        throw new Error(`Invalid extraction request in ${entry.file_name}.`);
+      }
+    }
+  }
+  return data;
+}
+
+export function valueAtPath(value, path) {
+  for (const part of path) {
+    if (!value || typeof value !== "object" || !Object.hasOwn(value, part)) {
+      return undefined;
+    }
+    value = value[part];
+  }
+  return value;
+}
+
+export function formatPath(path) {
+  return path.map((part, index) => {
+    if (typeof part === "number") return `[${part}]`;
+    return index === 0 ? part : `.${part}`;
+  }).join("") || "Extraction";
+}
+
+export function enclosingRecord(extraction, path) {
+  for (let index = path.length - 1; index >= 0; index--) {
+    if (typeof path[index] === "number") {
+      const record = valueAtPath(extraction, path.slice(0, index + 1));
+      if (isRecord(record)) return record;
+    }
+  }
+  return extraction;
+}

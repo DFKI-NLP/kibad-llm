@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prediction inspection · kibad llm</title>
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="evidence.css">
+  <script type="module" src="viewer.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Prediction inspection</h1>
+      <div class="file-controls">
+        <label for="inspection-file">
+          Open inspection JSON
+          <input type="file" id="inspection-file" accept=".json,application/json">
+        </label>
+        <button id="load-example" type="button">Load example</button>
+      </div>
+      <p id="load-status" role="status">Open an inspection export or load the example.</p>
+      <details id="skipped-summary" hidden>
+        <summary id="skipped-count"></summary>
+        <ul id="skipped-files"></ul>
+      </details>
+      <noscript><p>JavaScript is required to open inspection files.</p></noscript>
+    </header>
+
+    <section id="workspace" aria-label="Inspection workspace" hidden>
+      <div class="navigation">
+        <label for="document-select">Document
+          <select id="document-select"></select>
+        </label>
+        <label for="request-select" id="request-navigation">Request
+          <select id="request-select"></select>
+        </label>
+      </div>
+
+      <div class="review">
+        <section class="pane" aria-labelledby="source-heading">
+          <h2 id="source-heading">Source Markdown</h2>
+          <p id="source-status" hidden>This request has no source text.</p>
+          <pre id="source" tabindex="0" aria-labelledby="source-heading"></pre>
+        </section>
+
+        <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
+          <h2 id="detail-heading">Extraction details</h2>
+          <label for="evidence-select" id="evidence-navigation">Evidence
+            <select id="evidence-select"></select>
+          </label>
+          <p id="evidence-status" role="status"></p>
+          <div id="evidence-details"></div>
+          <details id="reasoning" hidden>
+            <summary>Saved reasoning</summary>
+            <pre id="reasoning-text"></pre>
+          </details>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

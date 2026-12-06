@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "skipped": [],
+  "documents": [
+    {
+      "file_name": "pond-survey.pdf",
+      "text": "🪲 Pond survey\n\nWe recorded water beetles along the pond margin in April. In June we found water beetles along the pond margin again. The open water was surveyed separately.\n",
+      "reference": {
+        "habitat": [
+          "pond margin"
+        ],
+        "taxa": [
+          {
+            "german_name": "Wasserkäfer"
+          }
+        ]
+      },
+      "requests": [
+        {
+          "start": 0,
+          "end": 173,
+          "reasoning": "Both surveys noted the same taxon and habitat.",
+          "extraction": {
+            "habitat": [
+              "pond margin"
+            ],
+            "ecosystem_type": [
+              {
+                "term": "pond",
+                "category": "freshwater"
+              }
+            ],
+            "taxa": [
+              {
+                "german_name": "Wasserkäfer",
+                "species_group": "insects"
+              }
+            ],
+            "biodiversity_level": [
+              "genetic diversity"
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "habitat",
+                0
+              ],
+              "anchor": "pond margin",
+              "spans": [
+                [
+                  51,
+                  62
+                ],
+                [
+                  114,
+                  125
+                ]
+              ],
+              "confidence": 5,
+              "reference_match": true
+            },
+            {
+              "path": [
+                "ecosystem_type",
+                0,
+                "term"
+              ],
+              "anchor": "pond",
+              "spans": [
+                [
+                  51,
+                  55
+                ],
+                [
+                  114,
+                  118
+                ]
+              ],
+              "confidence": 4,
+              "reference_match": false
+            },
+            {
+              "path": [
+                "taxa",
+                0,
+                "german_name"
+              ],
+              "anchor": "water beetles",
+              "spans": [
+                [
+                  27,
+                  40
+                ],
+                [
+                  90,
+                  103
+                ]
+              ],
+              "confidence": 5,
+              "reference_match": true
+            },
+            {
+              "path": [
+                "biodiversity_level",
+                0
+              ],
+              "anchor": "genetic diversity",
+              "spans": [],
+              "confidence": 2,
+              "reference_match": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file_name": "woodland-monitoring.pdf",
+      "text": "## Spring survey\n\nFerns declined at shaded sites after the dry spring.\n\n## Follow-up\n\nFerns recovered in the same plots after summer rain.\n",
+      "aggregate": {
+        "organism_trends": [
+          {
+            "Hauptgruppe_RoteListen": "ferns",
+            "Lebensraum": "woodland",
+            "Antwortvariable": "abundance",
+            "Trend": "decline"
+          },
+          {
+            "Hauptgruppe_RoteListen": "ferns",
+            "Lebensraum": "woodland",
+            "Antwortvariable": "abundance",
+            "Trend": "increase"
+          }
+        ]
+      },
+      "requests": [
+        {
+          "start": 0,
+          "end": 72,
+          "extraction": {
+            "organism_trends": [
+              {
+                "Hauptgruppe_RoteListen": "ferns",
+                "Lebensraum": "woodland",
+                "Antwortvariable": "abundance",
+                "Trend": "decline"
+              }
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "organism_trends",
+                0,
+                "Trend"
+              ],
+              "anchor": "declined",
+              "spans": [
+                [
+                  24,
+                  32
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "start": 72,
+          "end": 139,
+          "extraction": {
+            "organism_trends": [
+              {
+                "Hauptgruppe_RoteListen": "ferns",
+                "Lebensraum": "woodland",
+                "Antwortvariable": "abundance",
+                "Trend": "increase"
+              }
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "organism_trends",
+                0,
+                "Trend"
+              ],
+              "anchor": "recovered",
+              "spans": [
+                [
+                  20,
+                  29
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

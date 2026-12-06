@@ -61,6 +61,18 @@ jobs:
         run: |
           node --test tests/unit/eval_dashboard/js/*.test.mjs
         shell: bash
+  prediction-inspection-js:
+    name: Prediction inspection JS tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run prediction inspection JS tests
+        run: node --test tests/unit/prediction_inspection/js/*.test.mjs
   pytest:
     name: Tests with Python ${{ matrix.python }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
