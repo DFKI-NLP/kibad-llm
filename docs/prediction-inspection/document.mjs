@@ -20,7 +20,7 @@ export function documentEvidence(document) {
   }));
 }
 
-function recordKey(value) {
+export function recordKey(value) {
   if (Array.isArray(value)) return `[${value.map(recordKey).join(",")}]`;
   if (!isRecord(value)) return JSON.stringify(value);
   // Saved records can differ in key order or omit null-valued fields.
@@ -36,13 +36,11 @@ function trendFields(record) {
   return fields;
 }
 
-export function recordView(data, mode, evidence, reference = false) {
-  if (mode === "full") return data;
-  if (evidence?.field === undefined) return undefined;
+export function matchingRecords(data, evidence, reference = false) {
+  if (evidence?.field === undefined) return [];
   const field = valueAtPath(data, [evidence.field]);
-  if (mode === "field") return field;
   if (field === undefined || evidence.record === undefined || evidence.value === undefined ||
-      (reference && evidence.reference_match === false)) return undefined;
+      (reference && evidence.reference_match === false)) return [];
 
   let matches;
   if (reference && evidence.field === "organism_trends") {
@@ -58,7 +56,5 @@ export function recordView(data, mode, evidence, reference = false) {
   }
 
   const candidates = evidence.fieldItem && Array.isArray(field) ? field : [field];
-  const records = candidates.filter(matches);
-  if (records.length === 0) return undefined;
-  return records.length === 1 ? records[0] : records;
+  return candidates.filter(matches);
 }

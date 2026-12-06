@@ -51,25 +51,26 @@
           <p id="evidence-status" role="status" tabindex="0"
              aria-description="Shows whether evidence is available and how many source matches the selected anchor has in this document."></p>
           <div id="evidence-details"></div>
-          <section class="record-panel" id="prediction-panel" aria-labelledby="prediction-heading">
-            <h3 id="prediction-heading" tabindex="0"
-                aria-description="Inspect the saved prediction for the selected document.">Prediction</h3>
-            <div class="record-modes" role="group" aria-label="Prediction view">
-              <button type="button" data-mode="record" aria-description="Show the records matching the selected evidence.">Record</button>
-              <button type="button" data-mode="field" aria-description="Show the entire field for the selected evidence.">Field</button>
-              <button type="button" data-mode="full" aria-description="Show the complete saved prediction for this document.">Full</button>
+          <section class="record-panel" id="comparison-panel" aria-labelledby="comparison-heading">
+            <h3 id="comparison-heading" tabindex="0"
+                aria-description="Compare the saved prediction with the reference for this document.">Prediction and reference</h3>
+            <div class="record-modes" role="group" aria-label="Comparison view">
+              <button type="button" data-mode="record" aria-description="Compare the records associated with the selected evidence.">Record</button>
+              <button type="button" data-mode="field" aria-description="Compare the entire field for the selected evidence.">Field</button>
+              <button type="button" data-mode="full" aria-description="Compare the complete prediction and reference for this document.">Full</button>
             </div>
-            <pre id="document-prediction" tabindex="0" aria-description="The saved prediction in the selected view."></pre>
-          </section>
-          <section class="record-panel" id="reference-panel" aria-labelledby="reference-heading">
-            <h3 id="reference-heading" tabindex="0"
-                aria-description="Inspect the reference data for the selected document.">Reference</h3>
-            <div class="record-modes" role="group" aria-label="Reference view">
-              <button type="button" data-mode="record" aria-description="Show the records matching the selected evidence.">Record</button>
-              <button type="button" data-mode="field" aria-description="Show the entire field for the selected evidence.">Field</button>
-              <button type="button" data-mode="full" aria-description="Show the complete reference data for this document.">Full</button>
-            </div>
-            <pre id="document-reference" tabindex="0" aria-description="The reference data in the selected view."></pre>
+            <ul class="comparison-legend" aria-label="Value border legend" hidden>
+              <li tabindex="0" class="comparison-value" data-comparison-status="correct"
+                  aria-description="The same value appears in the prediction and the reference.">Correct</li>
+              <li tabindex="0" class="comparison-value" data-comparison-status="missing-prediction"
+                  aria-description="The value appears only in the reference.">Missing prediction</li>
+              <li tabindex="0" class="comparison-value" data-comparison-status="missing-reference"
+                  aria-description="The value appears only in the prediction.">Missing reference</li>
+            </ul>
+            <p id="comparison-unavailable" tabindex="0" hidden
+               aria-description="Values have no comparison status when a reference is unavailable.">No reference is available for this document.</p>
+            <pre id="comparison-result" tabindex="0"
+                 aria-description="The combined data. Value borders show comparison status when a reference is available."></pre>
           </section>
           <details id="unmatched-evidence" hidden>
             <summary aria-description="Review evidence anchors that the exporter could not find in the source Markdown."></summary>

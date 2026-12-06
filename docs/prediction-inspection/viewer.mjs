@@ -1,6 +1,7 @@
 /** Load an inspection export and coordinate document and evidence selection. */
 
-import { installRecordPanel, renderEvidenceDetails } from "./details.mjs";
+import { installComparisonPanel } from "./comparison-panel.mjs";
+import { renderEvidenceDetails } from "./details.mjs";
 import { documentEvidence } from "./document.mjs";
 import { formatPath, readInspection } from "./inspection.mjs";
 import { renderSource } from "./source.mjs";
@@ -15,8 +16,7 @@ const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const detailPane = byId("detail-pane");
 const refreshTooltip = installTooltips(detailPane);
-const renderPrediction = installRecordPanel(byId("prediction-panel"));
-const renderReference = installRecordPanel(byId("reference-panel"), true);
+const renderComparison = installComparisonPanel(byId("comparison-panel"));
 let documents = [];
 let selectedDocument;
 let evidence = [];
@@ -121,8 +121,7 @@ function showEvidence() {
     button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
   }
   renderEvidenceDetails(byId("evidence-details"), item, selectedDocument.reference !== undefined);
-  renderPrediction(selectedDocument.prediction, item);
-  renderReference(selectedDocument.reference, item);
+  renderComparison(selectedDocument, item);
   refreshTooltip();
 }
 

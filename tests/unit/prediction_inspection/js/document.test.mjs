@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { documentEvidence, recordView } from "../../../../docs/prediction-inspection/document.mjs";
+import { documentEvidence, matchingRecords } from "../../../../docs/prediction-inspection/document.mjs";
 import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
 
 test("projects all request spans into the full Unicode source", () => {
@@ -23,7 +23,7 @@ test("projects all request spans into the full Unicode source", () => {
   ]);
 });
 
-test("resolves reordered predictions by record content and preserves broader views", () => {
+test("resolves reordered predictions by record content", () => {
   const fern = { german_name: "fern", species_group: "plants" };
   const prediction = { taxa: [{ german_name: "pine" }, fern], habitat: ["forest"] };
   const [evidence, dropped, scalar] = documentEvidence({ requests: [{
@@ -36,11 +36,9 @@ test("resolves reordered predictions by record content and preserves broader vie
       { path: ["habitat", 0], spans: [] },
     ],
   }] });
-  assert.equal(recordView(prediction, "record", evidence), fern);
-  assert.equal(recordView(prediction, "field", evidence), prediction.taxa);
-  assert.equal(recordView(prediction, "full"), prediction);
-  assert.equal(recordView(prediction, "record", dropped), undefined);
-  assert.equal(recordView(prediction, "record", scalar), "forest");
+  assert.deepEqual(matchingRecords(prediction, evidence), [fern]);
+  assert.deepEqual(matchingRecords(prediction, dropped), []);
+  assert.deepEqual(matchingRecords(prediction, scalar), ["forest"]);
 });
 
 test("shows all Core reference records with the selected leaf in the same field", () => {
@@ -53,10 +51,10 @@ test("shows all Core reference records with the selected leaf in the same field"
     start: 0, extraction: { taxa: [{ german_name: "fern", species_group: "plants" }] },
     evidence: [{ path: ["taxa", 0, "german_name"], spans: [], reference_match: true }],
   }] });
-  assert.deepEqual(recordView(reference, "record", evidence, true), [
+  assert.deepEqual(matchingRecords(reference, evidence, true), [
     reference.taxa[0], reference.taxa[2],
   ]);
-  assert.equal(recordView(reference, "record", { ...evidence, reference_match: false }, true), undefined);
+  assert.deepEqual(matchingRecords(reference, { ...evidence, reference_match: false }, true), []);
 });
 
 test("matches the whole Wald relation and ignores subgroup for the reference", () => {
@@ -70,6 +68,6 @@ test("matches the whole Wald relation and ignores subgroup for the reference", (
     extraction: { organism_trends: [{ ...fern, Untergruppe_RoteListen: "predicted subgroup" }] },
     evidence: [{ path: ["organism_trends", 0, "Trend"], spans: [], reference_match: true }],
   }] });
-  assert.equal(recordView(reference, "record", evidence, true), reference.organism_trends[1]);
-  assert.equal(recordView(reference, "record", evidence), undefined);
+  assert.deepEqual(matchingRecords(reference, evidence, true), [reference.organism_trends[1]]);
+  assert.deepEqual(matchingRecords(reference, evidence), []);
 });

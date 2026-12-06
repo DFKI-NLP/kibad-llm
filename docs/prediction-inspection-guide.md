@@ -4,7 +4,9 @@
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select a highlight to inspect the associated value. If several evidence items share the highlight, choose one in **Evidence at this highlight**. Open **Evidence without a source match** to review anchors without highlights.
 
-The **Prediction** and **Reference** panels each have three views. **Record** shows the saved record or value matching the selected evidence. **Field** shows all data for its top-level field. **Full** shows the entire document result. Record matching uses saved values and fields, so it works when records appear in a different order. A value that was dropped from the final prediction may still have an evidence highlight. Hover over or focus the controls and values in **Extraction details** for help. Press Escape to dismiss a tooltip.
+Use **Record**, **Field**, or **Full** to compare the saved prediction and reference for the selected record, its top-level field, or the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
+
+The viewer pairs matching list values regardless of order. Unambiguous compound records can also be paired by their identifying fields, such as a taxon name or a trend's organism group, habitat, and response variable. Values are compared within those records. A value that was dropped from the final prediction may still have an evidence highlight. Hover over the values or focus the controls in **Extraction details** for help. Press Escape to dismiss a tooltip.
 
 ## Export a prediction file
 

@@ -44,7 +44,8 @@ pre {
 }
 
 #evidence-details:empty,
-#evidence-status:empty {
+#evidence-status:empty,
+.evidence-metadata:empty {
   display: none;
 }
 
@@ -104,14 +105,40 @@ pre {
   font-size: .85rem;
 }
 
-.evidence-metadata [data-match="true"] {
-  background: #dbf0e2;
-  color: #174e34;
+.comparison-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .45rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .8rem;
 }
 
-.evidence-metadata [data-match="false"] {
-  background: #f8e6e3;
-  color: #7d2420;
+#comparison-unavailable {
+  margin-top: .45rem;
+  color: var(--muted);
+}
+
+.comparison-value {
+  border: 1px solid;
+  border-radius: .2em;
+  padding: 0 .2em;
+  box-decoration-break: clone;
+}
+
+.comparison-value[data-comparison-status="correct"] {
+  border-color: #247347;
+}
+
+.comparison-value[data-comparison-status="missing-prediction"] {
+  border-color: #8a4c02;
+  border-style: dashed;
+}
+
+.comparison-value[data-comparison-status="missing-reference"] {
+  border-color: #a32d59;
+  border-style: dotted;
 }
 
 .detail-tooltip {
