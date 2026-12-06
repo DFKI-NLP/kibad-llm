@@ -72,6 +72,13 @@ label {
   font-weight: 650;
 }
 
+.tooltip-setting {
+  display: flex;
+  align-items: center;
+  min-height: 2.4rem;
+  gap: .4rem;
+}
+
 button,
 input,
 select {
@@ -80,6 +87,11 @@ select {
   max-width: 100%;
   color: var(--ink);
   font: inherit;
+}
+
+.tooltip-setting input {
+  min-height: auto;
+  margin: 0;
 }
 
 button,

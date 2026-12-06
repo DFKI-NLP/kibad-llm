@@ -141,7 +141,7 @@ pre {
   border-style: dotted;
 }
 
-.detail-tooltip {
+.inspection-tooltip {
   position: fixed;
   z-index: 2;
   box-sizing: border-box;
@@ -152,6 +152,7 @@ pre {
   background: var(--ink);
   color: var(--surface);
   font-size: .85rem;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 

@@ -1,4 +1,4 @@
-/** Show contextual help for the described elements in the extraction details pane. */
+/** Show contextual help for the described elements in the inspection workspace. */
 
 const VIEWPORT_MARGIN = 8;
 
@@ -10,9 +10,9 @@ export function tooltipPosition(anchor, tooltip, viewport) {
   };
 }
 
-export function installTooltips(pane) {
+export function installTooltips(workspace, setting) {
   const tooltip = document.createElement("div");
-  tooltip.className = "detail-tooltip";
+  tooltip.className = "inspection-tooltip";
   // The target provides the description to assistive technology.
   tooltip.setAttribute("aria-hidden", "true");
   tooltip.hidden = true;
@@ -23,8 +23,9 @@ export function installTooltips(pane) {
   let active = null;
 
   function targetFor(node) {
-    const target = node instanceof Element ? node.closest("[aria-description]") : null;
-    return target && pane.contains(target) ? target : null;
+    if (!setting.checked || !(node instanceof Element)) return null;
+    const target = node.closest("[aria-description]");
+    return target && workspace.contains(target) ? target : null;
   }
 
   function refresh() {
@@ -72,17 +73,22 @@ export function installTooltips(pane) {
       setHovered(null);
     }
   });
-  pane.addEventListener("focusin", (event) => {
+  workspace.addEventListener("focusin", (event) => {
     focused = event.target.matches(":focus-visible") ? targetFor(event.target) : null;
     if (focused) show(focused);
   });
-  pane.addEventListener("focusout", () => {
+  workspace.addEventListener("focusout", () => {
     const previous = focused;
     focused = null;
     if (previous && active === previous) show(hovered);
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && active) show(null);
+  });
+  setting.addEventListener("change", () => {
+    hovered = null;
+    focused = null;
+    show(null);
   });
   window.addEventListener("resize", refresh);
   window.addEventListener("scroll", refresh, { capture: true, passive: true });

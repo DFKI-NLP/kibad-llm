@@ -15,7 +15,7 @@ const documentSelect = byId("document-select");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const detailPane = byId("detail-pane");
-const refreshTooltip = installTooltips(detailPane);
+const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
 const renderComparison = installComparisonPanel(byId("comparison-panel"));
 let documents = [];
 let selectedDocument;

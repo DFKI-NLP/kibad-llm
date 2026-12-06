@@ -44,11 +44,11 @@ function createHighlight(text, items, evidence, selectEvidence) {
   mark.setAttribute("aria-pressed", "false");
   mark.tabIndex = 0;
   mark.textContent = text;
-  mark.title = items.map((index) => {
+  mark.setAttribute("aria-description", items.map((index) => {
     const item = evidence[index];
     const label = formatPath(item.path);
     return item.confidence == null ? label : `${label} · Confidence ${item.confidence}`;
-  }).join("\n");
+  }).join("\n"));
   mark.style.setProperty("--highlight", highlightColor(evidence[items[0]].path));
   mark.toggleAttribute("data-overlap", items.length > 1);
   mark.addEventListener("click", () => selectEvidence(items));
