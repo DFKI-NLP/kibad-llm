@@ -1,9 +1,48 @@
-/** Render confidence and reference badges for the selected evidence item. */
+/** Render evidence choices, quotes, and the selected item's metadata. */
+
+import { groupEvidenceByQuote } from "./document.mjs";
+import { formatPath } from "./inspection.mjs";
 
 function describe(element, description) {
   element.tabIndex = 0;
   element.setAttribute("aria-description", description);
   return element;
+}
+
+/** Build the selectable field and value buttons for the given evidence indices. */
+export function evidenceButtons(evidence, indices, onSelect) {
+  return indices.map((index) => {
+    const { path, value } = evidence[index];
+    const label = formatPath(path);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.evidence = index;
+    button.textContent = value === undefined ? label : `${label} · ${value}`;
+    button.setAttribute("aria-description", "Show details for this evidence item.");
+    button.addEventListener("click", () => onSelect(index));
+    return button;
+  });
+}
+
+/** Show each quote once with its field and value choices directly below. */
+export function renderEvidenceGroups(container, evidence, indices, onSelect) {
+  const content = document.createDocumentFragment();
+  for (const [anchor, groupIndices] of groupEvidenceByQuote(evidence, indices)) {
+    const group = document.createElement("div");
+    group.className = "evidence-group";
+    group.setAttribute("role", "group");
+    const quote = document.createElement("p");
+    quote.id = `evidence-quote-${groupIndices[0]}`;
+    quote.className = "evidence-quote";
+    quote.textContent = anchor;
+    group.setAttribute("aria-labelledby", quote.id);
+    group.append(
+      describe(quote, "Evidence text supplied by the model. Any matches are highlighted in the document."),
+      ...evidenceButtons(evidence, groupIndices, onSelect),
+    );
+    content.append(group);
+  }
+  container.replaceChildren(content);
 }
 
 /** Replace the badges with metadata for the current selection. */

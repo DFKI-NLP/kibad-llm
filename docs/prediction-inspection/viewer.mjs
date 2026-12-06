@@ -1,9 +1,9 @@
 /** Load an inspection export and coordinate document and evidence selection. */
 
 import { createComparisonRenderer } from "./comparison-panel.mjs";
-import { renderEvidenceMetadata } from "./details.mjs";
+import { evidenceButtons, renderEvidenceGroups, renderEvidenceMetadata } from "./details.mjs";
 import { documentEvidence, evidenceForValue } from "./document.mjs";
-import { formatPath, readInspection } from "./inspection.mjs";
+import { readInspection } from "./inspection.mjs";
 import { renderSource, revealHighlights } from "./source.mjs";
 import { installTooltips } from "./tooltips.mjs";
 import { renderValueEvidence } from "./value-evidence.mjs";
@@ -13,7 +13,6 @@ const input = byId("inspection-file");
 const loadStatus = byId("load-status");
 const workspace = byId("workspace");
 const documentSelect = byId("document-select");
-const evidenceAnchor = byId("evidence-anchor");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const detailPane = byId("detail-pane");
@@ -84,7 +83,10 @@ function showDocument() {
   unmatchedSection.open = false;
   unmatchedSection.querySelector("summary").textContent =
     `Evidence without a source match (${unmatched.length})`;
-  showEvidenceChoices(byId("unmatched-evidence-options"), unmatched, (index) => showLinkedEvidence([index]));
+  byId("unmatched-evidence-options").replaceChildren(...evidenceButtons(evidence, unmatched, (index) => {
+    showLinkedEvidence([index]);
+    selectEvidence(index);
+  }));
   const initialHighlight = highlights.find(({ items }) => items.includes(selectedEvidence));
   showLinkedEvidence(initialHighlight?.items ?? (evidence.length ? [selectedEvidence] : []));
   valueEvidence.hidden = true;
@@ -108,34 +110,21 @@ function jumpToEvidence(index, [start, end]) {
   revealHighlights(segments);
 }
 
-function showEvidenceChoices(container, indices, beforeSelect) {
-  container.replaceChildren(...indices.map((index) => {
-    const item = evidence[index];
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.evidence = index;
-    button.textContent = `${formatPath(item.path)} · ${item.value ?? item.anchor}`;
-    button.setAttribute("aria-description", "Show details for this evidence item.");
-    button.addEventListener("click", () => {
-      selectedEvidence = index;
-      beforeSelect?.(index);
-      showEvidence();
-    });
-    return button;
-  }));
+/** Select an entry within the displayed evidence groups. */
+function selectEvidence(index) {
+  selectedEvidence = index;
+  showEvidence();
 }
 
 function showLinkedEvidence(items) {
   byId("linked-evidence").hidden = !items.length;
   byId("linked-evidence-heading").textContent = evidence[items[0]]?.spans.length
     ? "Evidence at this highlight" : "Selected evidence";
-  showEvidenceChoices(byId("linked-evidence-options"), items);
+  renderEvidenceGroups(byId("linked-evidence-options"), evidence, items, selectEvidence);
 }
 
 function showEvidence() {
   const item = evidence[selectedEvidence];
-  evidenceAnchor.hidden = !item;
-  evidenceAnchor.textContent = item?.anchor ?? "";
   evidenceStatus.textContent = item?.spans.length
     ? ""
     : item ? "This evidence anchor has no source match." : "No evidence anchors in this document.";

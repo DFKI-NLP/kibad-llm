@@ -2,7 +2,7 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) and choose **Load example** to try it. To review your own run, export its predictions to inspection JSON and open that file in the viewer. The browser reads your file locally.
 
-Choose a document to see its full source Markdown with evidence highlighted across all requests. Select a highlight to see its evidence quote directly below the **Evidence at this highlight** heading and above the list of fields and values. Choose an item in the list to inspect its evidence. Open **Evidence without a source match** to review anchors without highlights.
+Choose a document to see its full source Markdown with evidence highlighted across all requests. Under **Evidence at this highlight**, each quote covering the selected text appears once, with its fields and values listed below it. Choose an entry to see its confidence and reference details. Open **Evidence without a source match** to review anchors without highlights.
 
 **Prediction and reference** compares the saved results for the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 

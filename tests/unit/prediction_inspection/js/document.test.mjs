@@ -3,7 +3,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { documentEvidence, evidenceForValue } from "../../../../docs/prediction-inspection/document.mjs";
+import {
+  documentEvidence, evidenceForValue, groupEvidenceByQuote,
+} from "../../../../docs/prediction-inspection/document.mjs";
 import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
 
 test("projects all request spans into the full Unicode source", () => {
@@ -40,6 +42,22 @@ test("keeps evidence for a request value that is absent from the final predictio
   assert.deepEqual(evidence.spans, []);
   assert.equal(evidence.confidence, 4);
   assert.equal(evidence.reference_match, false);
+});
+
+test("groups every selected entry under its exact quote in first appearance order", () => {
+  const evidence = [
+    { anchor: "pond" },
+    { anchor: "pond margin" },
+    { anchor: "pond" },
+    { anchor: "Pond" },
+    { anchor: "pond" },
+  ];
+  assert.deepEqual([...groupEvidenceByQuote(evidence, [1, 0, 3, 2])], [
+    ["pond margin", [1]],
+    ["pond", [0, 2]],
+    ["Pond", [3]],
+  ]);
+  assert.equal(groupEvidenceByQuote(evidence, []).size, 0);
 });
 
 test("lists every matching occurrence in source order followed by unmatched anchors", () => {

@@ -26,6 +26,17 @@ export function documentEvidence(document) {
   }));
 }
 
+/** Group selected evidence indices by their exact quote, in first appearance order. */
+export function groupEvidenceByQuote(evidence, indices) {
+  const groups = new Map();
+  for (const index of indices) {
+    const { anchor } = evidence[index];
+    if (!groups.has(anchor)) groups.set(anchor, []);
+    groups.get(anchor).push(index);
+  }
+  return groups;
+}
+
 /** List a predicted value's evidence occurrences in source order, then unmatched anchors. */
 export function evidenceForValue(prediction, path, evidence) {
   const key = valueKey(prediction, path, valueAtPath(prediction, path));

@@ -43,10 +43,6 @@ pre {
   text-decoration-style: double;
 }
 
-#evidence-anchor {
-  overflow-wrap: anywhere;
-}
-
 #evidence-status:empty,
 .evidence-metadata:empty {
   display: none;
@@ -93,6 +89,19 @@ pre {
 
 .evidence-choices button {
   text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.evidence-groups {
+  gap: .65rem;
+}
+
+.evidence-group {
+  display: grid;
+  gap: .3rem;
+}
+
+.evidence-quote {
   overflow-wrap: anywhere;
 }
 
