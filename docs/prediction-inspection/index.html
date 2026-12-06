@@ -45,19 +45,25 @@
         </section>
 
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
-          <h2 id="detail-heading">Extraction details</h2>
-          <label for="evidence-select" id="evidence-navigation">Evidence
-            <select id="evidence-select"></select>
+          <h2 id="detail-heading" tabindex="0"
+              aria-description="Review evidence, extracted records, and the final prediction for the selected document.">Extraction details</h2>
+          <label for="evidence-select" id="evidence-navigation"
+                 aria-description="Choose an extracted value to review its evidence and record.">Evidence
+            <select id="evidence-select" aria-description="Choose an extracted value to review its evidence and record."></select>
           </label>
-          <p id="evidence-status" role="status"></p>
+          <p id="evidence-status" role="status" tabindex="0"
+             aria-description="Shows whether evidence is available and how many times the selected anchor matched this request's source text."></p>
           <div id="evidence-details"></div>
           <section aria-labelledby="prediction-heading">
-            <h3 id="prediction-heading">Prediction</h3>
-            <pre id="document-prediction"></pre>
+            <h3 id="prediction-heading" tabindex="0"
+                aria-description="The final saved structured result for the whole document, including results combined across requests.">Prediction</h3>
+            <pre id="document-prediction" tabindex="0"
+                 aria-description="The final saved structured result for the whole document, including results combined across requests."></pre>
           </section>
           <details id="reasoning" hidden>
-            <summary>Saved reasoning</summary>
-            <pre id="reasoning-text"></pre>
+            <summary aria-description="The reasoning text or summary saved with the selected extraction request.">Saved reasoning</summary>
+            <pre id="reasoning-text" tabindex="0"
+                 aria-description="The reasoning text or summary saved with the selected extraction request."></pre>
           </details>
         </section>
       </div>

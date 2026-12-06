@@ -2,7 +2,7 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) and choose **Load example** to try it. To review your own run, export its predictions to inspection JSON and open that file in the viewer. The browser reads your file locally.
 
-Choose a document and, for chunked predictions, a request. The source pane shows the Markdown sent to that request with evidence highlighted by field. The **Prediction** section shows the document's final saved result independently of the selected request. Select a highlight or choose an evidence item to see its confidence, enclosing extraction record, and corresponding reference field when available. With multiple requests, the details can also show the corresponding field from the final prediction. The evidence list also includes anchors that could not be located in the source. Saved reasoning appears with the selected request.
+Choose a document and, for chunked predictions, a request. The source pane shows the Markdown sent to that request with evidence highlighted by field. The **Prediction** section shows the document's final saved result independently of the selected request. Select a highlight or choose an evidence item to see its confidence, enclosing extraction record, and corresponding reference field when available. With multiple requests, the details can also show the corresponding field from the final prediction. The evidence list also includes anchors that could not be located in the source. Saved reasoning appears with the selected request. Hover over an item in **Extraction details** or focus it with the keyboard to read its tooltip. Press Escape to dismiss it.
 
 ## Export a prediction file
 

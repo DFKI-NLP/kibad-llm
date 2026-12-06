@@ -3,6 +3,7 @@
 import { renderDetails } from "./details.mjs";
 import { formatPath, readInspection } from "./inspection.mjs";
 import { renderSource } from "./source.mjs";
+import { installTooltips } from "./tooltips.mjs";
 
 const byId = (id) => document.getElementById(id);
 const input = byId("inspection-file");
@@ -13,6 +14,7 @@ const requestSelect = byId("request-select");
 const evidenceSelect = byId("evidence-select");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
+const refreshTooltip = installTooltips(byId("detail-pane"));
 let documents = [];
 let selectedDocument;
 let request;
@@ -36,6 +38,7 @@ function showSkipped(filenames) {
 async function loadInspection(label, read) {
   const sequence = ++loadSequence;
   workspace.hidden = true;
+  refreshTooltip();
   showSkipped([]);
   loadStatus.removeAttribute("data-error");
   loadStatus.textContent = `Loading ${label}…`;
@@ -129,6 +132,7 @@ function showEvidence() {
     mark.setAttribute("aria-pressed", String(items.includes(selectedEvidence)));
   }
   renderDetails(byId("evidence-details"), selectedDocument, request, item);
+  refreshTooltip();
 }
 
 function selectFromHighlight(items, fromKeyboard = false) {

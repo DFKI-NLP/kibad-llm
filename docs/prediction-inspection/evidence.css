@@ -93,6 +93,20 @@ pre {
   color: #7d2420;
 }
 
+.detail-tooltip {
+  position: fixed;
+  z-index: 2;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(20rem, calc(100% - 1rem));
+  padding: .5rem .65rem;
+  border-radius: .35rem;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 50rem) {
   #source {
     max-height: 48vh;
