@@ -42,6 +42,9 @@ test("opens the bundled example and rejects wrong versions and invalid spans", a
   ));
   assert.equal(readInspection(example), example);
   assert.throws(() => readInspection({ ...example, version: 2 }), /version 1/);
+  const oldExport = structuredClone(example);
+  delete oldExport.documents[0].prediction;
+  assert.throws(() => readInspection(oldExport), /Missing prediction in pond-survey/);
   example.documents[0].requests[0].evidence[0].spans[0] = [1, 2000];
   assert.throws(() => readInspection(example), /Invalid extraction request in pond-survey/);
 });
@@ -51,7 +54,7 @@ test("validates request boundaries in code points rather than UTF-16 code units"
   const inspection = {
     version: 1,
     skipped: [],
-    documents: [{ file_name: "source.pdf", text: "🪲x", requests: [request] }],
+    documents: [{ file_name: "source.pdf", text: "🪲x", prediction: null, requests: [request] }],
   };
   assert.equal(readInspection(inspection), inspection);
   request.end = 3;

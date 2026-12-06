@@ -14,7 +14,7 @@ const evidenceSelect = byId("evidence-select");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 let documents = [];
-let prediction;
+let selectedDocument;
 let request;
 let sourceCharacters = [];
 let highlights = [];
@@ -62,17 +62,20 @@ async function loadInspection(label, read) {
 }
 
 function showDocument() {
-  prediction = documents[Number(documentSelect.value)];
-  sourceCharacters = Array.from(prediction.text);
-  requestSelect.replaceChildren(...prediction.requests.map((_, index) =>
+  selectedDocument = documents[Number(documentSelect.value)];
+  sourceCharacters = Array.from(selectedDocument.text);
+  byId("document-prediction").textContent = selectedDocument.prediction === null
+    ? "No prediction was saved."
+    : JSON.stringify(selectedDocument.prediction, null, 2);
+  requestSelect.replaceChildren(...selectedDocument.requests.map((_, index) =>
     new Option(`Request ${index + 1}`, index)
   ));
-  byId("request-navigation").hidden = prediction.requests.length <= 1;
+  byId("request-navigation").hidden = selectedDocument.requests.length <= 1;
   showRequest();
 }
 
 function showRequest() {
-  request = prediction.requests[Number(requestSelect.value)];
+  request = selectedDocument.requests[Number(requestSelect.value)];
   const characters = request ? sourceCharacters.slice(request.start, request.end) : sourceCharacters;
   const evidence = request?.evidence ?? [];
 
@@ -125,7 +128,7 @@ function showEvidence() {
   for (const { mark, items } of highlights) {
     mark.setAttribute("aria-pressed", String(items.includes(selectedEvidence)));
   }
-  renderDetails(byId("evidence-details"), prediction, request, item);
+  renderDetails(byId("evidence-details"), selectedDocument, request, item);
 }
 
 function selectFromHighlight(items, fromKeyboard = false) {

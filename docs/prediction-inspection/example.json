@@ -5,6 +5,26 @@
     {
       "file_name": "pond-survey.pdf",
       "text": "🪲 Pond survey\n\nWe recorded water beetles along the pond margin in April. In June we found water beetles along the pond margin again. The open water was surveyed separately.\n",
+      "prediction": {
+        "habitat": [
+          "pond margin"
+        ],
+        "ecosystem_type": [
+          {
+            "term": "pond",
+            "category": "freshwater"
+          }
+        ],
+        "taxa": [
+          {
+            "german_name": "Wasserkäfer",
+            "species_group": "insects"
+          }
+        ],
+        "biodiversity_level": [
+          "genetic diversity"
+        ]
+      },
       "reference": {
         "habitat": [
           "pond margin"
@@ -117,7 +137,7 @@
     {
       "file_name": "woodland-monitoring.pdf",
       "text": "## Spring survey\n\nFerns declined at shaded sites after the dry spring.\n\n## Follow-up\n\nFerns recovered in the same plots after summer rain.\n",
-      "aggregate": {
+      "prediction": {
         "organism_trends": [
           {
             "Hauptgruppe_RoteListen": "ferns",

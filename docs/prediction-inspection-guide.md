@@ -2,7 +2,7 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) and choose **Load example** to try it. To review your own run, export its predictions to inspection JSON and open that file in the viewer. The browser reads your file locally.
 
-Choose a document and, for chunked predictions, a request. The source pane shows the Markdown sent to that request with evidence highlighted by field. Select a highlight or choose an evidence item to see its confidence, enclosing extraction record, and corresponding aggregate and reference fields when available. The evidence list also includes anchors that could not be located in the source. Saved reasoning appears with the selected request.
+Choose a document and, for chunked predictions, a request. The source pane shows the Markdown sent to that request with evidence highlighted by field. The **Prediction** section shows the document's final saved result independently of the selected request. Select a highlight or choose an evidence item to see its confidence, enclosing extraction record, and corresponding reference field when available. With multiple requests, the details can also show the corresponding field from the final prediction. The evidence list also includes anchors that could not be located in the source. Saved reasoning appears with the selected request.
 
 ## Export a prediction file
 
@@ -22,7 +22,7 @@ To include references, add `--reference PATH --reference-format faktencheck` for
 
 ## How the viewer works
 
-The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, each request's extraction and evidence, and optional aggregate and reference records. Markdown is displayed as plain text so highlights line up with that source. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
+The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, the final prediction, each request's extraction and evidence, and optional reference records. Markdown is displayed as plain text so highlights line up with that source. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
 
 ## Inspection JSON format (v1)
 
@@ -39,7 +39,7 @@ InspectionDocument = {
   file_name: string
   text: string                // Exact source Markdown
   requests: ExtractionRequest[]
-  aggregate?: JSONValue       // Final structured result for multi-request output
+  prediction: JSONValue       // Final saved structured result for the document
   reference?: JSONObject      // Reference records for this document
 }
 
@@ -62,4 +62,4 @@ Evidence = {
 
 All offsets are zero-based, end-exclusive Unicode code points. A request's `start` and `end` locate its text in the document. Each evidence span is relative to that request text. An empty `spans` array means the anchor had no source match.
 
-Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.
+Every document has a `prediction` key containing the saved `structured` value, or `null` if no final result was saved. Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.

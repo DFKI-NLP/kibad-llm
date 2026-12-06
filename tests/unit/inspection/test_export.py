@@ -41,7 +41,7 @@ def test_chunk_evidence_is_matched_within_its_request():
         }
     )
     document = result["documents"][0]
-    assert document["aggregate"] == {"trees": []}
+    assert document["prediction"] == {"trees": []}
     empty, request = document["requests"]
     assert empty == {"start": 0, "end": start, "extraction": None, "evidence": []}
     assert request["start"] == start
@@ -61,7 +61,10 @@ def test_chunk_evidence_is_matched_within_its_request():
     ]
 
 
-def test_export_cli_joins_compressed_source_by_filename_and_hash(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("final_prediction", [None, {"habitat": ["forest"]}])
+def test_export_cli_joins_compressed_source_by_filename_and_hash(
+    tmp_path, monkeypatch, capsys, final_prediction
+):
     """The CLI keeps exact matches and reports rows whose own source text differs."""
     predictions = tmp_path / "predictions.jsonl"
     sources = tmp_path / "texts.jsonl.gz"
@@ -74,6 +77,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_hash(tmp_path, monke
                 {
                     "file_name": name,
                     "text_hash": digest,
+                    "structured": final_prediction,
                     "structured_with_metadata": {"habitat": []},
                 }
             )
@@ -100,6 +104,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_hash(tmp_path, monke
         {
             "file_name": "correct.pdf",
             "text": text,
+            "prediction": final_prediction,
             "requests": [
                 {"start": 0, "end": len(text), "extraction": {"habitat": []}, "evidence": []}
             ],

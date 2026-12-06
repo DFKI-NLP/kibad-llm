@@ -37,6 +37,9 @@ export function readInspection(data) {
         typeof entry.text !== "string" || !Array.isArray(entry.requests)) {
       throw new Error("An inspection document is missing its filename, source text, or requests.");
     }
+    if (!Object.hasOwn(entry, "prediction")) {
+      throw new Error(`Missing prediction in ${entry.file_name}. Re-export the inspection JSON.`);
+    }
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {
       if (!isRecord(request) || !rangeFits(request.start, request.end, length) ||

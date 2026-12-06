@@ -161,9 +161,12 @@ def prepare_inspection(
         except ValueError as exc:
             raise ValueError(f"{filename}: {exc}") from exc
 
-        document: dict[str, Any] = {"file_name": filename, "text": text, "requests": requests}
-        if "structured_with_metadata_list" in row:
-            document["aggregate"] = row.get("structured")
+        document: dict[str, Any] = {
+            "file_name": filename,
+            "text": text,
+            "prediction": row.get("structured"),
+            "requests": requests,
+        }
         if reference is not None:
             document["reference"] = reference.fields
         documents.append(document)

@@ -12,7 +12,7 @@ function recordSection(label, value, collapsible = false) {
   return section;
 }
 
-function evidenceMetadata(evidence, prediction) {
+function evidenceMetadata(evidence, referenceAvailable) {
   const container = document.createElement("div");
   container.className = "evidence-metadata";
   if (evidence.confidence != null) {
@@ -26,15 +26,15 @@ function evidenceMetadata(evidence, prediction) {
     reference.dataset.match = String(evidence.reference_match);
     reference.textContent = evidence.reference_match ? "In reference" : "Absent from reference";
   } else {
-    reference.textContent = prediction.reference === undefined
-      ? "Reference unavailable"
-      : "Reference match unavailable";
+    reference.textContent = referenceAvailable
+      ? "Reference match unavailable"
+      : "Reference unavailable";
   }
   container.append(reference);
   return container;
 }
 
-export function renderDetails(container, prediction, request, evidence) {
+export function renderDetails(container, selectedDocument, request, evidence) {
   container.replaceChildren();
   if (!request) return;
   if (!evidence) {
@@ -51,15 +51,19 @@ export function renderDetails(container, prediction, request, evidence) {
   anchorSection.append(heading, anchor);
   container.append(
     anchorSection,
-    evidenceMetadata(evidence, prediction),
+    evidenceMetadata(evidence, selectedDocument.reference !== undefined),
     recordSection("Extracted record", record)
   );
 
   const fieldPath = evidence.path.slice(0, 1);
-  const aggregate = valueAtPath(prediction.aggregate, fieldPath);
-  const reference = valueAtPath(prediction.reference, fieldPath);
-  if (aggregate !== undefined) container.append(recordSection("Aggregated field", aggregate, true));
-  if (prediction.reference !== undefined) {
+  if (selectedDocument.requests.length > 1 && fieldPath.length) {
+    const predictionField = valueAtPath(selectedDocument.prediction, fieldPath);
+    if (predictionField !== undefined) {
+      container.append(recordSection("Prediction field", predictionField, true));
+    }
+  }
+  if (selectedDocument.reference !== undefined) {
+    const reference = valueAtPath(selectedDocument.reference, fieldPath);
     container.append(recordSection("Reference field", reference ?? [], true));
   }
 }
