@@ -6,6 +6,7 @@ import { documentEvidence, evidenceForValue } from "./document.mjs";
 import { readInspection } from "./inspection.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 import { renderSource } from "./source.mjs";
+import { installTabs } from "./tabs.mjs";
 import { installTooltips } from "./tooltips.mjs";
 import { renderValueEvidence } from "./value-evidence.mjs";
 
@@ -13,12 +14,14 @@ const byId = (id) => document.getElementById(id);
 const input = byId("inspection-file");
 const loadStatus = byId("load-status");
 const workspace = byId("workspace");
+const inspectTab = byId("inspect-tab");
 const documentSelect = byId("document-select");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const detailPane = byId("detail-pane");
 const valueEvidence = byId("value-evidence");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
+const activateTab = installTabs(document.querySelector('[role="tablist"]'), refreshTooltip);
 const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence);
 let documents = [];
 let selectedDocument;
@@ -41,26 +44,28 @@ function showSkipped(filenames) {
 
 async function loadInspection(label, read) {
   const sequence = ++loadSequence;
-  workspace.hidden = true;
-  refreshTooltip();
   showSkipped([]);
   loadStatus.removeAttribute("data-error");
   loadStatus.textContent = `Loading ${label}…`;
   try {
     const data = readInspection(await read());
     if (sequence !== loadSequence) return;
-    documents = data.documents;
     showSkipped(data.skipped);
-    loadStatus.textContent = documents.length
-      ? `${label} · ${documents.length} ${documents.length === 1 ? "document" : "documents"}`
-      : `${label} contains no reviewable documents.`;
+    const count = data.documents.length;
+    if (!count) {
+      loadStatus.textContent = `${label} contains no reviewable documents.`;
+      return;
+    }
+    documents = data.documents;
+    const loadedLabel = `${label} · ${count} ${count === 1 ? "document" : "documents"}`;
+    loadStatus.textContent = loadedLabel;
+    byId("loaded-inspection").textContent = loadedLabel;
     documentSelect.replaceChildren(...documents.map((entry, index) =>
       new Option(entry.file_name, index)
     ));
-    if (documents.length) {
-      showDocument();
-      workspace.hidden = false;
-    }
+    showDocument();
+    inspectTab.disabled = false;
+    activateTab(inspectTab);
   } catch (error) {
     if (sequence !== loadSequence) return;
     loadStatus.textContent = `Could not open ${label}. ${error.message}`;

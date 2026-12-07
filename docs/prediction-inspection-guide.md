@@ -1,6 +1,6 @@
 # Prediction inspection
 
-[Open the prediction inspector](prediction-inspection/index.html) and choose **Load example** to try it. To review your own run, export its predictions to inspection JSON and open that file in the viewer. The browser reads your file locally.
+[Open the prediction inspector](prediction-inspection/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. Return to **Load data** to open another file or see any skipped documents.
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**. Each quote appears once, with its fields and values listed below it. Choose an entry to inspect its confidence and reference details and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
@@ -8,7 +8,7 @@ Choose a document to see its full source Markdown with evidence highlighted acro
 
 Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Select an occurrence to jump back to its Markdown span. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
 
-A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** in the header to turn off all tooltips.
+A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** on the **Inspect** tab to turn off all tooltips.
 
 ## Export a prediction file
 

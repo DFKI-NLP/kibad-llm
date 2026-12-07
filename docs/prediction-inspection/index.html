@@ -12,16 +12,19 @@
   <main>
     <header class="page-header">
       <h1>Prediction inspection</h1>
+      <div class="page-tabs" role="tablist" aria-label="Prediction inspection">
+        <button id="load-tab" type="button" role="tab" aria-selected="true" aria-controls="load-panel">Load data</button>
+        <button id="inspect-tab" type="button" role="tab" aria-selected="false" aria-controls="workspace" tabindex="-1" disabled>Inspect</button>
+      </div>
+    </header>
+
+    <section id="load-panel" role="tabpanel" aria-labelledby="load-tab">
       <div class="file-controls">
         <label for="inspection-file">
           Open inspection JSON
           <input type="file" id="inspection-file" accept=".json,application/json">
         </label>
         <button id="load-example" type="button">Load example</button>
-        <label class="tooltip-setting">
-          <input type="checkbox" id="show-tooltips" checked>
-          Show tooltips
-        </label>
       </div>
       <p id="load-status" role="status">Open an inspection export or load the example.</p>
       <details id="skipped-summary" hidden>
@@ -29,12 +32,17 @@
         <ul id="skipped-files"></ul>
       </details>
       <noscript><p>JavaScript is required to open inspection files.</p></noscript>
-    </header>
+    </section>
 
-    <section id="workspace" aria-label="Inspection workspace" hidden>
+    <section id="workspace" role="tabpanel" aria-labelledby="inspect-tab" hidden>
+      <p id="loaded-inspection"></p>
       <div class="navigation">
         <label for="document-select">Document
           <select id="document-select"></select>
+        </label>
+        <label class="tooltip-setting">
+          <input type="checkbox" id="show-tooltips" checked>
+          Show tooltips
         </label>
       </div>
 
