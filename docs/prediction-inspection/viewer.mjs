@@ -82,7 +82,11 @@ function showDocument() {
   renderRequestTotals(byId("request-totals"), selectedDocument.requests);
   renderReasoning(byId("request-reasoning"), selectedDocument.requests);
   const characters = Array.from(selectedDocument.text);
-  evidence = documentEvidence(selectedDocument);
+  valueEvidence.hidden = true;
+  comparison.render(selectedDocument);
+  evidence = documentEvidence(selectedDocument).map((item) => ({
+    ...item, comparisonStatus: comparison.statusForEvidence(item.key),
+  }));
   const firstHighlight = evidence.findIndex((item) => item.spans.length);
   selectedEvidence = undefined;
   highlights = renderSource(source, characters, evidence, selectFromHighlight);
@@ -103,19 +107,18 @@ function showDocument() {
     selectEvidence(index);
   }));
   showLinkedEvidence(selectedHighlight?.items ?? (evidence.length ? [0] : []));
-  valueEvidence.hidden = true;
-  comparison.render(selectedDocument);
   showEvidence();
 }
 
 /** Show the saved evidence for a selected predicted leaf. */
-function showValueEvidence(path, value, focusList) {
-  if (!path) {
+function showValueEvidence(leaf, focusList) {
+  if (!leaf) {
     valueEvidence.hidden = true;
     return;
   }
+  const { prediction_path: path, value, status } = leaf;
   const matches = evidenceForValue(selectedDocument.prediction, path, evidence);
-  renderValueEvidence(valueEvidence, { path, value, matches, evidence }, selectOccurrence);
+  renderValueEvidence(valueEvidence, { path, value, status, matches, evidence }, selectOccurrence);
   if (focusList) byId("value-evidence-heading").focus();
 }
 

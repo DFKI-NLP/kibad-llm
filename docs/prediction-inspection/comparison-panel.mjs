@@ -71,7 +71,7 @@ export function createComparisonPanel(panel, onSelectValue) {
   const unavailable = panel.querySelector("#comparison-unavailable");
   const output = panel.querySelector("#comparison-result");
   const targets = new Map();
-  let allTargetKeys = new Set();
+  const leavesByEvidenceKey = new Map();
   let prediction;
   let comparison;
   let selected;
@@ -81,13 +81,14 @@ export function createComparisonPanel(panel, onSelectValue) {
     selected?.button.removeAttribute("aria-current");
     selected = target;
     selected?.button.setAttribute("aria-current", "true");
-    onSelectValue(target?.leaf.prediction_path, target?.leaf.value, focusList);
+    onSelectValue(target?.leaf, focusList);
   }
 
   /** Jump to the first saved leaf with the given evidence key. */
   function reveal(key) {
-    if (!targets.has(key) && allTargetKeys.has(key)) showFilter("all");
-    const target = targets.get(key);
+    const leaf = leavesByEvidenceKey.get(key);
+    if (leaf && !targets.has(leaf)) showFilter("all");
+    const target = targets.get(leaf);
     selectValue(target, false);
     if (!target) return false;
     revealJumpTarget([target.button]);
@@ -99,13 +100,17 @@ export function createComparisonPanel(panel, onSelectValue) {
       button.setAttribute("aria-pressed", String(button.dataset.comparisonFilter === status));
     }
     targets.clear();
+    if (status === "all") leavesByEvidenceKey.clear();
     const view = status === "all" || !comparison ? comparison : filterComparison(comparison, status);
     if (view) {
       const content = document.createDocumentFragment();
       appendComparison(content, view, (button, leaf) => {
-        const key = evidenceValueKey(prediction, leaf.prediction_path, leaf.value);
+        if (status === "all") {
+          const key = evidenceValueKey(prediction, leaf.prediction_path, leaf.value);
+          if (key !== undefined && !leavesByEvidenceKey.has(key)) leavesByEvidenceKey.set(key, leaf);
+        }
         const target = { button, leaf };
-        if (!targets.has(key)) targets.set(key, target);
+        targets.set(leaf, target);
         if (leaf === selected?.leaf) {
           selected = target;
           button.setAttribute("aria-current", "true");
@@ -130,7 +135,6 @@ export function createComparisonPanel(panel, onSelectValue) {
     filters.hidden = !hasReference;
     unavailable.hidden = hasReference;
     showFilter("all");
-    allTargetKeys = new Set(targets.keys());
   }
 
   for (const button of filterButtons) {
@@ -139,5 +143,9 @@ export function createComparisonPanel(panel, onSelectValue) {
     });
   }
 
-  return { render, reveal };
+  function statusForEvidence(key) {
+    return leavesByEvidenceKey.get(key)?.status;
+  }
+
+  return { render, reveal, statusForEvidence };
 }

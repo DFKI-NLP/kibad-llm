@@ -4,7 +4,7 @@
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to outline every full evidence span at that position, including overlaps. **Evidence at this highlight** counts the distinct quotes at that position. Each quote's list starts collapsed. Select a quote to show its fields and values. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
-Evidence entries show the saved confidence as one to five stars. A green check means the evidence matched the reference, and a red cross means the comparison ran and found no match.
+Evidence entries show the request's saved confidence as one to five stars. A green check means the linked value is marked **Correct** in **Prediction review**, and a red cross means it is marked **Missing reference**. Ungraded values and evidence without a matching final prediction have no check or cross.
 
 When **Source Markdown** and **Extraction details** are side by side, they share a height and the source text scrolls within its pane.
 
@@ -54,7 +54,7 @@ List entries with equal content pair one-to-one regardless of position. This mat
 
 An identifier must be nonempty and unique on both sides among the remaining entries. Ambiguous records stay separate.
 
-The check and cross on evidence entries use the comparison saved in `reference_match`. Faktencheck checks for the value within its field. Organism Trends checks the full relation with `Untergruppe_RoteListen` excluded from the comparison.
+The exported `reference_match` records a request-level reference check. Faktencheck checks for the value within its field. Organism Trends checks the full relation with `Untergruppe_RoteListen` excluded. The viewer's evidence icons use the status of the linked value in the document comparison.
 
 The evidence list for a predicted value matches the field and value in each request's extraction. For a compound record, the enclosing record must also match, ignoring object key order and null-valued fields. Request and prediction lists can have different item orders.
 

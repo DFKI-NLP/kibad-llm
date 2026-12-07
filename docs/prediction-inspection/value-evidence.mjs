@@ -4,7 +4,7 @@ import { createEvidenceEntry } from "./evidence-entry.mjs";
 import { formatPath } from "./inspection.mjs";
 
 /** Show selectable occurrences and label anchors that have no source span. */
-export function renderValueEvidence(panel, { path, value, matches, evidence }, onSelect) {
+export function renderValueEvidence(panel, { path, value, status, matches, evidence }, onSelect) {
   const heading = panel.querySelector("h3");
   const empty = panel.querySelector("p");
   const list = panel.querySelector("ol");
@@ -13,7 +13,7 @@ export function renderValueEvidence(panel, { path, value, matches, evidence }, o
     const item = document.createElement("li");
     const button = createEvidenceEntry(
       span ? anchor : `${anchor} · No source match`,
-      evidence[index],
+      { confidence: evidence[index].confidence, comparisonStatus: status },
       span ? "Jump to this evidence occurrence in the source Markdown." : "This evidence anchor has no source match.",
       () => {
         list.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
