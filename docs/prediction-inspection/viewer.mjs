@@ -5,6 +5,7 @@ import { evidenceButtons, renderEvidenceGroups, renderEvidenceMetadata } from ".
 import { documentEvidence, evidenceForValue } from "./document.mjs";
 import { readInspection } from "./inspection.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
+import { renderReasoning } from "./reasoning.mjs";
 import { renderRequestTotals } from "./request-totals.mjs";
 import { renderSource } from "./source.mjs";
 import { installTabs } from "./tabs.mjs";
@@ -77,6 +78,7 @@ async function loadInspection(label, read) {
 function showDocument() {
   selectedDocument = documents[Number(documentSelect.value)];
   renderRequestTotals(byId("request-totals"), selectedDocument.requests);
+  renderReasoning(byId("request-reasoning"), selectedDocument.requests);
   const characters = Array.from(selectedDocument.text);
   evidence = documentEvidence(selectedDocument);
   const firstHighlight = evidence.findIndex((item) => item.spans.length);

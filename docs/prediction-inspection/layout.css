@@ -208,6 +208,21 @@ input::file-selector-button:hover {
   text-align: start;
 }
 
+#request-reasoning-content {
+  display: grid;
+  gap: .45rem;
+  margin-top: .5rem;
+}
+
+#request-reasoning-content h2 {
+  font-size: 1rem;
+}
+
+#request-reasoning-content pre {
+  max-height: 18rem;
+  overflow: auto;
+}
+
 .review {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
