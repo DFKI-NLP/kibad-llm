@@ -2,7 +2,7 @@
 
 import { createComparisonPanel } from "./comparison-panel.mjs";
 import { evidenceButtons, renderEvidenceGroups } from "./details.mjs";
-import { documentEvidence, evidenceForValue } from "./document.mjs";
+import { documentEvidence, evidenceForValue, groupEvidenceByQuote } from "./document.mjs";
 import { readInspection } from "./inspection.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 import { renderReasoning } from "./reasoning.mjs";
@@ -99,7 +99,7 @@ function showDocument() {
     showLinkedEvidence([index]);
     selectEvidence(index);
   }));
-  showLinkedEvidence(selectedHighlightItems ?? (evidence.length ? [0] : []), initialHighlight?.spanCount);
+  showLinkedEvidence(selectedHighlightItems ?? (evidence.length ? [0] : []));
   valueEvidence.hidden = true;
   comparison.render(selectedDocument);
   showEvidence();
@@ -119,7 +119,7 @@ function selectOccurrence(index, span) {
     : [];
   selectedHighlightItems = segments[0]?.items;
   selectedEvidence = index;
-  showLinkedEvidence(selectedHighlightItems ?? [index], segments[0]?.spanCount);
+  showLinkedEvidence(selectedHighlightItems ?? [index]);
   showEvidence();
   if (segments.length) revealJumpTarget(segments.map(({ mark }) => mark));
 }
@@ -135,11 +135,14 @@ function selectEvidence(index) {
   }
 }
 
-function showLinkedEvidence(items, spanCount) {
-  byId("linked-evidence").hidden = !items.length;
-  byId("linked-evidence-heading").textContent = spanCount
-    ? `Evidence at this highlight (${spanCount})` : "Selected evidence";
-  renderEvidenceGroups(byId("linked-evidence-options"), evidence, items, selectEvidence);
+function showLinkedEvidence(items) {
+  const groups = groupEvidenceByQuote(evidence, items);
+  const section = byId("linked-evidence");
+  section.hidden = !groups.size;
+  section.open = Boolean(groups.size);
+  byId("linked-evidence-heading").textContent = selectedHighlightItems
+    ? `Evidence at this highlight (${groups.size})` : "Selected evidence";
+  renderEvidenceGroups(byId("linked-evidence-options"), evidence, groups, selectEvidence);
 }
 
 function showEvidence() {
@@ -157,11 +160,13 @@ function showEvidence() {
   refreshTooltip();
 }
 
-function selectFromHighlight(items, spanCount) {
-  if (selectedHighlightItems !== items) selectedEvidence = undefined;
-  selectedHighlightItems = items;
-  showLinkedEvidence(items, spanCount);
-  showEvidence();
+function selectFromHighlight(items) {
+  if (selectedHighlightItems !== items) {
+    selectedEvidence = undefined;
+    selectedHighlightItems = items;
+    showLinkedEvidence(items);
+    showEvidence();
+  }
   byId("linked-evidence-heading").focus();
 }
 

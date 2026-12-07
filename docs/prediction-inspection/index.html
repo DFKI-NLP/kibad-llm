@@ -55,11 +55,11 @@
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
           <h2 id="detail-heading" tabindex="0"
               aria-description="Review evidence, the final prediction, and reference records for the selected document.">Extraction details</h2>
-          <section id="linked-evidence" aria-labelledby="linked-evidence-heading" hidden>
-            <h3 id="linked-evidence-heading" tabindex="0"
-                aria-description="Select an entry under a quote to jump to its predicted value when available.">Evidence at this highlight</h3>
+          <details id="linked-evidence" hidden>
+            <summary id="linked-evidence-heading"
+                     aria-description="Show or hide the quotes for the selected highlight.">Evidence at this highlight</summary>
             <div class="evidence-choices evidence-groups" id="linked-evidence-options"></div>
-          </section>
+          </details>
           <p id="evidence-status" role="status" tabindex="0"
              aria-description="Shows when the current selection has no evidence, no source match, or no matching predicted value."></p>
           <section id="comparison-panel" aria-labelledby="comparison-heading">

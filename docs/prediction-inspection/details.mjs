@@ -1,14 +1,7 @@
 /** Render evidence choices and group them under their quoted text. */
 
-import { groupEvidenceByQuote } from "./document.mjs";
 import { createEvidenceEntry } from "./evidence-entry.mjs";
 import { formatPath } from "./inspection.mjs";
-
-function describe(element, description) {
-  element.tabIndex = 0;
-  element.setAttribute("aria-description", description);
-  return element;
-}
 
 /** Build the selectable field and value buttons for the given evidence indices. */
 export function evidenceButtons(evidence, indices, onSelect) {
@@ -27,22 +20,20 @@ export function evidenceButtons(evidence, indices, onSelect) {
   });
 }
 
-/** Show each quote once with its field and value choices directly below. */
-export function renderEvidenceGroups(container, evidence, indices, onSelect) {
+/** Render each quote as a collapsed disclosure for its field and value choices. */
+export function renderEvidenceGroups(container, evidence, groups, onSelect) {
   const content = document.createDocumentFragment();
-  for (const [anchor, groupIndices] of groupEvidenceByQuote(evidence, indices)) {
-    const group = document.createElement("div");
+  for (const [anchor, indices] of groups) {
+    const group = document.createElement("details");
     group.className = "evidence-group";
-    group.setAttribute("role", "group");
-    const quote = document.createElement("p");
-    quote.id = `evidence-quote-${groupIndices[0]}`;
+    const quote = document.createElement("summary");
     quote.className = "evidence-quote";
     quote.textContent = anchor;
-    group.setAttribute("aria-labelledby", quote.id);
-    group.append(
-      describe(quote, "Evidence text supplied by the model. Any matches are highlighted in the document."),
-      ...evidenceButtons(evidence, groupIndices, onSelect),
-    );
+    quote.setAttribute("aria-description", "Evidence text supplied by the model. Open to see the associated fields and values.");
+    const entries = document.createElement("div");
+    entries.className = "evidence-group-entries";
+    entries.append(...evidenceButtons(evidence, indices, onSelect));
+    group.append(quote, entries);
     content.append(group);
   }
   container.replaceChildren(content);

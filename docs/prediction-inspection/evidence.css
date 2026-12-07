@@ -49,9 +49,11 @@ pre {
   display: none;
 }
 
-#detail-pane h3 {
+#detail-pane h3,
+#linked-evidence-heading {
   margin: 0 0 .25rem;
   font-size: .95rem;
+  font-weight: bold;
 }
 
 #comparison-panel {
@@ -124,9 +126,10 @@ pre {
   gap: .65rem;
 }
 
-.evidence-group {
+.evidence-group-entries {
   display: grid;
   gap: .3rem;
+  padding: .3rem 0;
 }
 
 .evidence-quote {
