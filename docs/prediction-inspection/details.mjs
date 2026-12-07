@@ -18,7 +18,7 @@ export function evidenceButtons(evidence, indices, onSelect) {
     button.type = "button";
     button.dataset.evidence = index;
     button.textContent = value === undefined ? label : `${label} · ${value}`;
-    button.setAttribute("aria-description", "Show details for this evidence item.");
+    button.setAttribute("aria-description", "Show this item's details and jump to the corresponding prediction value when available.");
     button.addEventListener("click", () => onSelect(index));
     return button;
   });

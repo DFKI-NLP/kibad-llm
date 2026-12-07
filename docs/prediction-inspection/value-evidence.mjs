@@ -25,5 +25,4 @@ export function renderValueEvidence(panel, { path, value, matches }, onJump) {
   empty.hidden = Boolean(matches.length);
   list.hidden = !matches.length;
   panel.hidden = false;
-  heading.focus();
 }

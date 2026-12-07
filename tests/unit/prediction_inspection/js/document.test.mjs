@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  documentEvidence, evidenceForValue, groupEvidenceByQuote,
+  documentEvidence, evidenceForValue, evidenceValueKey, groupEvidenceByQuote,
 } from "../../../../docs/prediction-inspection/document.mjs";
 import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
 
@@ -106,6 +106,9 @@ test("keeps the same leaf in different records tied to its own evidence", () => 
   assert.deepEqual(evidenceForValue(prediction, ["organism_trends", 1, "Trend"], evidence), [
     { index: 0, anchor: "pond ferns recovered", span: [0, 20] },
   ]);
+  assert.equal(evidence[0].key, evidenceValueKey(prediction, ["organism_trends", 1, "Trend"], "increase"));
+  assert.equal(evidence[1].key, evidenceValueKey(prediction, ["organism_trends", 0, "Trend"], "increase"));
+  assert.notEqual(evidence[0].key, evidence[1].key);
 });
 
 test("distinguishes values in conflicting single-record extractions", () => {

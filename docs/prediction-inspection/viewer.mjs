@@ -1,10 +1,11 @@
 /** Load an inspection export and coordinate document and evidence selection. */
 
-import { createComparisonRenderer } from "./comparison-panel.mjs";
+import { createComparisonPanel } from "./comparison-panel.mjs";
 import { evidenceButtons, renderEvidenceGroups, renderEvidenceMetadata } from "./details.mjs";
 import { documentEvidence, evidenceForValue } from "./document.mjs";
 import { readInspection } from "./inspection.mjs";
-import { renderSource, revealHighlights } from "./source.mjs";
+import { revealJumpTarget } from "./navigation.mjs";
+import { renderSource } from "./source.mjs";
 import { installTooltips } from "./tooltips.mjs";
 import { renderValueEvidence } from "./value-evidence.mjs";
 
@@ -18,7 +19,7 @@ const source = byId("source");
 const detailPane = byId("detail-pane");
 const valueEvidence = byId("value-evidence");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
-const renderComparison = createComparisonRenderer(byId("comparison-panel"), showValueEvidence);
+const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence);
 let documents = [];
 let selectedDocument;
 let evidence = [];
@@ -90,14 +91,15 @@ function showDocument() {
   const initialHighlight = highlights.find(({ items }) => items.includes(selectedEvidence));
   showLinkedEvidence(initialHighlight?.items ?? (evidence.length ? [selectedEvidence] : []));
   valueEvidence.hidden = true;
-  renderComparison(selectedDocument);
+  comparison.render(selectedDocument);
   showEvidence();
 }
 
 /** Show the saved evidence for a selected predicted leaf. */
-function showValueEvidence(path, value) {
+function showValueEvidence(path, value, focusList) {
   const matches = evidenceForValue(selectedDocument.prediction, path, evidence);
   renderValueEvidence(valueEvidence, { path, value, matches }, jumpToEvidence);
+  if (focusList) byId("value-evidence-heading").focus();
 }
 
 /** Select an evidence item and reveal exactly the segments of the chosen occurrence. */
@@ -107,13 +109,18 @@ function jumpToEvidence(index, [start, end]) {
   selectedEvidence = index;
   showLinkedEvidence(segments[0].items);
   showEvidence();
-  revealHighlights(segments);
+  revealJumpTarget(segments.map(({ mark }) => mark));
 }
 
-/** Select an entry within the displayed evidence groups. */
+/** Select an evidence entry and jump to its saved prediction when available. */
 function selectEvidence(index) {
   selectedEvidence = index;
   showEvidence();
+  if (!comparison.reveal(evidence[index].key)) {
+    valueEvidence.hidden = true;
+    const messages = [evidenceStatus.textContent, "No matching value in the final prediction."];
+    evidenceStatus.textContent = messages.filter(Boolean).join(" ");
+  }
 }
 
 function showLinkedEvidence(items) {
@@ -138,15 +145,11 @@ function showEvidence() {
   refreshTooltip();
 }
 
-function selectFromHighlight(items, fromKeyboard = false) {
+function selectFromHighlight(items) {
   if (!items.includes(selectedEvidence)) selectedEvidence = items[0];
   showLinkedEvidence(items);
   showEvidence();
-  if (fromKeyboard) {
-    byId("linked-evidence-options").querySelector('[aria-pressed="true"]')?.focus();
-  } else if (window.matchMedia("(max-width: 50rem)").matches) {
-    detailPane.scrollIntoView({ block: "nearest" });
-  }
+  byId("linked-evidence-heading").focus();
 }
 
 input.addEventListener("change", () => {

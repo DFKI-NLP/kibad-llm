@@ -3,7 +3,6 @@
 import { formatPath } from "./inspection.mjs";
 
 const HIGHLIGHT_COLORS = ["#dceede", "#f7e6bf", "#dee8f9", "#f6dfea", "#ebdff7", "#d9eff0"];
-let clearJumpHighlight;
 
 export function evidenceSegments(characters, evidence) {
   const events = new Map([[0, []], [characters.length, []]]);
@@ -59,7 +58,7 @@ function createHighlight(text, items, evidence, selectEvidence) {
   mark.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      selectEvidence(items, true);
+      selectEvidence(items);
     }
   });
   return mark;
@@ -79,24 +78,4 @@ export function renderSource(container, characters, evidence, selectEvidence) {
   }
   container.replaceChildren(fragment);
   return highlights;
-}
-
-/** Focus the start of an occurrence and briefly emphasize all its segments. */
-export function revealHighlights(highlights) {
-  clearJumpHighlight?.();
-  const first = highlights[0].mark;
-  first.focus({ preventScroll: true });
-  first.scrollIntoView({ block: "center", inline: "nearest" });
-  for (const { mark } of highlights) mark.setAttribute("data-jump-highlight", "");
-
-  function reset() {
-    for (const { mark } of highlights) mark.removeAttribute("data-jump-highlight");
-    clearJumpHighlight = undefined;
-  }
-
-  const timer = setTimeout(reset, 1700);
-  clearJumpHighlight = () => {
-    clearTimeout(timer);
-    reset();
-  };
 }

@@ -33,7 +33,8 @@ pre {
   outline-offset: 1px;
 }
 
-.evidence-highlight[data-jump-highlight] {
+.evidence-highlight[data-jump-highlight],
+.predicted-value[data-jump-highlight] {
   background: var(--focus);
   color: var(--surface);
 }

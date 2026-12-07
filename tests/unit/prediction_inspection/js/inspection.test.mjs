@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { readInspection } from "../../../../docs/prediction-inspection/inspection.mjs";
-import { evidenceSegments, revealHighlights } from "../../../../docs/prediction-inspection/source.mjs";
+import { revealJumpTarget } from "../../../../docs/prediction-inspection/navigation.mjs";
+import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
 
 test("rebuilds the exact source with overlapping and repeated Unicode spans", () => {
   const characters = Array.from("🪲 ferns rocks ferns");
@@ -25,26 +26,24 @@ test("rebuilds the exact source with overlapping and repeated Unicode spans", ()
   ]);
 });
 
-test("keeps the latest evidence jump highlighted for its full duration", (t) => {
+test("keeps the latest jump highlighted across source and prediction targets", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const active = new Set();
-  const segment = (name) => ({
-    mark: {
-      focus() {},
-      scrollIntoView() {},
-      setAttribute: () => active.add(name),
-      removeAttribute: () => active.delete(name),
-    },
+  const element = (name) => ({
+    focus() {},
+    scrollIntoView() {},
+    setAttribute: () => active.add(name),
+    removeAttribute: () => active.delete(name),
   });
 
-  revealHighlights([segment("first"), segment("overlap")]);
-  assert.deepEqual([...active], ["first", "overlap"]);
+  revealJumpTarget([element("source"), element("overlap")]);
+  assert.deepEqual([...active], ["source", "overlap"]);
   t.mock.timers.tick(1000);
 
-  revealHighlights([segment("second")]);
-  assert.deepEqual([...active], ["second"]);
+  revealJumpTarget([element("prediction")]);
+  assert.deepEqual([...active], ["prediction"]);
   t.mock.timers.tick(1000);
-  assert.deepEqual([...active], ["second"]);
+  assert.deepEqual([...active], ["prediction"]);
   t.mock.timers.tick(1000);
   assert.equal(active.size, 0);
 });
