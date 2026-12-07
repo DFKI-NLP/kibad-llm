@@ -8,7 +8,7 @@ Evidence entries show the request's saved confidence as one to five stars. A gre
 
 When **Source Markdown** and **Extraction details** are side by side, they share a height and the source text scrolls within its pane.
 
-Open **Request totals** at the bottom of **Inspect** to see recorded errors and backend usage for the selected document. Usage totals sum each numeric counter as reported by the backend, including nested counters. The request counts show how many requests reported each counter or error information.
+Open **Request totals** at the bottom of **Inspect** to see recorded errors and backend usage. The header shows the error count and total tokens when available. It uses each request's reported token total or the sum of its input and output tokens. If only some requests provide enough information, the header shows how many contributed. The usage table lists all numeric counters separately, including nested counters, with their reporting counts.
 
 Open **Saved reasoning** below both panes to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
 

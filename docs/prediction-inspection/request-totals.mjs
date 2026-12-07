@@ -20,10 +20,24 @@ function* numericCounters(value, path = []) {
   }
 }
 
+/** Use the backend total or a complete input/output pair from the same request. */
+function reportedTokens(usage) {
+  if (Number.isFinite(usage.total_tokens)) return usage.total_tokens;
+  for (const [input, output] of [
+    [usage.input_tokens, usage.output_tokens],
+    [usage.prompt_tokens, usage.completion_tokens],
+  ]) {
+    if (Number.isFinite(input) && Number.isFinite(output)) return input + output;
+  }
+  return undefined;
+}
+
 /** Count error messages and sum numeric usage by path, retaining reporting coverage. */
 export function requestTotals(requests) {
   let errorCount = 0;
   let errorReports = 0;
+  let tokenCount = 0;
+  let tokenReports = 0;
   const errors = new Map();
   const usage = new Map();
   for (const { metadata } of requests) {
@@ -39,6 +53,11 @@ export function requestTotals(requests) {
 
     const counters = metadata?.backend_metadata?.usage;
     if (!isRecord(counters)) continue;
+    const tokens = reportedTokens(counters);
+    if (tokens !== undefined) {
+      tokenCount += tokens;
+      tokenReports++;
+    }
     for (const [path, value] of numericCounters(counters)) {
       const key = JSON.stringify(path);
       if (!usage.has(key)) usage.set(key, { path, total: 0, reports: 0 });
@@ -47,19 +66,29 @@ export function requestTotals(requests) {
       counter.reports++;
     }
   }
-  return { errorCount, errorReports, errors, usage: [...usage.values()] };
+  return { errorCount, errorReports, errors, tokenCount, tokenReports, usage: [...usage.values()] };
 }
 
 const formatNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 16 });
 
 /** Render document totals when any requests report errors or numeric usage. */
 export function renderRequestTotals(panel, requests) {
-  const { errorCount, errorReports, errors, usage } = requestTotals(requests);
+  const { errorCount, errorReports, errors, tokenCount, tokenReports, usage } = requestTotals(requests);
   const count = requests.length;
+  const requestCount = formatNumber.format(count);
   const errorLabel = `${errorCount} ${errorCount === 1 ? "error" : "errors"}`;
+  const summary = ["Request totals"];
+  if (errorReports) summary.push(errorLabel);
+  if (tokenReports) {
+    const tokenLabel = `${formatNumber.format(tokenCount)} ${tokenCount === 1 ? "token" : "tokens"}`;
+    const coverage = tokenReports < count
+      ? ` (${formatNumber.format(tokenReports)} of ${requestCount} requests)`
+      : "";
+    summary.push(tokenLabel + coverage);
+  }
   panel.hidden = !errorReports && !usage.length;
   panel.open = false;
-  panel.querySelector("summary").textContent = errorReports ? `Request totals · ${errorLabel}` : "Request totals";
+  panel.querySelector("summary").textContent = summary.join(" · ");
   panel.querySelector("#request-error-status").textContent = errorReports
     ? `${errorLabel} · ${errorReports} of ${count} requests reported`
     : "No error data was saved.";
@@ -70,7 +99,6 @@ export function renderRequestTotals(panel, requests) {
   }));
   panel.querySelector("#request-usage-status").hidden = Boolean(usage.length);
   panel.querySelector("table").hidden = !usage.length;
-  const requestCount = formatNumber.format(count);
   panel.querySelector("tbody").replaceChildren(...usage.map(({ path, total, reports }) => {
     const row = document.createElement("tr");
     const coverage = `${formatNumber.format(reports)} of ${requestCount}`;

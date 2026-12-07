@@ -38,3 +38,17 @@ test("counts repeated errors and distinguishes an empty report from absent metad
   assert.equal(errorReports, 4);
   assert.deepEqual([...errors], [["ParseError: truncated", 2], ["Timeout", 2]]);
 });
+
+test("sums token totals per request without double-counting usage breakdowns", () => {
+  const requests = [
+    { total_tokens: 100, input_tokens: 80, output_tokens: 20 },
+    { input_tokens: 20, output_tokens: 10, cached_input_tokens: 8, reasoning_output_tokens: 3 },
+    { prompt_tokens: 10, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 3 } },
+    { total_tokens: 0 },
+    { input_tokens: 25 },
+    { output_tokens: 15 },
+  ].map((usage) => ({ metadata: { backend_metadata: { usage } } }));
+  const { tokenCount, tokenReports } = requestTotals(requests);
+  assert.equal(tokenCount, 145);
+  assert.equal(tokenReports, 4);
+});
