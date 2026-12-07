@@ -2,7 +2,7 @@
 
 import { formatPath } from "./inspection.mjs";
 
-const colors = ["#f8e6ab", "#cde6fa", "#e8d9f6", "#cbece1", "#f7d3ca", "#e5edb8", "#f4d2e6", "#cbd6f0"];
+const colors = ["#58beba", "#7db8f2", "#b59ade", "#93d1a5", "#f1aa71", "#f7de6a", "#e48ba7", "#a9a9a2"];
 
 export function evidenceFieldKey(path) {
   return JSON.stringify(path.filter((part) => typeof part === "string"));
