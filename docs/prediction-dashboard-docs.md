@@ -16,7 +16,7 @@ Open **Request totals** at the bottom of **Inspect** to see recorded errors and 
 
 Open **Saved reasoning** below both panes to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
 
-**Prediction review** shows the saved prediction for the whole document and compares it with the reference when available. Text colors highlight JSON syntax, and long lines scroll horizontally. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
+**Prediction review** shows the saved prediction for the whole document and compares it with the reference when available. Text colors highlight JSON syntax, and long lines scroll horizontally. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. A neutral gap separates a value's field color from its status border. Values are ungraded when the reference is unavailable.
 
 Choose **Correct**, **Missing prediction**, or **Missing reference** to show just those values and the fields and records that contain them. Select **All** to restore the full comparison. Each document starts on **All**. If an evidence entry jumps to a prediction hidden by the current filter, the view switches to **All** to reveal it.
 

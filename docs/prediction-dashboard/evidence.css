@@ -249,6 +249,10 @@ button.predicted-value:not(.comparison-value) {
   border: 1px solid transparent;
 }
 
+button.predicted-value.comparison-value:not([data-jump-highlight]) {
+  box-shadow: inset 0 0 0 2px var(--page);
+}
+
 button.predicted-value:hover,
 button.predicted-value[aria-current="true"] {
   text-decoration-thickness: .14em;
