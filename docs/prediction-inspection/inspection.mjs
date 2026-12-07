@@ -45,9 +45,8 @@ function isComparison(node, prediction) {
   if (!isRecord(node)) return false;
   switch (node.kind) {
     case "object":
-      return Array.isArray(node.fields) && node.fields.every((field) =>
-        Array.isArray(field) && field.length === 2 && typeof field[0] === "string" &&
-        isComparison(field[1], prediction));
+      return isRecord(node.fields) &&
+        Object.values(node.fields).every((field) => isComparison(field, prediction));
     case "array":
       return Array.isArray(node.items) && node.items.every((item) => isComparison(item, prediction));
     case "alternatives":
@@ -90,7 +89,7 @@ export function readInspection(data) {
       ? entry.prediction === null && entry.reference === undefined
       : isComparison(entry.comparison, entry.prediction);
     if (!validComparison) {
-      throw new Error(`Invalid comparison in ${entry.file_name}.`);
+      throw new Error(`Invalid comparison in ${entry.file_name}. Re-export the saved predictions.`);
     }
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {

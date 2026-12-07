@@ -146,125 +146,101 @@
       ],
       "comparison": {
         "kind": "object",
-        "fields": [
-          [
-            "habitat",
-            {
-              "kind": "array",
-              "items": [
-                {
-                  "kind": "leaf",
-                  "value": "pond margin",
-                  "status": "correct",
-                  "prediction_path": [
-                    "habitat",
-                    0
-                  ]
-                },
-                {
-                  "kind": "leaf",
-                  "value": "open water",
-                  "status": "missing-prediction"
-                }
-              ]
-            }
-          ],
-          [
-            "ecosystem_type",
-            {
-              "kind": "array",
-              "items": [
-                {
-                  "kind": "object",
-                  "fields": [
-                    [
-                      "term",
-                      {
-                        "kind": "leaf",
-                        "value": "pond",
-                        "status": "missing-reference",
-                        "prediction_path": [
-                          "ecosystem_type",
-                          0,
-                          "term"
-                        ]
-                      }
-                    ],
-                    [
-                      "category",
-                      {
-                        "kind": "leaf",
-                        "value": "freshwater",
-                        "status": "missing-reference",
-                        "prediction_path": [
-                          "ecosystem_type",
-                          0,
-                          "category"
-                        ]
-                      }
+        "fields": {
+          "habitat": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "leaf",
+                "value": "pond margin",
+                "status": "correct",
+                "prediction_path": [
+                  "habitat",
+                  0
+                ]
+              },
+              {
+                "kind": "leaf",
+                "value": "open water",
+                "status": "missing-prediction"
+              }
+            ]
+          },
+          "ecosystem_type": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "term": {
+                    "kind": "leaf",
+                    "value": "pond",
+                    "status": "missing-reference",
+                    "prediction_path": [
+                      "ecosystem_type",
+                      0,
+                      "term"
                     ]
-                  ]
-                }
-              ]
-            }
-          ],
-          [
-            "taxa",
-            {
-              "kind": "array",
-              "items": [
-                {
-                  "kind": "object",
-                  "fields": [
-                    [
-                      "german_name",
-                      {
-                        "kind": "leaf",
-                        "value": "Wasserkäfer",
-                        "status": "correct",
-                        "prediction_path": [
-                          "taxa",
-                          0,
-                          "german_name"
-                        ]
-                      }
-                    ],
-                    [
-                      "species_group",
-                      {
-                        "kind": "leaf",
-                        "value": "insects",
-                        "status": "missing-reference",
-                        "prediction_path": [
-                          "taxa",
-                          0,
-                          "species_group"
-                        ]
-                      }
+                  },
+                  "category": {
+                    "kind": "leaf",
+                    "value": "freshwater",
+                    "status": "missing-reference",
+                    "prediction_path": [
+                      "ecosystem_type",
+                      0,
+                      "category"
                     ]
-                  ]
+                  }
                 }
-              ]
-            }
-          ],
-          [
-            "biodiversity_level",
-            {
-              "kind": "array",
-              "items": [
-                {
-                  "kind": "leaf",
-                  "value": "genetic diversity",
-                  "status": "missing-reference",
-                  "prediction_path": [
-                    "biodiversity_level",
-                    0
-                  ]
+              }
+            ]
+          },
+          "taxa": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "german_name": {
+                    "kind": "leaf",
+                    "value": "Wasserkäfer",
+                    "status": "correct",
+                    "prediction_path": [
+                      "taxa",
+                      0,
+                      "german_name"
+                    ]
+                  },
+                  "species_group": {
+                    "kind": "leaf",
+                    "value": "insects",
+                    "status": "missing-reference",
+                    "prediction_path": [
+                      "taxa",
+                      0,
+                      "species_group"
+                    ]
+                  }
                 }
-              ]
-            }
-          ]
-        ]
+              }
+            ]
+          },
+          "biodiversity_level": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "leaf",
+                "value": "genetic diversity",
+                "status": "missing-reference",
+                "prediction_path": [
+                  "biodiversity_level",
+                  0
+                ]
+              }
+            ]
+          }
+        }
       }
     },
     {
@@ -378,130 +354,103 @@
       ],
       "comparison": {
         "kind": "object",
-        "fields": [
-          [
-            "organism_trends",
-            {
-              "kind": "array",
-              "items": [
-                {
-                  "kind": "object",
-                  "fields": [
-                    [
-                      "Hauptgruppe_RoteListen",
-                      {
-                        "kind": "leaf",
-                        "value": "ferns",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          0,
-                          "Hauptgruppe_RoteListen"
-                        ]
-                      }
-                    ],
-                    [
-                      "Lebensraum",
-                      {
-                        "kind": "leaf",
-                        "value": "woodland",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          0,
-                          "Lebensraum"
-                        ]
-                      }
-                    ],
-                    [
-                      "Antwortvariable",
-                      {
-                        "kind": "leaf",
-                        "value": "abundance",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          0,
-                          "Antwortvariable"
-                        ]
-                      }
-                    ],
-                    [
-                      "Trend",
-                      {
-                        "kind": "leaf",
-                        "value": "decline",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          0,
-                          "Trend"
-                        ]
-                      }
+        "fields": {
+          "organism_trends": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "Hauptgruppe_RoteListen": {
+                    "kind": "leaf",
+                    "value": "ferns",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Hauptgruppe_RoteListen"
                     ]
-                  ]
-                },
-                {
-                  "kind": "object",
-                  "fields": [
-                    [
-                      "Hauptgruppe_RoteListen",
-                      {
-                        "kind": "leaf",
-                        "value": "ferns",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          1,
-                          "Hauptgruppe_RoteListen"
-                        ]
-                      }
-                    ],
-                    [
-                      "Lebensraum",
-                      {
-                        "kind": "leaf",
-                        "value": "woodland",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          1,
-                          "Lebensraum"
-                        ]
-                      }
-                    ],
-                    [
-                      "Antwortvariable",
-                      {
-                        "kind": "leaf",
-                        "value": "abundance",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          1,
-                          "Antwortvariable"
-                        ]
-                      }
-                    ],
-                    [
-                      "Trend",
-                      {
-                        "kind": "leaf",
-                        "value": "increase",
-                        "status": "ungraded",
-                        "prediction_path": [
-                          "organism_trends",
-                          1,
-                          "Trend"
-                        ]
-                      }
+                  },
+                  "Lebensraum": {
+                    "kind": "leaf",
+                    "value": "woodland",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Lebensraum"
                     ]
-                  ]
+                  },
+                  "Antwortvariable": {
+                    "kind": "leaf",
+                    "value": "abundance",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Antwortvariable"
+                    ]
+                  },
+                  "Trend": {
+                    "kind": "leaf",
+                    "value": "decline",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Trend"
+                    ]
+                  }
                 }
-              ]
-            }
-          ]
-        ]
+              },
+              {
+                "kind": "object",
+                "fields": {
+                  "Hauptgruppe_RoteListen": {
+                    "kind": "leaf",
+                    "value": "ferns",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Hauptgruppe_RoteListen"
+                    ]
+                  },
+                  "Lebensraum": {
+                    "kind": "leaf",
+                    "value": "woodland",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Lebensraum"
+                    ]
+                  },
+                  "Antwortvariable": {
+                    "kind": "leaf",
+                    "value": "abundance",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Antwortvariable"
+                    ]
+                  },
+                  "Trend": {
+                    "kind": "leaf",
+                    "value": "increase",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Trend"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     }
   ]

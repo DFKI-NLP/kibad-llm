@@ -60,7 +60,7 @@ The evidence list for a predicted value matches the field and value in each requ
 
 ## Inspection JSON format (v2)
 
-The viewer opens version 2 files. For an older inspection file, run the exporter again on the saved predictions. In this pseudocode, `?` marks an optional key. `JSONValue` is any JSON value, including `null`, and `JSONObject` is a JSON object.
+The viewer opens the v2 format below. Run the exporter again on the saved predictions to regenerate an older inspection file, including early v2 previews. In this pseudocode, `?` marks an optional key. `JSONValue` is any JSON value, including `null`, and `JSONObject` is a JSON object.
 
 ```typescript
 Inspection = {
@@ -80,7 +80,7 @@ InspectionDocument = {
 }
 
 ComparisonNode =
-  | { kind: "object", fields: [name: string, node: ComparisonNode][] }
+  | { kind: "object", fields: { [name: string]: ComparisonNode } }
   | { kind: "array", items: ComparisonNode[] }
   | { kind: "alternatives", prediction: ComparisonNode, reference: ComparisonNode }
   | ComparisonLeaf

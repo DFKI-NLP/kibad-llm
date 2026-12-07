@@ -46,7 +46,7 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
   }
 
   const object = node.kind === "object";
-  const values = object ? node.fields : node.items.entries();
+  const values = object ? Object.entries(node.fields) : node.items.entries();
   container.append(object ? "{" : "[");
   let separator = "";
   for (const [key, child] of values) {

@@ -175,7 +175,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
         }
         comparison = {
             "kind": "object",
-            "fields": [["habitat", {"kind": "array", "items": [leaf]}]],
+            "fields": {"habitat": {"kind": "array", "items": [leaf]}},
         }
     different_text = "sample\ntext"
     assert result["documents"] == [

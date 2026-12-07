@@ -87,7 +87,7 @@ test("accepts object records and distinguishes how missing records are represent
 
   document.prediction = { habitat: ["forest"] };
   document.reference = {};
-  document.comparison = { kind: "object", fields: [] };
+  document.comparison = { kind: "object", fields: {} };
   assert.equal(readInspection(inspection), inspection);
 
   document.prediction = [];
@@ -118,7 +118,9 @@ test("requires a valid comparison and checks paths into the saved prediction", (
   };
   const inspection = { version: 2, skipped: [], documents: [document] };
   assert.throws(() => readInspection(inspection), /Invalid comparison/);
-  document.comparison = { kind: "object", fields: [["habitat", { kind: "array", items: [leaf] }]] };
+  document.comparison = { kind: "object", fields: [] };
+  assert.throws(() => readInspection(inspection), /Invalid comparison.*Re-export/);
+  document.comparison = { kind: "object", fields: { habitat: { kind: "array", items: [leaf] } } };
   assert.equal(readInspection(inspection), inspection);
   leaf.prediction_path = ["habitat", 0];
   assert.throws(() => readInspection(inspection), /Invalid comparison/);

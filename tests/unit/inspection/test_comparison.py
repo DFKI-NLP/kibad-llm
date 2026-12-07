@@ -7,7 +7,7 @@ def _leaves(node):
     if node["kind"] == "leaf":
         return [(node["value"], node["status"])]
     if node["kind"] == "object":
-        children = [value for _, value in node["fields"]]
+        children = node["fields"].values()
     elif node["kind"] == "alternatives":
         children = [node["prediction"], node["reference"]]
     else:
@@ -27,7 +27,7 @@ def test_pairs_reordered_values_once_and_preserves_prediction_indices():
         ("meadow", "missing-reference"),
         ("river", "missing-prediction"),
     ]
-    items = dict(view["fields"])["habitat"]["items"]
+    items = view["fields"]["habitat"]["items"]
     assert [item.get("prediction_path") for item in items] == [
         ["habitat", 0],
         ["habitat", 1],
@@ -73,7 +73,7 @@ def test_prefers_scientific_name_and_uses_unique_german_name_as_fallback():
             ]
         },
     )
-    items = dict(view["fields"])["taxa"]["items"]
+    items = view["fields"]["taxa"]["items"]
     assert [_leaves(item) for item in items] == [
         [("A", "correct"), ("fern", "missing-reference"), ("oak", "missing-prediction")],
         [("pine", "correct"), ("plants", "missing-prediction")],
@@ -86,7 +86,7 @@ def test_does_not_guess_at_an_ambiguous_compound_pairing():
         {"taxa": [{"german_name": "fern", "scientific_name": name} for name in ("A", "B")]},
         {"taxa": [{"german_name": "fern", "scientific_name": "C"}]},
     )
-    items = dict(view["fields"])["taxa"]["items"]
+    items = view["fields"]["taxa"]["items"]
     assert [_leaves(item)[0] for item in items] == [
         ("fern", "missing-reference"),
         ("fern", "missing-reference"),
@@ -105,8 +105,8 @@ def test_aligns_exact_and_differing_wald_trends():
         {"organism_trends": [{**fern, "Trend": "decline"}, shared]},
         {"organism_trends": [shared, {**fern, "Trend": "stable"}]},
     )
-    items = dict(view["fields"])["organism_trends"]["items"]
-    conflict = dict(items[0]["fields"])["Trend"]
+    items = view["fields"]["organism_trends"]["items"]
+    conflict = items[0]["fields"]["Trend"]
     assert conflict == {
         "kind": "alternatives",
         "prediction": {

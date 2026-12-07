@@ -97,10 +97,10 @@ def _compare(
         right: dict[str, Any] = reference or {}
         return {
             "kind": "object",
-            "fields": [
-                [key, _compare(left.get(key), right.get(key), has_reference, (*path, key))]
+            "fields": {
+                key: _compare(left.get(key), right.get(key), has_reference, (*path, key))
                 for key in dict.fromkeys((*left, *right))
-            ],
+            },
         }
 
     if (
