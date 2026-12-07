@@ -41,6 +41,16 @@
           "start": 0,
           "end": 173,
           "reasoning": "Both surveys noted the same taxon and habitat.",
+          "metadata": {
+            "errors": [],
+            "backend_metadata": {
+              "usage": {
+                "input_tokens": 184,
+                "output_tokens": 64,
+                "cached_input_tokens": 16
+              }
+            }
+          },
           "extraction": {
             "habitat": [
               "pond margin"
@@ -158,6 +168,20 @@
         {
           "start": 0,
           "end": 72,
+          "metadata": {
+            "errors": [
+              "ParseError: the first response needed repair."
+            ],
+            "backend_metadata": {
+              "usage": {
+                "input_tokens": 96,
+                "output_tokens": 40,
+                "input_tokens_details": {
+                  "cached_tokens": 0
+                }
+              }
+            }
+          },
           "extraction": {
             "organism_trends": [
               {
@@ -188,6 +212,18 @@
         {
           "start": 72,
           "end": 139,
+          "metadata": {
+            "errors": [],
+            "backend_metadata": {
+              "usage": {
+                "input_tokens": 102,
+                "output_tokens": 36,
+                "input_tokens_details": {
+                  "cached_tokens": 64
+                }
+              }
+            }
+          },
           "extraction": {
             "organism_trends": [
               {

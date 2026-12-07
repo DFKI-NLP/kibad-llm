@@ -4,6 +4,8 @@
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**. Each quote appears once, with its fields and values listed below it. Choose an entry to inspect its confidence and reference details and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
+Open **Request totals** below the document picker to see recorded errors and backend usage for the selected document. Usage totals sum each numeric counter as reported by the backend, including nested counters. The request counts show how many requests reported each counter or error information.
+
 **Prediction and reference** compares the saved results for the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
 Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Select an occurrence to jump back to its Markdown span. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
@@ -73,6 +75,7 @@ ExtractionRequest = {
   extraction: JSONValue       // Structured output with metadata wrappers removed
   evidence: Evidence[]
   reasoning?: string
+  metadata?: JSONObject       // Extra saved fields for this request
 }
 
 Evidence = {
@@ -85,5 +88,7 @@ Evidence = {
 ```
 
 All offsets are zero-based, end-exclusive Unicode code points. A request's `start` and `end` locate its text in the document. Each evidence span is relative to that request text. An empty `spans` array means the anchor had no source match.
+
+The exporter preserves extra request fields in `metadata`, including `errors`, `backend_metadata`, and any additional fields saved by the extractor. For multi-request rows, it reads each aligned `*_list` column at the request's index and drops the suffix from its key. Existing inspection files without `metadata` still open. Re-export a prediction file to include the saved request metadata.
 
 Available predictions and references are document-level JSON objects with fields from the chosen extraction format. For example, each Organism Trends object can have an `organism_trends` field whose value is an array. Every document has a `prediction` key containing the saved `structured` object, or `null` if no final result was saved. Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.

@@ -46,6 +46,27 @@
         </label>
       </div>
 
+      <details class="document-details" id="request-totals" hidden>
+        <summary aria-description="Errors and backend usage totaled across the selected document's requests.">Request totals</summary>
+        <div class="request-statistics">
+          <section aria-labelledby="request-errors-heading">
+            <h2 id="request-errors-heading">Errors</h2>
+            <p id="request-error-status"></p>
+            <ul></ul>
+          </section>
+          <section aria-labelledby="request-usage-heading">
+            <h2 id="request-usage-heading">Backend usage</h2>
+            <p id="request-usage-status">No usage was reported.</p>
+            <table aria-labelledby="request-usage-heading" hidden>
+              <thead>
+                <tr><th scope="col">Counter</th><th scope="col">Total</th><th scope="col">Requests reporting</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </section>
+        </div>
+      </details>
+
       <div class="review">
         <section class="pane" aria-labelledby="source-heading">
           <h2 id="source-heading">Source Markdown</h2>

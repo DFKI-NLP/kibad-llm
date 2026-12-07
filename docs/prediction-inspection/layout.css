@@ -168,6 +168,46 @@ input::file-selector-button:hover {
   width: clamp(12rem, 45vw, 32rem);
 }
 
+.document-details {
+  margin-top: .75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  background: var(--surface);
+}
+
+.request-statistics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+  margin-top: .5rem;
+}
+
+.request-statistics section {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.request-statistics ul {
+  margin: .25rem 0 0;
+}
+
+.request-statistics ul:empty {
+  display: none;
+}
+
+.request-statistics table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.request-statistics th,
+.request-statistics td {
+  padding: .1rem .3rem;
+  text-align: start;
+}
+
 .review {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);

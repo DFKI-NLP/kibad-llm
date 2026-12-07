@@ -92,3 +92,15 @@ test("validates request boundaries in code points rather than UTF-16 code units"
   request.end = 3;
   assert.throws(() => readInspection(inspection), /Invalid extraction request in source/);
 });
+
+test("accepts optional request metadata and validates its object shape", () => {
+  const request = { start: 0, end: 0, extraction: null, evidence: [] };
+  const inspection = { version: 1, skipped: [], documents: [
+    { file_name: "empty.pdf", text: "", prediction: null, requests: [request] },
+  ] };
+  assert.equal(readInspection(inspection), inspection);
+  request.metadata = { future_field: [true, null] };
+  assert.equal(readInspection(inspection), inspection);
+  request.metadata = [];
+  assert.throws(() => readInspection(inspection), /Invalid extraction request in empty/);
+});

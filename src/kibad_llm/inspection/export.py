@@ -14,6 +14,14 @@ from kibad_llm.schema.utils import WRAPPED_CONTENT_KEY
 
 Rows = Mapping[Hashable, dict[str, Any]]
 
+_DOCUMENT_FIELDS = {"file_name", "text", "text_hash", "structured"}
+_REQUEST_FIELDS = {
+    "character_start",
+    "character_end",
+    "structured_with_metadata",
+    "reasoning_content",
+}
+
 
 def _text_for_prediction(
     filename: str, row: dict[str, Any], source_texts: Rows | None
@@ -58,16 +66,16 @@ def _evidence_nodes(
 
 def _request(
     text: str,
-    start: int,
-    end: int,
-    wrapped: Any,
-    reasoning: str | None,
+    row: dict[str, Any],
     reference: DocumentReference | None,
 ) -> dict[str, Any]:
     """Match evidence in the exact request slice and retain the extraction behind it."""
+    start = row.get("character_start", 0)
+    end = row.get("character_end", len(text))
     if type(start) is not int or type(end) is not int or not 0 <= start <= end <= len(text):
         raise ValueError(f"invalid request character range [{start}, {end})")
     chunk = text[start:end]
+    wrapped = row["structured_with_metadata"]
     extraction = strip_metadata(wrapped, content_key=WRAPPED_CONTENT_KEY)
     evidence = []
     for path, node in _evidence_nodes(wrapped):
@@ -86,24 +94,21 @@ def _request(
         evidence.append(leaf)
 
     request = {"start": start, "end": end, "extraction": extraction, "evidence": evidence}
+    reasoning = row.get("reasoning_content")
     if reasoning is not None:
         request["reasoning"] = reasoning
+    metadata = {field: value for field, value in row.items() if field not in _REQUEST_FIELDS}
+    if metadata:
+        request["metadata"] = metadata
     return request
 
 
-def _request_inputs(
-    row: dict[str, Any], text_length: int
-) -> Iterator[tuple[int, int, Any, str | None]]:
-    """Read single-call metadata or the aligned lists saved by multi-call extractors."""
+def _request_rows(row: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Split saved request columns into per-call rows without dropping extra fields."""
     if "structured_with_metadata_list" not in row:
         if "structured_with_metadata" not in row:
             raise ValueError("expected structured_with_metadata or structured_with_metadata_list")
-        yield (
-            row.get("character_start", 0),
-            row.get("character_end", text_length),
-            row["structured_with_metadata"],
-            row.get("reasoning_content"),
-        )
+        yield {field: value for field, value in row.items() if field not in _DOCUMENT_FIELDS}
         return
 
     wrapped = row["structured_with_metadata_list"]
@@ -112,18 +117,23 @@ def _request_inputs(
     count = len(wrapped)
     starts = row.get("character_start_list")
     ends = row.get("character_end_list")
-    if starts is None and ends is None:
-        starts, ends = [0] * count, [text_length] * count
-    reasoning = row.get("reasoning_content_list")
-    if reasoning is None:
-        reasoning = [None] * count
-    if not isinstance(starts, list) or len(starts) != count:
-        raise ValueError("character_start_list must align with structured_with_metadata_list")
-    if not isinstance(ends, list) or len(ends) != count:
-        raise ValueError("character_end_list must align with structured_with_metadata_list")
-    if not isinstance(reasoning, list) or len(reasoning) != count:
-        raise ValueError("reasoning_content_list must align with structured_with_metadata_list")
-    yield from zip(starts, ends, wrapped, reasoning)
+    if (starts is None) != (ends is None):
+        missing = "character_start_list" if starts is None else "character_end_list"
+        raise ValueError(f"{missing} must align with structured_with_metadata_list")
+
+    columns: dict[str, list[Any]] = {}
+    for column, values in row.items():
+        if not column.endswith("_list"):
+            continue
+        if values is None and column in {"character_start_list", "character_end_list"}:
+            continue
+        if values is None:
+            values = [None] * count
+        if not isinstance(values, list) or len(values) != count:
+            raise ValueError(f"{column} must align with structured_with_metadata_list")
+        columns[column.removesuffix("_list")] = values
+    for index in range(count):
+        yield {field: values[index] for field, values in columns.items()}
 
 
 def prepare_inspection(
@@ -158,10 +168,7 @@ def prepare_inspection(
 
         reference = references.for_document(filename) if references is not None else None
         try:
-            requests = [
-                _request(text, start, end, wrapped, reasoning, reference)
-                for start, end, wrapped, reasoning in _request_inputs(row, len(text))
-            ]
+            requests = [_request(text, request, reference) for request in _request_rows(row)]
         except ValueError as exc:
             raise ValueError(f"{filename}: {exc}") from exc
 

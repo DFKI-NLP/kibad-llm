@@ -61,6 +61,69 @@ def test_chunk_evidence_is_matched_within_its_request():
     ]
 
 
+def test_export_preserves_single_request_metadata() -> None:
+    """Keep arbitrary extra fields without repeating document or request fields."""
+    metadata = {
+        "errors": ["ParseError: response needed repair"],
+        "backend_metadata": {"usage": {"input_tokens": 4}},
+        "messages": {"user": "Inspect the source."},
+        "future_field": None,
+    }
+    result = prepare_inspection(
+        {
+            "sample.pdf": {
+                "file_name": "sample.pdf",
+                "text": "source",
+                "text_hash": sha256(b"source").hexdigest(),
+                "structured": {},
+                "structured_with_metadata": {},
+                "reasoning_content": "Saved reasoning",
+                **metadata,
+            }
+        }
+    )
+    request = result["documents"][0]["requests"][0]
+    assert request == {
+        "start": 0,
+        "end": 6,
+        "extraction": {},
+        "evidence": [],
+        "reasoning": "Saved reasoning",
+        "metadata": metadata,
+    }
+
+
+def test_export_preserves_every_aligned_request_column() -> None:
+    """Retain unknown columns and their nullable entries at the original call index."""
+    result = prepare_inspection(
+        {
+            "sample.pdf": {
+                "text": "source",
+                "structured": {},
+                "structured_with_metadata_list": [None, {}],
+                "errors_list": [["ParseError: invalid response"], []],
+                "backend_metadata_list": [None, {"usage": {"input_tokens": 4}}],
+                "custom_list": ["first", {"label": "second"}],
+                "missing_list": None,
+            }
+        }
+    )
+    first, second = result["documents"][0]["requests"]
+    assert (first["start"], first["end"], second["start"], second["end"]) == (0, 6, 0, 6)
+    assert first["metadata"] == {
+        "errors": ["ParseError: invalid response"],
+        "backend_metadata": None,
+        "custom": "first",
+        "missing": None,
+    }
+    assert second["metadata"] == {
+        "errors": [],
+        "backend_metadata": {"usage": {"input_tokens": 4}},
+        "custom": {"label": "second"},
+        "missing": None,
+    }
+
+
 @pytest.mark.parametrize("final_prediction", [None, {"habitat": ["forest"]}])
 def test_export_cli_joins_compressed_source_by_filename_and_hash(
     tmp_path, monkeypatch, capsys, final_prediction
@@ -134,16 +197,18 @@ def test_source_archive_required_for_external_only_predictions():
         prepare_inspection({"sample.pdf": {"structured_with_metadata": {}}})
 
 
-def test_misaligned_call_metadata_names_the_document():
+@pytest.mark.parametrize("column", ["character_end_list", "future_field_list"])
+def test_misaligned_call_metadata_names_the_document(column: str):
     """Misaligned lists should never produce highlights on a different request."""
-    with pytest.raises(ValueError, match=r"sample\.pdf: character_end_list"):
+    with pytest.raises(ValueError, match=rf"sample\.pdf: {column}"):
         prepare_inspection(
             {
                 "sample.pdf": {
                     "text": "source",
                     "structured_with_metadata_list": [{}],
                     "character_start_list": [0],
-                    "character_end_list": [],
+                    "character_end_list": [6],
+                    **{column: []},
                 }
             }
         )

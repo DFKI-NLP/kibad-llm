@@ -59,6 +59,7 @@ export function readInspection(data) {
     for (const request of entry.requests) {
       if (!isRecord(request) || !rangeFits(request.start, request.end, length) ||
           !Object.hasOwn(request, "extraction") || !Array.isArray(request.evidence) ||
+          (Object.hasOwn(request, "metadata") && !isRecord(request.metadata)) ||
           !request.evidence.every((evidence) => isEvidence(evidence, request.end - request.start))) {
         throw new Error(`Invalid extraction request in ${entry.file_name}.`);
       }
