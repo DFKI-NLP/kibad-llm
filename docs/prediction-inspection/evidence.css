@@ -20,6 +20,11 @@ pre {
   display: none;
 }
 
+#source-hash-warning {
+  color: #8a4c02;
+  font-size: .85em;
+}
+
 .evidence-highlight {
   background: var(--highlight, #edf0c9);
   color: var(--ink);

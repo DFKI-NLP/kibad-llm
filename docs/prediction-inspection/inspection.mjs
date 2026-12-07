@@ -55,6 +55,9 @@ export function readInspection(data) {
     if (Object.hasOwn(entry, "reference") && !isRecord(entry.reference)) {
       throw new Error(`Reference in ${entry.file_name} must be a JSON object when provided.`);
     }
+    if (Object.hasOwn(entry, "text_hash_mismatch") && typeof entry.text_hash_mismatch !== "boolean") {
+      throw new Error(`Invalid text hash mismatch flag in ${entry.file_name}.`);
+    }
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {
       if (!isRecord(request) || !rangeFits(request.start, request.end, length) ||

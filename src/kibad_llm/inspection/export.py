@@ -1,4 +1,4 @@
-"""Prepare the viewer's JSON from saved prediction rows and their exact source texts."""
+"""Prepare the viewer's JSON from saved prediction rows and source texts."""
 
 from collections.abc import Hashable, Iterator, Mapping
 from hashlib import sha256
@@ -26,14 +26,11 @@ _REQUEST_FIELDS = {
 def _text_for_prediction(
     filename: str, row: dict[str, Any], source_texts: Rows | None
 ) -> str | None:
-    """Return embedded text or verify external text against the prediction hash."""
+    """Return embedded text or look up the source text by filename."""
     embedded = row.get("text")
-    expected = row.get("text_hash")
     if embedded is not None:
         if not isinstance(embedded, str):
             raise ValueError(f"{filename}: embedded text must be a string")
-        if expected is not None and sha256(embedded.encode("utf-8")).hexdigest() != expected:
-            raise ValueError(f"{filename}: embedded text does not match its text_hash")
         return embedded
 
     if source_texts is None:
@@ -42,9 +39,7 @@ def _text_for_prediction(
         )
 
     text = source_texts.get(filename, {}).get("text")
-    if isinstance(text, str) and sha256(text.encode("utf-8")).hexdigest() == expected:
-        return text
-    return None
+    return text if isinstance(text, str) else None
 
 
 def _evidence_nodes(
@@ -68,12 +63,20 @@ def _request(
     text: str,
     row: dict[str, Any],
     reference: DocumentReference | None,
+    *,
+    text_hash_mismatch: bool,
 ) -> dict[str, Any]:
-    """Match evidence in the exact request slice and retain the extraction behind it."""
+    """Match evidence in the saved request range, clipping it if the source changed."""
     start = row.get("character_start", 0)
     end = row.get("character_end", len(text))
-    if type(start) is not int or type(end) is not int or not 0 <= start <= end <= len(text):
+    if (
+        type(start) is not int
+        or type(end) is not int
+        or not 0 <= start <= end
+        or (end > len(text) and not text_hash_mismatch)
+    ):
         raise ValueError(f"invalid request character range [{start}, {end})")
+    start, end = min(start, len(text)), min(end, len(text))
     chunk = text[start:end]
     wrapped = row["structured_with_metadata"]
     extraction = strip_metadata(wrapped, content_key=WRAPPED_CONTENT_KEY)
@@ -161,6 +164,10 @@ def prepare_inspection(
         if text is None:
             skipped.append(filename)
             continue
+        expected_hash = row.get("text_hash")
+        text_hash_mismatch = (
+            expected_hash is not None and sha256(text.encode("utf-8")).hexdigest() != expected_hash
+        )
 
         prediction = row.get("structured")
         if prediction is not None and not isinstance(prediction, dict):
@@ -168,7 +175,10 @@ def prepare_inspection(
 
         reference = references.for_document(filename) if references is not None else None
         try:
-            requests = [_request(text, request, reference) for request in _request_rows(row)]
+            requests = [
+                _request(text, request, reference, text_hash_mismatch=text_hash_mismatch)
+                for request in _request_rows(row)
+            ]
         except ValueError as exc:
             raise ValueError(f"{filename}: {exc}") from exc
 
@@ -178,6 +188,8 @@ def prepare_inspection(
             "prediction": prediction,
             "requests": requests,
         }
+        if text_hash_mismatch:
+            document["text_hash_mismatch"] = True
         if reference is not None:
             document["reference"] = reference.fields
         documents.append(document)

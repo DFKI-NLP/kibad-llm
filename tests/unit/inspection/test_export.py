@@ -125,10 +125,10 @@ def test_export_preserves_every_aligned_request_column() -> None:
 
 
 @pytest.mark.parametrize("final_prediction", [None, {"habitat": ["forest"]}])
-def test_export_cli_joins_compressed_source_by_filename_and_hash(
+def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     tmp_path, monkeypatch, capsys, final_prediction
 ):
-    """The CLI keeps exact matches and reports rows whose own source text differs."""
+    """Keep filename matches and skip filenames missing from the archive."""
     predictions = tmp_path / "predictions.jsonl"
     sources = tmp_path / "texts.jsonl.gz"
     output = tmp_path / "inspection.json"
@@ -142,9 +142,10 @@ def test_export_cli_joins_compressed_source_by_filename_and_hash(
                     "text_hash": digest,
                     "structured": final_prediction,
                     "structured_with_metadata": {"habitat": []},
+                    "character_end": len(text),
                 }
             )
-            for name in ("correct.pdf", "different.pdf")
+            for name in ("correct.pdf", "different.pdf", "missing.pdf")
         ),
         encoding="utf-8",
     )
@@ -162,7 +163,8 @@ def test_export_cli_joins_compressed_source_by_filename_and_hash(
     main()
 
     result = json.loads(output.read_text(encoding="utf-8"))
-    assert result["skipped"] == ["different.pdf"]
+    assert result["skipped"] == ["missing.pdf"]
+    different_text = "sample\ntext"
     assert result["documents"] == [
         {
             "file_name": "correct.pdf",
@@ -171,9 +173,62 @@ def test_export_cli_joins_compressed_source_by_filename_and_hash(
             "requests": [
                 {"start": 0, "end": len(text), "extraction": {"habitat": []}, "evidence": []}
             ],
-        }
+        },
+        {
+            "file_name": "different.pdf",
+            "text": different_text,
+            "text_hash_mismatch": True,
+            "prediction": final_prediction,
+            "requests": [
+                {
+                    "start": 0,
+                    "end": len(different_text),
+                    "extraction": {"habitat": []},
+                    "evidence": [],
+                }
+            ],
+        },
     ]
     assert "Warning: skipped 1" in capsys.readouterr().err
+
+
+def test_export_uses_filename_when_hash_is_unavailable() -> None:
+    """Older predictions can use archive text even without a saved hash."""
+    result = prepare_inspection(
+        {"sample.pdf": {"structured_with_metadata": {}}},
+        {"sample.pdf": {"text": "source"}},
+    )
+    document = result["documents"][0]
+    assert document["text"] == "source"
+    assert "text_hash_mismatch" not in document
+
+
+def test_export_keeps_embedded_text_on_hash_mismatch() -> None:
+    """Embedded text remains preferred and shorter text can precede a saved request."""
+    original = "the original text"
+    result = prepare_inspection(
+        {
+            "sample.pdf": {
+                "text": "fern",
+                "text_hash": sha256(original.encode("utf-8")).hexdigest(),
+                "structured_with_metadata_list": [
+                    {"taxon": {"content": "fern", "evidence_anchor": "fern"}},
+                    {"taxon": {"content": "oak", "evidence_anchor": "oak"}},
+                ],
+                "character_start_list": [0, 7],
+                "character_end_list": [7, len(original)],
+            }
+        },
+        {"sample.pdf": {"text": original}},
+    )
+    document = result["documents"][0]
+    assert document["text"] == "fern"
+    assert document["text_hash_mismatch"] is True
+    first, second = document["requests"]
+    assert first["end"] == 4
+    assert first["evidence"][0]["spans"] == [(0, 4)]
+    assert second["start"] == second["end"] == 4
+    assert second["evidence"][0]["spans"] == []
 
 
 @pytest.mark.parametrize("final_prediction", [[], "forest"])

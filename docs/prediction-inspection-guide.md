@@ -2,7 +2,7 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. Return to **Load data** to open another file or see any skipped documents.
 
-Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**, which counts the distinct quotes associated with that text. Each quote's list starts collapsed. Select a quote to show its fields and values, or select the heading to fold the entire section. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
+Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**, which counts the distinct quotes associated with that text. Each quote's list starts collapsed. Select a quote to show its fields and values. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
 Evidence entries show the saved confidence as one to five stars. A green check means the evidence matched the reference, and a red cross means the comparison ran and found no match.
 
@@ -30,7 +30,7 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 
 Use the original `predict.py` output. Omit `--texts` if it already contains the source Markdown. Otherwise, supply a JSONL archive with one row per filename containing `file_name` and `text`, such as a matching split under `data/processed/faktencheck` in the results repository. Plain and gzip-compressed JSONL both work.
 
-The exporter checks the SHA-256 of the exact source text against the prediction's `text_hash` for the same filename. When an archive is provided, it warns and skips documents without a match. If every document is skipped, it stops with an error. For future runs, set `store_text_in_predictions=true` to retain the exact Markdown together with its predictions.
+The exporter prefers embedded text and looks up external source text by filename. If the SHA-256 of the chosen text differs from the saved `text_hash`, the document stays in the export and **Source Markdown** shows **(text hash mismatch)**. Evidence still uses the saved request boundaries, clipped to fit a shorter source, so highlights can be incomplete when the source has changed. With an archive, the exporter skips documents whose filenames have no usable source text. For future runs, set `store_text_in_predictions=true` to save the Markdown with its predictions.
 
 To include Faktencheck Core references, add `--reference data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl --reference-format faktencheck` to use the original database export. For the Wald CSV, add `--reference PATH --reference-format organism-trends`.
 
@@ -69,7 +69,8 @@ Inspection = {
 
 InspectionDocument = {
   file_name: string
-  text: string                // Exact source Markdown
+  text: string                // Source Markdown shown in the viewer
+  text_hash_mismatch?: boolean // Stored as true when text differs from the saved hash
   requests: ExtractionRequest[]
   prediction: JSONObject | null // Final saved structured result for the document
   reference?: JSONObject      // Reference records for this document

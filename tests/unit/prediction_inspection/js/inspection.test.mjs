@@ -81,6 +81,16 @@ test("accepts object records and distinguishes how missing records are represent
   }
 });
 
+test("accepts a source hash mismatch flag in version 1 inspection files", () => {
+  const document = { file_name: "source.pdf", text: "", prediction: null, requests: [] };
+  const inspection = { version: 1, skipped: [], documents: [document] };
+  assert.equal(readInspection(inspection), inspection);
+  document.text_hash_mismatch = true;
+  assert.equal(readInspection(inspection), inspection);
+  document.text_hash_mismatch = "yes";
+  assert.throws(() => readInspection(inspection), /Invalid text hash mismatch flag in source/);
+});
+
 test("validates request boundaries in code points rather than UTF-16 code units", () => {
   const request = { start: 0, end: 2, extraction: {}, evidence: [] };
   const inspection = {

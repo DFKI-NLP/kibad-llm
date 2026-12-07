@@ -86,6 +86,7 @@ function showDocument() {
   const initialHighlight = highlights.find(({ items }) => items.includes(firstHighlight));
   selectedHighlightItems = initialHighlight?.items;
   source.scrollTop = 0;
+  byId("source-hash-warning").hidden = selectedDocument.text_hash_mismatch !== true;
   byId("source-status").hidden = Boolean(characters.length);
 
   const unmatched = evidence.flatMap((item, index) => item.spans.length ? [] : [index]);
@@ -139,7 +140,6 @@ function showLinkedEvidence(items) {
   const groups = groupEvidenceByQuote(evidence, items);
   const section = byId("linked-evidence");
   section.hidden = !groups.size;
-  section.open = Boolean(groups.size);
   byId("linked-evidence-heading").textContent = selectedHighlightItems
     ? `Evidence at this highlight (${groups.size})` : "Selected evidence";
   renderEvidenceGroups(byId("linked-evidence-options"), evidence, groups, selectEvidence);
