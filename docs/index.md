@@ -13,6 +13,7 @@ It uses LLMs to extract structured information from scientific literature PDFs.
 - **[LLM usage instructions](models-readme.md)** — How to host and run language models on the cluster
 - **[Faktencheck database instructions](podman-readme.md)** — Setting up the PostgreSQL database via Podman
 - **[Evaluation dashboard](eval-dashboard-docs.md)** — Interactive browser tool for visualizing and comparing prediction results
+- **[Prediction dashboard](prediction-inspection-guide.md)** — Review saved predictions, references, and evidence in the source text
 
 ## Contributing
 
