@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { documentEvidence, evidenceValueKey } from "../../../../docs/prediction-dashboard/document.mjs";
 import {
-  evidenceFieldKey, fieldBands, sourceFieldPalette,
+  evidenceFieldKey, fieldBands, matchedEvidenceColors, sourceFieldPalette,
 } from "../../../../docs/prediction-dashboard/source-colors.mjs";
 
 test("assigns distinct field colors consistently across documents and array indices", () => {
@@ -23,6 +24,23 @@ test("assigns distinct field colors consistently across documents and array indi
   const taxon = palette.get(evidenceFieldKey(["taxa", 2, "name"]));
   assert.equal(taxon.label, "taxa.name");
   assert.notEqual(taxon.color, palette.get(evidenceFieldKey(["habitat"])).color);
+});
+
+test("shares field colors with predicted values that have matched source evidence", () => {
+  const document = { requests: [{
+    start: 0,
+    extraction: { habitat: ["pond", "woodland"], location: "pond" },
+    evidence: [
+      { path: ["habitat", 0], spans: [[0, 4]] },
+      { path: ["habitat", 1], spans: [] },
+      { path: ["location"], spans: [] },
+    ],
+  }] };
+  const prediction = { habitat: ["woodland", "pond"], location: "pond" };
+  const palette = sourceFieldPalette([document]);
+  const colors = matchedEvidenceColors(documentEvidence(document), palette);
+  const key = evidenceValueKey(prediction, ["habitat", 1], "pond");
+  assert.deepEqual(colors, new Map([[key, palette.get(evidenceFieldKey(["habitat"])).color]]));
 });
 
 test("paints each field color in its own horizontal band", () => {

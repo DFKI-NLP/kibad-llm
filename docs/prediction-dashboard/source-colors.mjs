@@ -23,6 +23,17 @@ export function sourceFieldPalette(documents) {
   }]));
 }
 
+/** Look up field colors by prediction evidence key for anchors with a source match. */
+export function matchedEvidenceColors(evidence, palette) {
+  const colorsByKey = new Map();
+  for (const { key, path, spans } of evidence) {
+    if (key !== undefined && spans.length) {
+      colorsByKey.set(key, palette.get(evidenceFieldKey(path)).color);
+    }
+  }
+  return colorsByKey;
+}
+
 /** Give each field an equally sized band in a consistent order. */
 export function fieldBands(fieldColors) {
   if (fieldColors.length <= 1) return fieldColors[0];

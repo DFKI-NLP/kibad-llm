@@ -7,7 +7,7 @@ import { readInspection } from "./inspection.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 import { renderReasoning } from "./reasoning.mjs";
 import { renderRequestTotals } from "./request-totals.mjs";
-import { sourceFieldPalette } from "./source-colors.mjs";
+import { matchedEvidenceColors, sourceFieldPalette } from "./source-colors.mjs";
 import { createSourceOutlines } from "./source-outlines.mjs";
 import { evidenceSpansAt, renderSource } from "./source.mjs";
 import { installTabs } from "./tabs.mjs";
@@ -87,8 +87,9 @@ function showDocument() {
   renderReasoning(byId("request-reasoning"), selectedDocument.requests);
   const characters = Array.from(selectedDocument.text);
   valueEvidence.hidden = true;
-  comparison.render(selectedDocument);
-  evidence = documentEvidence(selectedDocument).map((item) => ({
+  const evidenceItems = documentEvidence(selectedDocument);
+  comparison.render(selectedDocument, matchedEvidenceColors(evidenceItems, sourcePalette));
+  evidence = evidenceItems.map((item) => ({
     ...item, comparisonStatus: comparison.statusForEvidence(item.key),
   }));
   const firstHighlight = evidence.findIndex((item) => item.spans.length);

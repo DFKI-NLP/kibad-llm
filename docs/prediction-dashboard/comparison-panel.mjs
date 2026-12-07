@@ -11,7 +11,7 @@ const statusDescriptions = {
 };
 
 /** Render a leaf as a button when it belongs to the saved prediction. */
-function renderLeaf(node, linkPrediction) {
+function renderLeaf(node) {
   const predicted = node.prediction_path !== undefined;
   const statusDescription = statusDescriptions[node.status];
   const leaf = document.createElement(predicted ? "button" : "span");
@@ -26,7 +26,6 @@ function renderLeaf(node, linkPrediction) {
     leaf.type = "button";
     leaf.classList.add("predicted-value");
     leaf.setAttribute("aria-controls", "value-evidence");
-    linkPrediction(leaf, node);
   }
   const description = [statusDescription, predicted && "Show evidence for this predicted value."];
   if (statusDescription || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
@@ -35,7 +34,16 @@ function renderLeaf(node, linkPrediction) {
 
 function appendComparison(container, node, linkPrediction, depth = 0) {
   if (node.kind === "leaf") {
-    container.append(renderLeaf(node, linkPrediction));
+    const leaf = renderLeaf(node);
+    const color = node.prediction_path === undefined ? undefined : linkPrediction(leaf, node);
+    if (color) {
+      const swatch = document.createElement("span");
+      swatch.className = "prediction-field-swatch field-color";
+      swatch.setAttribute("aria-hidden", "true");
+      swatch.style.setProperty("--field-color", color);
+      container.append(swatch);
+    }
+    container.append(leaf);
     return;
   }
   if (node.kind === "alternatives") {
@@ -72,6 +80,7 @@ export function createComparisonPanel(panel, onSelectValue) {
   const output = panel.querySelector("#comparison-result");
   const targets = new Map();
   const leavesByEvidenceKey = new Map();
+  let evidenceColors;
   let prediction;
   let comparison;
   let selected;
@@ -105,9 +114,9 @@ export function createComparisonPanel(panel, onSelectValue) {
     if (view) {
       const content = document.createDocumentFragment();
       appendComparison(content, view, (button, leaf) => {
-        if (status === "all") {
-          const key = evidenceValueKey(prediction, leaf.prediction_path, leaf.value);
-          if (key !== undefined && !leavesByEvidenceKey.has(key)) leavesByEvidenceKey.set(key, leaf);
+        const key = evidenceValueKey(prediction, leaf.prediction_path, leaf.value);
+        if (status === "all" && key !== undefined && !leavesByEvidenceKey.has(key)) {
+          leavesByEvidenceKey.set(key, leaf);
         }
         const target = { button, leaf };
         targets.set(leaf, target);
@@ -116,6 +125,7 @@ export function createComparisonPanel(panel, onSelectValue) {
           button.setAttribute("aria-current", "true");
         }
         button.addEventListener("click", () => selectValue(target, true));
+        return evidenceColors.get(key);
       });
       output.replaceChildren(content);
     } else {
@@ -127,9 +137,10 @@ export function createComparisonPanel(panel, onSelectValue) {
   }
 
   /** Refresh the comparison and its jump targets for this document. */
-  function render(documentData) {
+  function render(documentData, colorsByEvidenceKey) {
     prediction = documentData.prediction;
     comparison = documentData.comparison;
+    evidenceColors = colorsByEvidenceKey;
     selected = undefined;
     const hasReference = documentData.has_reference;
     filters.hidden = !hasReference;

@@ -3,6 +3,14 @@
   --many-quote-fill: repeating-linear-gradient(135deg, #dce5e9 0 4px, #eef2f4 4px 8px);
 }
 
+#workspace:has(#show-field-colors:not(:checked)) {
+  --source-field-fill: #e2e8e4;
+}
+
+#workspace:has(#show-field-colors:not(:checked)) :is(.field-color, #source-legend:not(:has([data-overlap]))) {
+  display: none;
+}
+
 pre {
   margin: 0;
   padding: .8rem;
@@ -53,7 +61,7 @@ pre {
 }
 
 .evidence-highlight {
-  background: var(--highlight, #edf0c9);
+  background: var(--source-field-fill, var(--highlight, #edf0c9));
   color: var(--ink);
   border-radius: .13rem;
   text-decoration: underline;
@@ -115,6 +123,18 @@ pre {
   margin-top: .45rem;
   white-space: pre;
   overflow-wrap: normal;
+}
+
+.prediction-field-swatch {
+  display: inline-block;
+  width: .65em;
+  height: .65em;
+  box-sizing: border-box;
+  margin-inline-end: .3em;
+  vertical-align: .04em;
+  border: 1px solid #17292338;
+  border-radius: .13em;
+  background: var(--field-color);
 }
 
 .json-key {

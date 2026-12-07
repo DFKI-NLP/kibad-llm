@@ -6,6 +6,8 @@ Choose a document to see its full source Markdown with evidence highlighted acro
 
 The legend above the source text shows the field colors. A field uses the same color across all documents in the open inspection file. A double underline marks text covered by two or more distinct evidence quotes. Highlights show one color band per field. At four distinct quotes or more, every combination uses the same blue-gray stripes. To try it, choose **Load example**, select `pond-margin-overlap.pdf`, and click **pond** to see four quotes across three fields.
 
+In **Prediction review**, a swatch beside a predicted value shows the same field color when that value has evidence matched in the source. Clear **Show field colors** beside the document selector to hide the swatches and use neutral highlights. Underlines and stripes indicate quote overlap, and value borders indicate comparison status.
+
 Evidence entries show the request's saved confidence as one to five stars. A green check means the linked value is marked **Correct** in **Prediction review**, and a red cross means it is marked **Missing reference**. Ungraded values and evidence without a matching final prediction have no check or cross.
 
 When **Source Markdown** and **Extraction details** are side by side, they share a height and the source text scrolls within its pane.

@@ -72,6 +72,7 @@ function renderLegend(legend, fields, palette, { striped, overlap }) {
   const entries = [...fields].sort().map((key) => {
     const { label, color } = palette.get(key);
     const item = document.createElement("li");
+    item.className = "field-color";
     item.textContent = label;
     item.style.setProperty("--highlight", color);
     return item;
