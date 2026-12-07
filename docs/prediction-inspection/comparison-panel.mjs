@@ -131,7 +131,7 @@ export function createComparisonPanel(panel, onSelectValue) {
     prediction = documentData.prediction;
     comparison = documentData.comparison;
     selected = undefined;
-    const hasReference = documentData.reference !== undefined;
+    const hasReference = documentData.has_reference;
     filters.hidden = !hasReference;
     unavailable.hidden = hasReference;
     showFilter("all");

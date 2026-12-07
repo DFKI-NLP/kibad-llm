@@ -25,17 +25,7 @@
           "genetic diversity"
         ]
       },
-      "reference": {
-        "habitat": [
-          "pond margin",
-          "open water"
-        ],
-        "taxa": [
-          {
-            "german_name": "Wasserkäfer"
-          }
-        ]
-      },
+      "has_reference": true,
       "requests": [
         {
           "start": 0,
@@ -262,6 +252,7 @@
           }
         ]
       },
+      "has_reference": false,
       "requests": [
         {
           "start": 0,

@@ -188,13 +188,12 @@ def prepare_inspection(
             "file_name": filename,
             "text": text,
             "prediction": prediction,
+            "has_reference": reference is not None,
             "requests": requests,
             "comparison": build_comparison(prediction, reference_fields),
         }
         if text_hash_mismatch:
             document["text_hash_mismatch"] = True
-        if reference_fields is not None:
-            document["reference"] = reference_fields
         documents.append(document)
 
     return {"version": 2, "skipped": skipped, "documents": documents}

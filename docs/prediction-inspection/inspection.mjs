@@ -79,14 +79,14 @@ export function readInspection(data) {
     if (entry.prediction !== null && !isRecord(entry.prediction)) {
       throw new Error(`Prediction in ${entry.file_name} must be a JSON object or null.`);
     }
-    if (Object.hasOwn(entry, "reference") && !isRecord(entry.reference)) {
-      throw new Error(`Reference in ${entry.file_name} must be a JSON object when provided.`);
+    if (typeof entry.has_reference !== "boolean") {
+      throw new Error(`Invalid or missing has_reference in ${entry.file_name}. Re-export the saved predictions.`);
     }
     if (Object.hasOwn(entry, "text_hash_mismatch") && typeof entry.text_hash_mismatch !== "boolean") {
       throw new Error(`Invalid text hash mismatch flag in ${entry.file_name}.`);
     }
     const validComparison = entry.comparison === null
-      ? entry.prediction === null && entry.reference === undefined
+      ? entry.prediction === null && !entry.has_reference
       : isComparison(entry.comparison, entry.prediction);
     if (!validComparison) {
       throw new Error(`Invalid comparison in ${entry.file_name}. Re-export the saved predictions.`);
