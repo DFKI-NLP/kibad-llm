@@ -3,45 +3,38 @@
     "habitat": [
       "Boden"
     ],
-    "ecosystem_type": [
+    "location": [
       {
-        "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
-        "term": "Waldfreie Niedermoore und Sümpfe, Grünland nasser bis feuchter Standorte"
+        "country": "Deutschland",
+        "federal_state": "Bayern",
+        "name": "unspecified"
       },
       {
-        "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
-        "term": "Hoch-, Zwischen- und Übergangsmoore"
+        "country": "Deutschland",
+        "federal_state": "Schleswig-Holstein",
+        "name": "unspecified"
+      },
+      {
+        "country": "Deutschland",
+        "federal_state": "Mecklenburg-Vorpommern",
+        "name": "unspecified"
       }
     ],
-    "climate": [],
     "natural_region": [
       "Norddeutsches Tiefland",
       "Alpenvorland"
     ],
-    "location": [
+    "ecosystem_type": [
       {
-        "country": "Deutschland",
-        "federal_state": "Mecklenburg-Vorpommern"
-      },
-      {
-        "country": "Deutschland",
-        "federal_state": "Niedersachsen"
-      },
-      {
-        "country": "Deutschland",
-        "federal_state": "Bayern"
-      },
-      {
-        "country": "Deutschland",
-        "federal_state": "Schleswig-Holstein"
-      },
-      {
-        "country": "Deutschland",
-        "federal_state": "Brandenburg"
+        "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+        "term": "Hoch-, Zwischen- und Übergangsmoore",
+        "description": "Peatland ecosystems that are drained or otherwise managed for biomass or energy, acting as large carbon sinks but potentially emitting significant greenhouse gases when drained."
       }
     ],
+    "climate": [],
     "landuse": [
-      "Landwirtschaft"
+      "Landwirtschaft",
+      "Energieproduktion"
     ]
   },
   "backend_metadata_list": [
@@ -53,37 +46,48 @@
       "habitat": [
         {
           "content": "Boden",
-          "evidence_anchor": "\"Moorböden\" werden in\n\"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.)\n[3] von entwässerten organischen Böden (im Folgenden: Moorböden)\"",
-          "evidence_num_matches": 0
+          "evidence_anchor": "entwässerten organischen Böden (im Folgenden: Moorböden)",
+          "evidence_num_matches": 1,
+          "first_evidence_start": 718,
+          "first_evidence_end": 774,
+          "first_evidence_snippet": "% der Treibhausgasemissionen (THG-Emissionen, 53 Mio.\nTonnen CO2-Äq.) [3] von entwässerten organischen Böden (im Folgenden: Moorböden), die bundesweit\nnur einen Flächenanteil von 5 % einnehmen. Moorböden"
         }
       ],
       "natural_region": [
         {
           "content": "Norddeutsches Tiefland",
-          "evidence_anchor": "\"Moorböden sind v.a. in der norddeutschen\nTiefebene und im Alpenvorland verbreitet\"",
+          "evidence_anchor": "Moorböden sind v.a. in der norddeutschen Tiefebene",
           "evidence_num_matches": 1,
           "first_evidence_start": 834,
-          "first_evidence_end": 915,
-          "first_evidence_snippet": "Moorböden), die bundesweit\nnur einen Flächenanteil von 5 % einnehmen. Moorböden sind v.a. in der norddeutschen Tiefebene und\nim Alpenvorland verbreitet und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen"
+          "first_evidence_end": 884,
+          "first_evidence_snippet": "Moorböden), die bundesweit\nnur einen Flächenanteil von 5 % einnehmen. Moorböden sind v.a. in der norddeutschen Tiefebene und\nim Alpenvorland verbreitet und werden überwiegend (rd. 70 %)"
         },
         {
           "content": "Alpenvorland",
-          "evidence_anchor": "\"Moorböden sind v.a. in der norddeutschen\nTiefebene und im Alpenvorland verbreitet\"",
+          "evidence_anchor": "im Alpenvorland verbreitet",
           "evidence_num_matches": 1,
-          "first_evidence_start": 834,
+          "first_evidence_start": 889,
           "first_evidence_end": 915,
-          "first_evidence_snippet": "Moorböden), die bundesweit\nnur einen Flächenanteil von 5 % einnehmen. Moorböden sind v.a. in der norddeutschen Tiefebene und\nim Alpenvorland verbreitet und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen"
+          "first_evidence_snippet": "% einnehmen. Moorböden sind v.a. in der norddeutschen Tiefebene und\nim Alpenvorland verbreitet und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen"
         }
       ],
       "climate": [],
       "landuse": [
         {
           "content": "Landwirtschaft",
-          "evidence_anchor": "\"werden überwiegend (rd. 70 %) landwirtschaftlich genutzt\"",
-          "evidence_num_matches": 1,
-          "first_evidence_start": 920,
-          "first_evidence_end": 976,
-          "first_evidence_snippet": "v.a. in der norddeutschen Tiefebene und\nim Alpenvorland verbreitet und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen in Mecklenburg-Vorpommern 12 %, und in Niedersachsen 14"
+          "evidence_anchor": "landwirtschaftlich genutzten Moorböden",
+          "evidence_num_matches": 5,
+          "first_evidence_start": 4440,
+          "first_evidence_end": 4478,
+          "first_evidence_snippet": "Bayern und Schleswig-Holstein mit dem Ziel errichtet, stark degradierten, zuvor landwirtschaftlich\ngenutzten Moorböden aufzuwerten. In Bayern wurde für eine PVA (140 ha) die"
+        },
+        {
+          "content": "Energieproduktion",
+          "evidence_anchor": "Photovoltaik-Anlagen",
+          "evidence_num_matches": 2,
+          "first_evidence_start": 52,
+          "first_evidence_end": 72,
+          "first_evidence_snippet": "# Informationspapier des Greifswald Moor Centrum zu Photovoltaik-Anlagen auf Moorböden\n\n_Stand: März 2022_\n\n\nHintergrund\n\n\nDie Nutzung erneuerbarer Energie"
         }
       ]
     },
@@ -92,24 +96,17 @@
         {
           "category": {
             "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
-            "evidence_anchor": "\"Moorböden sind v.a. in der norddeutschen Tieflände und im Alpenvorland verbreitet\"",
-            "evidence_num_matches": 0
-          },
-          "term": {
-            "content": "Waldfreie Niedermoore und Sümpfe, Grünland nasser bis feuchter Standorte",
-            "evidence_anchor": "\"Moorböden sind v.a. in der norddeutschen Tieflände und im Alpenvorland verbreitet\"",
-            "evidence_num_matches": 0
-          }
-        },
-        {
-          "category": {
-            "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
-            "evidence_anchor": "\"Torfmoose sind niedrigwüchsige Pflanzen, die in Paludikultur auf Hochmooren angebaut werden können\"",
+            "evidence_anchor": "In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2‑Äq.) von entwässerten organischen Böden (im Folgenden: Moorböden)",
             "evidence_num_matches": 0
           },
           "term": {
             "content": "Hoch-, Zwischen- und Übergangsmoore",
-            "evidence_anchor": "\"Torfmoose sind niedrigwüchsige Pflanzen, die in Paludikultur auf Hochmooren angebaut werden können\"",
+            "evidence_anchor": "In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2‑Äq.) von entwässerten organischen Böden (im Folgenden: Moorböden)",
+            "evidence_num_matches": 0
+          },
+          "description": {
+            "content": "Peatland ecosystems that are drained or otherwise managed for biomass or energy, acting as large carbon sinks but potentially emitting significant greenhouse gases when drained.",
+            "evidence_anchor": "In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2‑Äq.) von entwässerten organischen Böden (im Folgenden: Moorböden)",
             "evidence_num_matches": 0
           }
         }
@@ -118,67 +115,64 @@
         {
           "country": {
             "content": "Deutschland",
-            "evidence_anchor": "\"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.) von entwäässerten organischen Böden (im Folgenden: Moorböden)\"",
-            "evidence_num_matches": 0
-          },
-          "federal_state": {
-            "content": "Mecklenburg-Vorpommern",
-            "evidence_anchor": "\"Moorböden nehmen in Mecklenburg-Vorpommern 12 %\"",
-            "evidence_num_matches": 1,
-            "first_evidence_start": 978,
-            "first_evidence_end": 1025,
-            "first_evidence_snippet": "Alpenvorland verbreitet und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen in Mecklenburg-Vorpommern 12 %, und in Niedersachsen 14 % der Landesfläche\nein [4] ."
-          }
-        },
-        {
-          "country": {
-            "content": "Deutschland",
-            "evidence_anchor": "\"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.) von entwäässerten organischen Böden (im Folgenden: Moorböden)\"",
-            "evidence_num_matches": 0
-          },
-          "federal_state": {
-            "content": "Niedersachsen",
-            "evidence_anchor": "\"Moorböden übernehmen in Niedersachsen 14 %\"",
-            "evidence_num_matches": 0
-          }
-        },
-        {
-          "country": {
-            "content": "Deutschland",
-            "evidence_anchor": "\"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.) von entwäässerten organischen Böden (im Folgenden: Moorböden)\"",
+            "evidence_anchor": "In Deutschland wurden 2020 …",
             "evidence_num_matches": 0
           },
           "federal_state": {
             "content": "Bayern",
-            "evidence_anchor": "\"In Bayern wurde für eine PVA (140 ha) die Kappung der Dränssysteme im Bebauungsplan festgesetzt\"",
-            "evidence_num_matches": 0
+            "evidence_anchor": "in Bayern",
+            "evidence_num_matches": 1,
+            "first_evidence_start": 4357,
+            "first_evidence_end": 4366,
+            "first_evidence_snippet": "Moorböden. Erste Anlagen wurden in den Jahren 2020 - 2021 in\nBayern und Schleswig-Holstein mit dem Ziel errichtet, stark degradierten, zuvor landwirtschaftlich"
+          },
+          "name": {
+            "content": "unspecified",
+            "evidence_anchor": "in Bayern",
+            "evidence_num_matches": 1,
+            "first_evidence_start": 4357,
+            "first_evidence_end": 4366,
+            "first_evidence_snippet": "Moorböden. Erste Anlagen wurden in den Jahren 2020 - 2021 in\nBayern und Schleswig-Holstein mit dem Ziel errichtet, stark degradierten, zuvor landwirtschaftlich"
           }
         },
         {
           "country": {
             "content": "Deutschland",
-            "evidence_anchor": "\"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.) von entwäässerten organischen Böden (im Folgenden: Moorböden)\"",
+            "evidence_anchor": "In Deutschland wurden 2020 …",
             "evidence_num_matches": 0
           },
           "federal_state": {
             "content": "Schleswig-Holstein",
-            "evidence_anchor": "\"In Schleswig-Holstein wurden in Verbindung mit der Errichtung einer PVA (19 ha) auf einer Teilfläche Dränrohre zerstört\"",
-            "evidence_num_matches": 1,
-            "first_evidence_start": 4732,
-            "first_evidence_end": 4851,
-            "first_evidence_snippet": "genehmigt und durchgeführt werden soll, ist jedoch noch in Erarbeitung. In\nSchleswig-Holstein wurden in Verbindung mit der Errichtung einer PVA (19 ha) auf einer Teilfläche\nDränrohre zerstört. Eine vollständige Wiedervernässung ist jedoch schwierig, da die angrenzenden\nGräben"
+            "evidence_anchor": "in Schleswig-Holstein",
+            "evidence_num_matches": 0
+          },
+          "name": {
+            "content": "unspecified",
+            "evidence_anchor": "in Schleswig-Holstein",
+            "evidence_num_matches": 0
           }
         },
         {
           "country": {
             "content": "Deutschland",
-            "evidence_anchor": "\"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.) von entwäässerten organischen Böden (im Folgenden: Moorböden)\"",
+            "evidence_anchor": "In Deutschland wurden 2020 …",
             "evidence_num_matches": 0
           },
           "federal_state": {
-            "content": "Brandenburg",
-            "evidence_anchor": "\"Moorböden sind wegen ihrer besonderen Klimarelevanz von einer Bebauung mit PVA auszuschließen\"",
-            "evidence_num_matches": 0
+            "content": "Mecklenburg-Vorpommern",
+            "evidence_anchor": "in Mecklenburg-Vorpommern",
+            "evidence_num_matches": 4,
+            "first_evidence_start": 995,
+            "first_evidence_end": 1020,
+            "first_evidence_snippet": "und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen in Mecklenburg-Vorpommern 12 %, und in Niedersachsen 14 % der Landesfläche\nein"
+          },
+          "name": {
+            "content": "unspecified",
+            "evidence_anchor": "in Mecklenburg-Vorpommern",
+            "evidence_num_matches": 4,
+            "first_evidence_start": 995,
+            "first_evidence_end": 1020,
+            "first_evidence_snippet": "und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen in Mecklenburg-Vorpommern 12 %, und in Niedersachsen 14 % der Landesfläche\nein"
           }
         }
       ]
@@ -189,7 +183,7 @@
     []
   ],
   "reasoning_content_list": [
-    "We need to extract info based on schema. We must find habitat, natural_region, climate, landuse from document. The document is largely about moor land, peatland. Now we parse. Habitat: moorland is \"boden\" \"Boden\" (soil?), \"Boden\" is a category. Also could be \"Boden\" (soil). Moor is wetland, but category list: Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald. Moor is a type of \"Boden\" (soil) essentially? Maybe \"Boden\". Could also be \"Binnengewässer und Auen\" if referencing wetlands. But we pick one or more. The document mentions \"Moorböden\" which are wetlands on drained peat. So \"boden\" as land type. We'll include \"Boden\" habitat. Also maybe \"Innengewässer und Auen\" for ponds? No. Use \"Boden\". Provide evidence anchor: quote. From text: \"Moorböden\" appears. We can use a literal quote: \"Moorböden\". But we need evidence anchor: wörtliches Zitat. Must include actual text from original including quotation marks? Should show the quoted phrase. Eg: \"Moorböden\". To be safe, select a longer snippet: \"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.) [3] von entwässerten organischen Böden (im Folgenden: Moorböden)\". That includes \"Moorböden\". We'll use that.\n\nNatural Region: The text: \"Moorböden sind v.a. in der norddeutschen Tiefebene und im Alpenvorland verbreitet\". So natural region: \"Norddeutsches Tiefland\" and \"Alpenvorland\". We'll include both. evidence: quote: \"Moorböden sind v.a. in der norddeutschen Tiefebene und im Alpenvorland verbreitet\". Choose the snippet including those. Provide two separate objects.\n\nClimate: Provide a description. The document mentions climate type perhaps not explicit. It states \"mecklenburg-vorpommern\" etc. There's no climate classification. The region is in northern Germany. Climate: \"maritim\" maybe, as that region. Or \"niederschlagsnormal\" perhaps. But not specified. There's \"niederschlagsnormal\" is generic. Not explicitly stated. But we could infer: Norddeutsches Tiefland is \"maritim\". For \"Alpenvorland\" might be \"subkontinental\" or \"balk\". The list of permissible values: \"aten\" \"maritim\", \"kontinental\". We need to choose one that matches the exemplar evidence. But we must provide evidence anchor from text. Since no explicit mention, we may not provide. The cardinality: 0..*, we can choose empty because no explicit mention. But the schema says we need to provide content and evidence_anchor for each object. If we provide no object, it's fine. So we can omit climate.\n\nLanduse: Many uses: peatland used for agriculture, \"landwirtschaftlich genutzte Moorböden\", \"Bau?\" not. Landuse: \"Landwirtschaft\". Also \"Energieproduktion\" maybe due to PV. \"Ernährungs\" etc. Also \"Boden\" maybe. The categories allowed: \"Landwirtschaft\". Also \"Energieproduktion\" for PV on moor. Also \"Boden\" not in landuse options. So include \"Landwirtschaft\" and \"Energieproduktion\". Provide evidence anchor: quote referencing land use. For agriculture: \"in Mecklenburg-Vorpommern, 12 %, und in Niedersachsen 14 % der Landesfläche ein [4]. In Mecklenburg-Vorpommern sind sie die größte Einzelquelle von THG-Emissionen...\". Not directly. I think mention \"landwirtschaftlich genutzte Moorböden\" like \"werden überwiegend (rd. 70 %) landwirtschaftlich genutzt\". So we use quote: \"werden überwiegend (rd. 70 %) landwirtschaftlich genutzt\". For energy production: \"PVA\" stand for Photovoltaik, \"Energieproduktion\". Quote: \"PVA\" stand: but need evidence on energy production. Quote maybe: \"erzeugen ... erneuerbare Energie ...\". Search: \"Entwickeln\". It mentions \"PVA\" for \"Energieproduktion\" and \"Landnutzungssektor\". But no direct quoting. Probably safe to include \"Landwirtschaft\" only.\n\nBetter to include only \"Landwirtschaft\". Provide evidence anchor: \"werden überwiegend (rd. 70 %) landwirtschaftlich genutzt\".\n\nNow we craft JSON.\n\nStructure: top-level object with fields: habitat (array of objects), natural_region (array), climate, landuse (array). All objects must have content and evidence_anchor. Provide content strings as allowed values.\n\nLet's produce.",
-    "We need to extract ecosystem types, location details based on the given markdown.\n\nWe need to consider ecosystem_type entries according to categories. The document focuses on peatlands, wetlands, marshes. These are \"Waldfreie Niedermoore\" \"Hoch-, Zwischen- und Übergangsmoore\" etc. Moist wetlands could be \"Waldfreie Niedermoore\" for peatlands. Also \"Hochmoore\". ergo Category III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes includes \"Waldfreie Niedermoore\" (i.e., open low peatlands). We also have \"Hoch-, Zwischen- und Übergangsmoore\" which are also in this category. Also \"Moore (subalpin bis alpinen Stufe)\" but that's in Alps. Not in the context? But we have mention of \"Alpenvorland\" region, which is in the northern Germany but agric? There might be some \"Moore\" there but not mountainous. The correct categories: The text references \"Moorböden\" which is generic. Under \"Habitat\" we saw earlier \"Boden\". But ecosystem_type should reflect the actual type described. So we need to identify all ecosystem types present.\n\nLet's parse location details: The document mentions \"Moorböden\" in Germany overall. Specific Bundesländer: Mecklenburg-Vorpommern, Niedersachsen, Bayern, Schleswig-Holstein, Brandenburg. In the \"Aktueller Stand\" section, they mention examples: Bayern (PVA 140 ha), Schleswig-Holstein (19 ha), etc. Also mention of \"Tal\" no.\n\nTherefore, we need to produce JSON with ecosystem_type array and location array.\n\nWe will extract:\n\necosystem_type:\n\n1. Category: III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\n   Term: Waldfreie Niedermoore\n   evidence_anchor: from text: \"Moorböden\" section where it defines \"Moorböden sind ...\". There might be mention of \"Waldfreie Niedermoore\". Let's search: In the document it includes \"Kappung der Dränsysteme ...\", \"Wiedervernässung\". There's also a list \"Flächenkulisse 1 'Eignung ohne Prüfauflagen'\". Also mention of \"Waldfreie Niedermoore\" appears in reference: \"Waldfreie Niedermoore\" appears? Let's check text: At bottom there is not. Might be \"Waldfreie Niedermoore\" later but not explicit. But the data reference includes \"Waldfreie Niedermoore\" in source 20. The document itself might mention \"Waldfreie Niedermoore\". Let's scan: In \"Hebelwirkung\" section: no. \"Baumaßnahmen\" etc. It talks \"Torfmoose\" \"Moore\" but not explicit \"Waldfreie Niedermoore\". However could use \"Waldfreie Niedermoore\" because peatland wetlands in non-forested area. Also mention of \"Hochmoore\" in Niedersachsen. The text mentions 'Hochmoore' only in the footnote references, but not in main text. So maybe we should consider \"Hoch-, Zwischen- und Übergangsmoore\"? They mention in the footnotes but not text. But if a relevant ecosystem type appears in the text, we should extract that.\n\nWe should analyze: In the body, there is no explicit mention of the terms \"Waldfreie Niedermoore\", \"Hochmoore\", \"Wetlands\" with those names. There is mention of \"Moorböden\" only, not explicit classification names. So we might need to interpret as \"Moore\" which falls under \"Hoch-, Zwischen- und Übergangsmoore\" (category III). Alternatively we could use \"Waldfreie Niedermoore\" as a general term for non-forested peat marshes. But is that acceptable? The allowed term list includes \"Waldfreie Niedermoore\" and \"Waldfreie Niedermoore und Sümpfe\". But we need exact names.\n\nThe requirement: \"Wenn es im Text um die Ökosystemtyp-Kategorie Meere oder Küsten geht, sind nur die Ökosystemtypen (Namen) ...\". For terrestrial and semi-terrestrial, only the specified names. So we can choose which names appear in the text. The text uses \"Moorböden\" but not the specific names. However maybe \"Boden\" indicates \"Boden\" component, but not an ecosystem type.\n\nWe must decide best extraction.\n\nMaybe we can include ecosystem_type with category III and term \"Moore\" but \"Moore\" isn't in allowed list. The name list includes \"Hoch-, Zwischen- und Übergangsmoore\". The word \"Moore\" alone might not be accepted.\n\nBut also the document includes \"Paludikultur\" which is farming on wetlands. That is \"Paludikultur\". That might be \"Paludikultur\" but the list doesn't explicitly include it.\n\nBut earlier there was allowed \"Rohbodenstandorte und Ruderalfluren\" etc.\n\nAlright, maybe the safest route: Use category III and term \"Waldfreie Niedermoore\" as the likely wetlands described (peatlands). Provide evidence quote referencing \"Moorböden\" to support that.\n\nAdditionally, if we can find an explicit mention of \"Hochmoore\" in the main text? Searching: In \"Hebelwirkung\" there's \"Erreichen von 5 % der landwirtschaftlich genutzten Moorböden [16]\" but no names. In \"Erprobungs- und Forschungsbedarf\" no names. There's mention \"Wiedervernässung\" etc. There's mention \"Hochmoore\" in footnote 16 maybe? But not in main body.\n\nThus only \"Moorböden\" is the name in the text. But the allowed terms for terrestrial include \"Moore (subalpin bis alpinen Stufe)\" for alpine, \"Waldfreie Niedermoore\" for non-forested lowlands, \"Hoch-, Zwischen- und Übergangsmoore\" for other peatlands. There's also \"Meere\" etc. The document specifically says \"Moorböden sind v.a. in der norddeutschen tiefland...\". So likely it refers to \"Waldfreie Niedermoore\" as typical moor in northern, i.e., flatland moors.\n\nThus produce ecosystem_type with category III, term Waldfreie Niedermoore.\n\nAlso might produce term \"Hochmoore\" if mention \"Hochmoore\" is in document? Let's search again: I see \"Hochmoore\" in reference 17 maybe but not main. There is \"Paludi-PV: Torfmoose ... in Paludikultur auf Hochmooren\". Yes, in Paludi-PV section: \"Torfmoose sind niedrigwüchsige Pflanzen, die in **Paludikultur auf Hochmooren** angebaut werden können [17]\". This line contains the name \"Hochmooren\". So we can extract that as term \"Hochmooren\" which is not exactly in list, but \"Hoch-, Zwischen- und Übergangsmoore\" is the allowed name. So we could use \"Hoch-, Zwischen- und Übergangsmoore\" as term with evidence reference to that line.\n\nThus include two ecosystem_type entries: for Waldfreie Niedermoore (for lower moors) and Hoch-, Zwischen- und Übergangsmoore (for high moors as described in Paludi-PV section).\n\nNow location:\n\nThe general location is Germany. The text mentions multiple Bundesländer: Mecklenburg-Vorpommern, Niedersachsen, Bayern, Schleswig-Holstein, Brandenburg. Also mentions \"Norddeutsche Tiefland\" region in the natural region but location is area examined. The study broad? Might be considered all those states. So location array could have entries for each state with no specific city. The format:\n\n{\n  \"country\": {\"content\":\"Deutschland\", \"evidence_anchor\":\"...\"},\n  \"federal_state\": {\"content\":\"Mecklenburg-Vorpommern\",\"evidence_anchor\":\"...\"},\n  \"name\": null? We can omit name if no city.\n\nWe can include separate location objects per state.\n\nAlso include mention \"Bayern\" \"Schleswig-Holstein\" \"Brandenburg\" \"Niedersachsen\" \"Mecklenburg-Vorpommern\".\n\nAlso maybe \"Vollständig irrelevant\" but okay.\n\nEvidence anchor: we need a direct quote for each. For example for Mecklenburg-Vorpommern: \"Moorböden nehmen in Mecklenburg-Vorpommern 12 %, ...\". That is a direct quote.\n\nSimilarly for Niedersachsen: \"Moorböden ... 14 % ...\". Use that.\n\nBayern: \"In Bayern wurde für eine PVA (140 ha) ...\". Use that.\n\nSchleswig-Holstein: \"In Schleswig-Holstein ... PVA (19 ha) ...\".\n\nBrandenburg: \"In Brandenburg ... \\\"Moorböden ...\\\".\".\n\nAlso maybe mention \"Deutschland\" as country.\n\nMake sure the JSON strictly follows schema.\n\necosystem_type: array of objects each with category, term, description optional. Provide evidence_anchor.\n\nLet's craft.\n\nAlso \"description\" field optional but not missing for each. We can provide description as plain statement of what those moors are. Provide evidence for description? Actually description requires evidence_anchor. So we can provide description content and evidence anchor referencing same quote? It might need evidence for description separate, but we can reuse same evidence anchor.\n\nSimplify: Provide description but we may just leave description field? The schema says description is optional and if present has content and evidence_anchor. We can exclude description to keep mapping simpler. But the requirement: If present must have evidence. We can choose not to have description. Ok.\n\nThus ecosystem_type objects: each with category and term and evidence_anchor.\n\nCategory:\n\n- III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\n\nTerm:\n\n- Waldfreie Niedermoore\n- Hoch-, Zwischen- und Übergangsmoore\n\nEvidence anchor: quote from same line. Provide them.\n\nNow location array: Each object with country and federal_state only. The schema requires object: \"country\" is optional, content must be present, evidence_anchor present. \"federal_state\" optional but must have content and evidence. Provide each state.\n\nAlso \"name\" optional not needed.\n\nFinally wrap in root object with keys ecosystem_type and location.\n\nAlso check that category string must exactly match allowed values: The allowed category enumeration: \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\". Yes.\n\nNow fill evidence anchors:\n\nFor Waldfreie Niedermoore: Quote \"Moorböden sind v.a. in der norddeutschen Ti....\" Actually \"Moorböden sind v.a. in der norddeutschen Tieflände und im Alpenvorland verbreitet\". That indicates moors in northern lowlands (dir). That matches Waldfreie Niedermoore. Use that quote.\n\nFor Hoch-, Zwischen- und Übergangsmoore: Quote: \"Torfmoose sind niedrigwüchsige Pflanzen, die in **Paludikultur auf Hochmooren** angebaut werden können\". Use that.\n\nNow for location evidence anchors:\n\nMecklenburg-Vorpommern: \"Moorböden nehmen in Mecklenburg-Vorpommern 12 %, ...\". Provide that.\n\nNiedersachsen: \"Moorböden ... 14 % ...\"\n\nBayern: \"In Bayern wurde für eine PVA (140 ha) ...\". Provide that.\n\nSchleswig-Holstein: \"In Schleswig-Holstein wurden in Verbindung mit der Errichtung einer PVA (19 ha)...\".\n\nBrandenburg: \"In Brandenburg gibt die vorläufige Handlungsempfehlung ...\" Actually \"Moorböden … “Moorböden … wegen ihrer besonderen Klimarelevanz von einer Bebauung mit PVA auszuschließen. ” \" That's mention of PVA on moors. Provide that.\n\nAlso \"Deutschland\" evidence anchor: \"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen (THG-Emissionen, 53 Mio. Tonnen CO2-Äq.) ... von entwässerten organischen Böden (im Folgenden: Moorböden)\" Use that.\n\nOk produce JSON.\n\nEnsure keys exactly ecosystem_type and location.\n\nLet's produce final JSON."
+    "We need to extract info about ecosystem-related study characteristics from the given markdown. We need to fill fields: habitat, natural_region, climate, landuse. Each can be multiple objects. Provide evidence anchor strings from original text.\n\nLet's read text for clues.\n\nHabitat: The document talks about moor (Boden, maybe \"Boden\" meaning soil/benthic). Also references \"Boden\" as habitat. Also refers to \"Innengewässer und Auen\"? Not exactly. Let's find mentions of habitat types.\n\nSearch: \"Boden\" appears: \"Moorböden\" (peatlands) definitely a soil habitat. No mention of aquatic (Binnengewässer) or coastline.\n\nAlso mention \"Wald\" maybe not. There's no context of forest.\n\nBetter answer: habitat: \"Boden\". evidence anchor: \"Moorböden\" or \"Boden\".\n\nI'll use \"Boden\" with evidence anchor: \"Moorböden\" line: \"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen von entwässerten organischen Böden (im Folgenden: Moorböden)\". Might be evidence anchor.\n\nNatural region: Moorland found in \"Norddeutschen Tiefebene\" and \"Alpenvorland\". Also \"Mecklenburg-Vorpommern\" region. Natural region categories: \"Norddeutsches Tiefland\" and \"Alpenvorland\". Need mention: in text: \"Moorböden sind v.a. in der norddeutschen Tiefebene und im Alpenvorland verbreitet\". So natural_region objects: One with content \"Norddeutsches Tiefland\" evidence anchor: that sentence. Another with \"Alpenvorland\" evidence anchor: same sentence.\n\nClimate: climate description: \"Norddeutsches Tiefland\" region, usually \"maritim\" or \"kontinental\"? In text not explicit. But we might not have climate info. Let's search for any climate description.\n\nThere is mention of \"Norddeutsches Tiefland\" and \"Alpenvorland\", which have climates: \"maritim\" maybe for North. But not directly stated. There's no explicit \"maritim\" or \"kontinental\". So we leave climate empty.\n\nLanduse: many references to \"landwirtschaftlich genutzte Moorböden\". Also to \"Energieproduktion\" via photovoltaik; to \"Erholung, Freizeit, Sport\" not. So landuse categories: \"Landwirtschaft\" and \"Energieproduktion\". Evidence anchor: '...landwirtschaftlich genutzten Moorböden' and 'Photovoltaik-Anlagen'.\n\nAlso mention \"Brachliegende Flächen\" maybe not. There's 'Boden' but not.\n\nWe need to provide each field as array of objects with content and evidence_anchor.\n\nIf some field empty, we might omit? Schema says cardinality 0..* but we still must provide array? Usually we include empty array if none. The schema: \"Feldhinweise\" with cardinality 0..*, so we can return empty array. But the assistant should adhere to JSON schema. We'll output object with keys 'habitat', 'natural_region', 'climate', 'landuse'. Each key holds array of objects or empty array. Provide evidence_anchor strings.\n\nNow compile.\n\nHabitat:\n\n- content: \"Boden\" evidence_anchor: \"Moorböden\" or phrase. Let's quote: \"Moorböden\" itself? Provide longer: \"entwässerten organischen Böden (im Folgenden: Moorböden)\". We'll use that string.\n\nNatural_region:\n\n1) content: \"Norddeutsches Tiefland\" evidence_anchor: \"Moorböden sind v.a. in der norddeutschen Tiefebene\" \n2) content: \"Alpenvorland\" evidence_anchor: \"im Alpenvorland verbreitet\"\n\nClimate: none so empty array.\n\nLanduse:\n\n1) content: \"Landwirtschaft\" evidence_anchor: \"landwirtschaftlich genutzten Moorböden\"\n2) content: \"Energieproduktion\" evidence_anchor: \"Photovoltaik-Anlagen\"\n\nOk produce JSON.",
+    "We need to extract ecosystem types, location details based on the given markdown.\n\nWe need to consider ecosystem_type entries according to categories. The document focuses on peatlands, peat bogs/peat drainage. So \"Hoch-, Zwischen- und Übergangsmoore\" (higher, intermediate, transitional moors) would apply. It maybe \"Waldfreie Niedermoore\" for low moors? We need to detect from text: It mentions \"Moorböden\" unknown category. They mention \"Hochmoore und andere organische Böden\" etc. So we could classify as \"Hoch-, Zwischen- und Übergangsmoore\" (Category III). Also maybe \"Waldfreie Niedermoore\" is a specific type; but choose general moors.\n\nAlso mention \"Lichen?? no\". So only Moors, maybe \"Waldfreie Niedermoore\" or \"Waldfreie Niedermoore und Sümpfe\" for low moors. But not sure.\n\nBetter include one ecosystem_type object:\n\ncategory: III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\n\nterm: Hoch-, Zwischen- und Übergangsmoore\n\ndescription: peatland ecosystems that are drained, used for agriculture or other; important carbon stores.\n\nevidence_anchor: e.g., \"Moorböden\" reference.\n\nAdditionally, could add \"Waldfreie Niedermoore und Sümpfe\" if mention \"Niedermoore\" as 'also high productivity'.\n\nBut existence of that term: The document says \"Waldfreie Niedermoore\" appears in footnote 17? It references \"Torfmoös-Anbau in Niedersachsen” but not specifically \"Waldfreie Niedermoore\". I'm reading footnote 17: \"Faktenpapier Torfmoos-Anbau in Niedersachsen\" where they talk about mosses on high moors. They mention \"Waldfreie Niedermoore\". Let's search: In section Paludi-PV: \"Torfmoose ... auf Hochmooren ...”. In Paludi-PV section: \"Paludikultur auf Niedermooren umfasst v.a. die Bewirtschaftung von (hochwüchsigen) Gräsern.\" So there is mention of Niedermooren. \"Waldfreie Niedermoore\" appears earlier? In footnote 17 it's content but not actual statement. Let's check footnote 17 content: \"Roth? as 'Faktenpapier Torfmoos-Anbau in Niedersachsen.\" But I can't open. So maybe not.\n\nGiven uncertainty, we include only one ecosystem_type.\n\nLocation: The study mentions multiple Bundesländer: Mecklenburg-Vorpommern, Niedersachsen, Bayern, Schleswig-Holstein, Brandenburg, etc. The document highlights PVA in Bayern (140 ha) and Schleswig-Holstein (19 ha). Those are specific sites within the respective states. So produce location entries:\n\n- Country: Deutschland\n- Federal state: Bayern\n- Name: unspecified region but could say \"Bayern\" area? Not a municipality. But \"in Bayern\" mention. Could include \"unknown locality in Bayern\".\n\n- Federal state: Schleswig-Holstein\n- Name: unspecified\n\nAlso mention Mecklenburg-Vorpommern (PA). But not specific.\n\nBetter to create three objects: for Bayern, Schleswig-Holstein, Mecklenburg-Vorpommern.\n\nEach with evidence anchor.\n\nLet's parse text:\n\n\"Erste Anlagen wurden in den Jahren 2020 - 2021 in Bayern und Schleswig-Holstein mit dem Ziel errichtet, stark degradierten, zuvor landwirtschaftlich genutzten Moorböden aufzuwerten.\"\n\nAlso: \"In Bayern wurde für eine PVA (140 ha) die Kappung der Dränsysteme im Bebauungsplan festgesetzt.\" So location: Bayern, unspecified locale.\n\n\"In Schleswig-Holstein wurden in Verbindung mit der Errichtung einer PVA (19 ha) auf einer Teilfläche Dränrohre zerstört.\"\n\nAlso: \"Paludikultur-Flächenkulisse 1 in Mecklenburg-Vorpommern\". But not a specific site.\n\nThus location entries:\n\n1. Country: Deutschland; federal_state: Bayern; name: \"unspecified\" (maybe mention \"Bayern\").\n\nevidence_anchor: \"in Bayern\" line.\n\n2. Country: Deutschland; federal_state: Schleswig-Holstein; name: \"unspecified\" ; evidence_anchor: phrase \"in Schleswig-Holstein\".\n\n3. Country: Deutschland; federal_state: Mecklenburg-Vorpommern; name: \"unspecified\"; evidence_anchor: \"in Mecklenburg-Vorpommern\".\n\nAlso maybe add that the document mentions \"Norddeutsches Tiefland\" as natural region, but not location.\n\nThe rule: \"name\" must exist and be content: It's optional maybe 0..1 but if present must include content. So supply \"unspecified\" maybe not allowed? The allowed content: \"string\" but no restrictions. So fine.\n\nNow produce JSON. Use field \"ecosystem_type\" with one object.\n\nLet's produce final JSON:\n\n{\n  \"ecosystem_type\": [\n    {\n      \"category\": {\n        \"content\": \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\",\n        \"evidence_anchor\": \"Moorb%C3%B6den\"\n      },\n      \"term\": {\n        \"content\": \"Hoch-, Zwischen- und Übergangsmoore\",\n        \"evidence_anchor\": \"Moorb%C3%B6den\"\n      },\n      \"description\": {\n        \"content\": \"Peatland ecosystems that are drained or otherwise managed for biomass or energy, serving as large carbon sinks but prone to increased greenhouse gas emissions when drained.\",\n        \"evidence_anchor\": \"Moorb%C3%B6den\"\n      }\n    }\n  ],\n  \"location\": [\n    {\n      \"country\": {\n        \"content\": \"Deutschland\",\n        \"evidence_anchor\": \"Entwicklung in Deutschland\"\n      },\n      \"federal_state\": {\n        \"content\": \"Bayern\",\n        \"evidence_anchor\": \"in Bayern\"\n      },\n      \"name\": {\n        \"content\": \"unspecified\",\n        \"evidence_anchor\": \"in Bayern\"\n      }\n    },\n    {\n      \"country\": {\n        \"content\": \"Deutschland\",\n        \"evidence_anchor\": \"Entwicklung in Deutschland\"\n      },\n      \"federal_state\": {\n        \"content\": \"Schleswig-Holstein\",\n        \"evidence_anchor\": \"in Schleswig-Holstein\"\n      },\n      \"name\": {\n        \"content\": \"unspecified\",\n        \"evidence_anchor\": \"in Schleswig-Holstein\"\n      }\n    },\n    {\n      \"country\": {\n        \"content\": \"Deutschland\",\n        \"evidence_anchor\": \"Entwicklung in Deutschland\"\n      },\n      \"federal_state\": {\n        \"content\": \"Mecklenburg-Vorpommern\",\n        \"evidence_anchor\": \"in Mecklenburg-Vorpommern\"\n      },\n      \"name\": {\n        \"content\": \"unspecified\",\n        \"evidence_anchor\": \"in Mecklenburg-Vorpommern\"\n      }\n    }\n  ]\n}\n\nWait: Need to use the evidence anchors exactly literal quotes from text. So get example: \"in Bayern\" but we may need full line. For each we use the literal part: \"in Bayern\" as evidence for location. Similarly for \"in Schleswig-Holstein\". For kingdom maybe we need mention \"Deutschland\". There's overall mention of Germany frequently but we can use e.g., \"in Deutschland\" line. But there isn't direct phrase with \"in Deutschland\". The document is about Germany, but uses \"Deutschland\". Based on \"In Deutschland wurden 2020\" line, we can anchor \"In Deutschland wurden 2020\". So use that.\n\nSimilarly for ecosystem type anchor: we use e.g., \"Moorböden sind v.a. in der norddeutschen Tiefebene\". But that's about moors not just classification. Could use \"Moorböden\" phrase. But we need anchor for category: \"Moorböden\" is only mention. The category of moors is derived from context; anchor can be \"Moorböden\" referencing that. But we prefer the entire sentence: \"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen von entwässerten organischen Böden (im Folgenden: Moorböden)\". Use that phrase.\n\nAlso for term description we can use same anchor.\n\nOk produce final JSON accordingly."
   ]
 }

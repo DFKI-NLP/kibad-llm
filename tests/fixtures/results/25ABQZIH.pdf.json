@@ -2,29 +2,39 @@
     "file_name": "25ABQZIH.pdf",
     "character_start": 0,
     "character_end": 24442,
-    "response_content": "{\n  \"habitat\": [\n    {\n      \"content\": \"Boden\",\n      \"evidence_anchor\": \"Moorböden sind v.a. in der norddeutschen Tiefebene und im Alpenvorland verbreitet\"\n    }\n  ],\n  \"taxa\": [\n    {\n      \"scientific_name\": {\n        \"content\": \"Insekten\",\n        \"evidence_anchor\": \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"\n      },\n      \"species_group\": {\n        \"content\": \"Insekten\",\n        \"evidence_anchor\": \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Amphibien und Reptilien\",\n        \"evidence_anchor\": \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"\n      },\n      \"species_group\": {\n        \"content\": \"Amphibien und Reptilien\",\n        \"evidence_anchor\": \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vögel\",\n        \"evidence_anchor\": \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"\n      },\n      \"species_group\": {\n        \"content\": \"Vögel\",\n        \"evidence_anchor\": \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"\n      }\n    }\n  ],\n  \"biodiversity_level\": [\n    {\n      \"content\": \"Zusammensetzung der Artengemeinschaft\",\n      \"evidence_anchor\": \"Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen\"\n    }\n  ]\n}",
+    "response_content": "{\"habitat\":[{\"content\":\"Boden\",\"evidence_anchor\":\"Moorböden\"},{\"content\":\"Agrar- und Offenland\",\"evidence_anchor\":\"landwirtschaftlich genutzte Moorböden\"}],\"taxa\":[{\"species_group\":{\"content\":\"Insekten\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}},{\"species_group\":{\"content\":\"Amphibien und Reptilien\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}},{\"species_group\":{\"content\":\"Vögel\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}}],\"biodiversity_level\":[{\"content\":\"Artenvielfalt\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}],\"ecosystem_type\":[{\"category\":{\"content\":\"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\",\"evidence_anchor\":\"Hochmoore\"},\"term\":{\"content\":\"Hoch-, Zwischen- und Übergangsmoore\",\"evidence_anchor\":\"Hochmoore\"}} ,{\"category\":{\"content\":\"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\",\"evidence_anchor\":\"Niedermoore\"},\"term\":{\"content\":\"Nadel(Misch)Wälder und -Forste\",\"evidence_anchor\":\"Niedermoore\"}}]}",
     "structured": {
         "biodiversity_level": [
-            "Zusammensetzung der Artengemeinschaft"
+            "Artenvielfalt"
         ],
-        "ecosystem_type": null,
+        "ecosystem_type": [
+            {
+                "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+                "term": "Hoch-, Zwischen- und Übergangsmoore"
+            },
+            {
+                "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+                "term": "Nadel(Misch)Wälder und -Forste"
+            }
+        ],
         "habitat": [
-            "Boden"
+            "Boden",
+            "Agrar- und Offenland"
         ],
         "taxa": [
             {
                 "german_name": null,
-                "scientific_name": "Insekten",
+                "scientific_name": null,
                 "species_group": "Insekten"
             },
             {
                 "german_name": null,
-                "scientific_name": "Amphibien und Reptilien",
+                "scientific_name": null,
                 "species_group": "Amphibien und Reptilien"
             },
             {
                 "german_name": null,
-                "scientific_name": "Vögel",
+                "scientific_name": null,
                 "species_group": "Vögel"
             }
         ]
@@ -32,97 +42,114 @@
     "structured_with_metadata": {
         "biodiversity_level": [
             {
-                "content": "Zusammensetzung der Artengemeinschaft",
-                "evidence_anchor": "Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen",
+                "content": "Artenvielfalt",
+                "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
                 "evidence_num_matches": 1,
-                "first_evidence_end": 12141.0,
-                "first_evidence_snippet": "auf den Moorstandort (Gasflüsse,\nWasserhaushalt und Biodiversität) langfristig überwacht werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf die Wiedervernässung",
-                "first_evidence_start": 11984.0
+                "first_evidence_end": 12126.0,
+                "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
+                "first_evidence_start": 12049.0
             }
         ],
-        "ecosystem_type": null,
+        "ecosystem_type": [
+            {
+                "category": {
+                    "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+                    "evidence_anchor": "Hochmoore",
+                    "evidence_num_matches": 3,
+                    "first_evidence_end": 7124,
+                    "first_evidence_snippet": "groben Kulisse betrachtet, die lediglich\n22.000 ha umfasst [15] . Hochmoore und andere organische Böden nehmen einen hohen Flächenanteil in\nNiedersachsen",
+                    "first_evidence_start": 7115
+                },
+                "term": {
+                    "content": "Hoch-, Zwischen- und Übergangsmoore",
+                    "evidence_anchor": "Hochmoore",
+                    "evidence_num_matches": 3,
+                    "first_evidence_end": 7124,
+                    "first_evidence_snippet": "groben Kulisse betrachtet, die lediglich\n22.000 ha umfasst [15] . Hochmoore und andere organische Böden nehmen einen hohen Flächenanteil in\nNiedersachsen",
+                    "first_evidence_start": 7115
+                }
+            },
+            {
+                "category": {
+                    "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+                    "evidence_anchor": "Niedermoore",
+                    "evidence_num_matches": 2,
+                    "first_evidence_end": 10694,
+                    "first_evidence_snippet": "Wartung der Module nicht negativ beeinflusst werden soll. **Paludikultur auf Niedermooren**\numfasst v.a. die Bewirtschaftung von (hochwüchsigen) Gräsern [12] . Wiedervernässte",
+                    "first_evidence_start": 10683
+                },
+                "term": {
+                    "content": "Nadel(Misch)Wälder und -Forste",
+                    "evidence_anchor": "Niedermoore",
+                    "evidence_num_matches": 2,
+                    "first_evidence_end": 10694,
+                    "first_evidence_snippet": "Wartung der Module nicht negativ beeinflusst werden soll. **Paludikultur auf Niedermooren**\numfasst v.a. die Bewirtschaftung von (hochwüchsigen) Gräsern [12] . Wiedervernässte",
+                    "first_evidence_start": 10683
+                }
+            }
+        ],
         "habitat": [
             {
                 "content": "Boden",
-                "evidence_anchor": "Moorböden sind v.a. in der norddeutschen Tiefebene und im Alpenvorland verbreitet",
-                "evidence_num_matches": 1,
-                "first_evidence_end": 915,
-                "first_evidence_snippet": "Moorböden), die bundesweit\nnur einen Flächenanteil von 5 % einnehmen. Moorböden sind v.a. in der norddeutschen Tiefebene und\nim Alpenvorland verbreitet und werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.\nMoorböden nehmen",
-                "first_evidence_start": 834
+                "evidence_anchor": "Moorböden",
+                "evidence_num_matches": 36,
+                "first_evidence_end": 86,
+                "first_evidence_snippet": "# Informationspapier des Greifswald Moor Centrum zu Photovoltaik-Anlagen auf Moorböden\n\n_Stand: März 2022_\n\n\nHintergrund\n\n\nDie Nutzung erneuerbarer Energie muss zügig",
+                "first_evidence_start": 77
+            },
+            {
+                "content": "Agrar- und Offenland",
+                "evidence_anchor": "landwirtschaftlich genutzte Moorböden",
+                "evidence_num_matches": 2,
+                "first_evidence_end": 6573,
+                "first_evidence_snippet": "Suche nach für PVA geeignete Flächen sollte sich auf\ndegradierte, landwirtschaftlich genutzte Moorböden ohne naturschutzrechtlich einschränkende\nSchutzauflagen konzentrieren. Für eine erste Eingrenzung des",
+                "first_evidence_start": 6536
             }
         ],
         "taxa": [
             {
                 "german_name": null,
-                "scientific_name": {
-                    "content": "Insekten",
-                    "evidence_anchor": "Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 12126.0,
-                    "first_evidence_snippet": "des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12065.0
-                },
+                "scientific_name": null,
                 "species_group": {
                     "content": "Insekten",
-                    "evidence_anchor": "Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
+                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
                     "evidence_num_matches": 1,
-                    "first_evidence_end": 12126.0,
-                    "first_evidence_snippet": "des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12065.0
+                    "first_evidence_end": 12126,
+                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
+                    "first_evidence_start": 12049
                 }
             },
             {
                 "german_name": null,
-                "scientific_name": {
-                    "content": "Amphibien und Reptilien",
-                    "evidence_anchor": "Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 12126.0,
-                    "first_evidence_snippet": "des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12065.0
-                },
+                "scientific_name": null,
                 "species_group": {
                     "content": "Amphibien und Reptilien",
-                    "evidence_anchor": "Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
+                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
                     "evidence_num_matches": 1,
-                    "first_evidence_end": 12126.0,
-                    "first_evidence_snippet": "des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12065.0
+                    "first_evidence_end": 12126,
+                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
+                    "first_evidence_start": 12049
                 }
             },
             {
                 "german_name": null,
-                "scientific_name": {
-                    "content": "Vögel",
-                    "evidence_anchor": "Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 12126.0,
-                    "first_evidence_snippet": "des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12065.0
-                },
+                "scientific_name": null,
                 "species_group": {
                     "content": "Vögel",
-                    "evidence_anchor": "Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
+                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
                     "evidence_num_matches": 1,
-                    "first_evidence_end": 12126.0,
-                    "first_evidence_snippet": "des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12065.0
+                    "first_evidence_end": 12126,
+                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
+                    "first_evidence_start": 12049
                 }
             }
         ]
     },
-    "reasoning_content": "We need to extract info per schema: habitats, taxa, biodiversity_level, ecosystem_type. The text is about photovoltaics on moor soils, references measurements of biodiversity? The discussion includes biodiversity impacts on insects, amphibians, birds. So biodiversity_levels include \"Zusammensetzung der Artengemeinschaft\" or \"Arti Wiss\" maybe. Also \"Funktions Diversity\" for species? Not sure. But text explicitly: \"Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.\" So biodiversity_level: \"Zusammensetzung der Artengemeinschaft\" maybe \"Zusammensetzung\" or \"Artenvielfalt\"? They mention investigation of biodiversity; not specific measure. Might set biodiversity_level content: \"Artenvielfalt\" or \"Zusammensetzung der Artengemeinschaft.\" Choose one that fits. Also mention \"Biodiversität\" general. We can set content \"Artenvielfalt\".\n\nHabitat: moor soils -> \"Boden\" or \"Agrar- und Offenland\" or \"Örb??\" Moor stands within farmland? The habitat: \"Boden\" (peat soil). Also maybe \"Agrar- und Offenland\" because moor used agriculturally. The text says moors are landthough used agrarianly. The main habitat: \"Boden\" (specifically Moorböden). Also \"Agrar- und Offenland\" maybe. But habitat options: Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald. The relevant: \"Boden\". Possibly also \"Agrar- und Offenland\" if farmland moor. But let's choose \"Boden\". Provide evidence_anchor quote: e.g., \"Moorböden\" phrase.\n\nTaxa: Insects, Amphibians, Birds. Provide species groups: Insekten, Amphibien und Reptilien?, Vögel. According to species_group allowed values: \"Insekten; Amphibien und Reptilien; Vögel; Andere; Andere Pflanzen; ...\". So we can list three taxa groups with no individual species. For each: scientific_name maybe not given. But we can set \"scientific_name\" empty? Schema expects content, it's required at least; But cardinality: scientific_name content is 1. We must provide content. But we can perhaps provide \"Insekten\" as scientific_name? But that's not a scientific name. The schema expects scientific_name object with content string and evidence_anchor. But maybe we can use common group names; The requirement: smallest possible taxonomic level: here group, so we provide group name as \"Insekten\" via \"species_group\". The scientific_name would be empty? but cardinality says content required. In the exemplar maybe we can set scientific_name same as \"Insekten\" just for placeholder. Or we could omit scientific_name? But cardinality says content required. It might cause schema mismatch. Could we include scientific_name empty? But required content... Honestly best to supply scientific_name with content \"Insekten\" and evidence anchor same quote. But that might not be scientifically correct. But per instructions we may choose \"species_group\" and skip scientific_name? Let's keep scientific_name empty? not allowed. We'll provide a placeholder \"Insekten\" as scientific_name and maybe no German name? We can leave german_name absent.\n\nHowever for Amphibians: same.\n\nBiodiversity_level: \"Zusammensetzung der Artengemeinschaft\" or \"Artenvielfalt\". I'll choose \"Zusammensetzung der Artengemeinschaft\". Provide evidence anchor referencing sentence about biodiversity. Also mention \"Biodiversität\" mention two aspects.\n\nNow produce JSON structure with arrays.\n\nSure.\n\nLet's gather quotes.\n\nHabitat evidence_anchor: maybe from \"Moorböden\" phrase. Use exact: \"Moorböden\" from text: \"Moorböden sind v.a. in der norddeutschen Tiefebene und im Alpenvorland verbreitet\". Use that.\n\nTaxa evidence_anchor:\n\n- Insect group quote: \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"\n-> Quote: \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\".\n\nSpecies_group evidence_anchor same quote.\n\nBiodiversity_level evidence_anchor: same sentence.\n\nEcosystem_type: maybe none. The text does not mention explicit ecosystem types. Could be None.\n\nOutput must only include fields that exist? Yes only fields defined. So we could omit ecosystem_type.\n\nLet's produce JSON.\n\nWe'll format.\n\n",
+    "reasoning_content": "We need to extract info per schema: habitats, taxa, biodiversity_level, ecosystem_type. The text is about photovoltaics on moor soils, references measurements of biodiversity: \"Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.\" So biodiversity levels include \"Artenvielfalt\" maybe. It mentions species groups: Insekten; Amphibien; Vögel (also possibly \"Andere\" is category). We need to fill species_group. Also habitat mentions \"Moorböden\" which is a habitat type: within allowed values: \"Boden\" is an allowed content. \"Agrar- und Offenland\" also. So we can have habitat content \"Boden\" and \"Agrar- und Offenland\" maybe. The text emphasizes moor soils, wetland, farmland. Also \"Boden\" as a habitat.\n\necosystem_type: likely \"Boden\" but they want categories like I Biotoptypengruppen der Meere und Küsten etc. Moors are terrestrial, so category III: \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\" and term maybe \"Hochmoore\" or \"Niedermoore\". But in text we saw \"Hochmoore\" and \"Niedermoore\" mentioned. For example, \"Paludi-PV: Torfmoose ... in Paludikultur auf Hochmooren\". And \"Paludikultur auf Niedermooren\". So we can include two ecosystem_type entries: one with category III and term \"Hochmoore” and \"Niedermoore\". Provide evidence anchors quotes.\n\nAlso biodiversity_level: \"Artenvielfalt\" and maybe \"Strukturelle Diversität\" etc. But only \"Artenvielfalt\" explicit. So include content: \"Artenvielfalt\". evidence anchor: quote: \"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen\".\n\nWe also have taxonomy: species_group includes \"Insekten\", \"Amphibien\", \"Vögel\". All are allowed values: They are in list: Insekten; Amphibien und Reptilien; Vögel.\n\nAlso maybe \"Andere\" for others but not needed. For each species we can specify taxonomy group but we cannot specify scientific_name or german_name because we only have groups. So we must include objects with species_group only. According to schema, scientific_name, german_name optional. Should we provide empty? Actually each species object must contain species_group. The format: For each taxa object, there are scientific_name (optional), german_name (optional), species_group (mandatory). So we need at least species_group. So we can create three taxa entries.\n\nNow produce JSON: structure with arrays: habitat[], taxa[], biodiversity_level[], ecosystem_type[]. Provide evidence anchors text snippet exactly. Must be exact quotes? According to schema: evidence_anchor is \"Wörtliches Zitat\". Use piece of quote like \"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\". Provide exact substring from original text. Extract from: \"Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.\" So evidence: that sentence.\n\nSimilarly, for habitats evidence: there are many quotes referencing moorböden. Use: \"Moorböden\". Provide quote with that word.\n\nFor ecosystem_type evidence: use sentences like \"Hochmoore\" and \"Niedermoore\". Provide quotes containing these terms.\n\nLet's craft JSON.\n\nAlso habitat content: \"Moorböden\" is not one of allowed content values. Allowed values are: Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald. So we can use \"Boden\" and \"Agrar- und Offenland\" as separate habitat entries.\n\nProvide evidence anchor for Boden: perhaps use \"Moorböden ... landwirtschaftlich …\" or \"Moorböden\" mention. Use quote: \"Moorböden\" is part of phrase \"in den meisten Bundesländern...\" but a short quote \"Moorböden\" is okay.\n\nFor Agrar- und Offenland: maybe use \"landwirtschaftlich genutzte Moorböden\" indicates agricultural. Evidence anchor: \"landwirtschaftlich genutzte Moorböden\".\n\nEnsure evidence strings are substrings. Let's pick quotes.\n\nHabitat 1:\ncontent: \"Boden\"\nevidence_anchor: \"Moorböden\" maybe \"Moorböden\" a word. Provide exact phrase. Use \"Moorböden\" or \"Moorböden\" exactly.\n\nHabitat 2:\ncontent: \"Agrar- und Offenland\"\nevidence_anchor: \"landwirtschaftlich genutzte Moorböden\".\n\nNow taxa entries:\n\n1. Insekten\nspecies_group: content \"Insekten\"; evidence: the quote string.\n\n2. Amphibien und Reptilien: content \"Amphibien und Reptilien\"; evidence: same quote.\n\n3. Vögel\nspecies_group: content \"Vögel\"; evidence: same quote.\n\nFor each, the species_group object includes content, evidence_anchor. So each taxa object: species_group: {content:..., evidence_anchor:...}\n\nNo scientific or german names.\n\nNext biodiversity_level: one setting with content \"Artenvielfalt\". evidence_anchor: quote.\n\nEcosystem_type: two entries.\n\nFirst: category III; term \"Hochmoore\"; description maybe omitted. evidence_anchor: quote containing \"Hochmoore\". Use quote: \"Torfmoose ... in Paludikultur auf Hochmooren\". Or use just \"Hochmoore\".\n\nSecond: category III; term \"Niedermoore\"; evidence_anchor: quote: \"Paludikultur auf Niedermooren\".\n\nOk produce JSON.\n\nCheck that allowed category values: \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\". That matches spec. Provide exact text. Provide evidence anchor containing \"Hochmoore\" or \"Niedermoore\".\n\nAlso maybe add description optional, not necessary.\n\nNow produce final JSON. Ensure no extra fields.\n\nLet's craft.\n\n",
     "messages": null,
     "messages_formatted": null,
     "errors": [],
     "errors_long": [],
-    "backend_metadata": {
-        "usage": {
-            "completion_tokens": 1396,
-            "completion_tokens_details": null,
-            "prompt_tokens": 9230,
-            "prompt_tokens_details": null,
-            "total_tokens": 10626
-        }
-    }
+    "backend_metadata": null,
+    "text_hash": "14d5723f742542fb945fb52946360dc913d5650420ee386025b394b3dcd30fb0"
 }
