@@ -159,7 +159,7 @@ input::file-selector-button:hover {
 }
 
 #document-select {
-  width: clamp(12rem, 45vw, 32rem);
+  width: clamp(18rem, 45vw, 32rem);
 }
 
 .document-details {

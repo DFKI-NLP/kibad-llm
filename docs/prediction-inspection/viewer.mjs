@@ -61,9 +61,10 @@ async function loadInspection(label, read) {
     }
     documents = data.documents;
     loadStatus.textContent = `${label} · ${count} ${count === 1 ? "document" : "documents"}`;
-    documentSelect.replaceChildren(...documents.map((entry, index) =>
-      new Option(entry.file_name, index)
-    ));
+    documentSelect.replaceChildren(...documents.map((entry, index) => {
+      const suffix = entry.text_hash_mismatch === true ? " (text mismatch)" : "";
+      return new Option(`${entry.file_name}${suffix}`, index);
+    }));
     showDocument();
     inspectTab.disabled = false;
     activateTab(inspectTab);
