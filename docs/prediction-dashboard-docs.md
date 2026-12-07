@@ -22,7 +22,7 @@ Choose **Correct**, **Missing prediction**, or **Missing reference** to show jus
 
 Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Selecting an occurrence marks it in green, jumps to its Markdown span, and outlines that whole occurrence. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
 
-A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** on the **Load data** tab to turn off all tooltips.
+A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** beside **Show field colors** in **Inspect** to turn off all tooltips.
 
 ## Export a prediction file
 
