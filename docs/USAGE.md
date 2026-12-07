@@ -162,6 +162,8 @@ pdf_directory=path/to/pdf/files
 
 This will process all PDF files in `pdf_directory` and save the result in a JSON line file. See [data/readme.md](/data/readme.md) for a description of the various PDF datasets available, and their storage locations.
 
+Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
+
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
 **NOTE:** If you plan on using OpenAI API models such as 'gpt_5' or access-restricted Huggingface models such as
@@ -209,9 +211,17 @@ uv run -m kibad_llm.predict \
   pdf_directory=tests/fixtures/pdfs
 ```
 
-The preset stages the source Markdown and the evidence-adjusted JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
+Select [`experiment/predict=faktencheck_core_fields_schema_with_evidence_and_confidence_codex`](/configs/experiment/predict/faktencheck_core_fields_schema_with_evidence_and_confidence_codex.yaml) to enable confidence scoring for Faktencheck Core.
 
-The preset sets `extractor.use_guided_decoding=false`. Note that, per default, the extractor validates the response after inference (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
+For Organism Trends V1, set `experiment/predict=organism_trends_with_evidence_codex` to apply the Wald evidence instructions in one Codex invocation per PDF. Use [`experiment/predict=organism_trends_with_evidence_and_confidence_codex`](/configs/experiment/predict/organism_trends_with_evidence_and_confidence_codex.yaml) to enable confidence scoring.
+
+The confidence presets ask Codex for an integer score from 1 to 5 for each extracted value. Predictions store the score alongside the evidence in `structured_with_metadata`.
+
+These presets stage the source Markdown and the wrapped JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
+
+These presets set `extractor.use_guided_decoding=false` and validate the response after inference by default (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
+
+Set `extractor.llm.reasoning_summary` to choose the summary detail Codex requests. It defaults to `concise`. With `extractor.return_reasoning=true`, completed summaries are saved in `reasoning_content` in the order the CLI emits them. If the CLI emits no summary, `reasoning_content` is `null`.
 
 Each call launches a fresh ephemeral Codex process in a document workspace. Shell commands have a restricted filesystem profile and no network access. Web search, apps, and plugins are disabled. The backend checks workspace access before inference. If sandboxing is unavailable, the extraction records an error. Use a job-local Hydra run directory on shared filesystems to keep temporary runtime state off shared storage.
 
@@ -221,7 +231,25 @@ The Hydra run directory contains prompts, final responses, execution events, and
 
 ### Prompt templates and schema descriptions
 
-Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message. Unrecognized settings in an inline `prompt_template` raise `TypeError`.
+Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message.
+
+Define reusable fragments as keys alongside the message templates and reference them by name in either message. A derived Hydra config can override each fragment individually.
+
+```yaml
+extractor:
+  prompt_template:
+    persona_preamble: You extract findings from biodiversity studies.
+    output_format: Return JSON that follows this schema description.
+    system_message: |
+      {persona_preamble}
+      {output_format}
+      {schema_description}
+    user_message: "{document}"
+```
+
+The backend fills placeholders in the message templates in one pass. Braces inside inserted fragments remain literal. Reference each fragment directly in a message template. An unused fragment key raises `TypeError`.
+
+OpenAI and vLLM reserve `document`, `schema`, and `schema_description`. Codex reserves `document_filename`, `schema_filename`, `schema`, and `schema_description`. Defining a fragment for a referenced built-in placeholder raises `ValueError`.
 
 OpenAI and vLLM prompts must reference `{document}` for inline source text on the first turn. Follow-ups with history can omit it. See [Codex file inputs](#codex-file-inputs) for how to attach the source document in Codex prompts.
 
@@ -337,12 +365,11 @@ token IDs, plus `prompt_tokens_details.cached_tokens` when available. Completion
 reasoning and all generated candidates. If prompt token IDs are unavailable, prompt and total
 counts are omitted.
 
-For Codex, `backend_metadata.usage` contains the CLI's individual usage reports in event order. Each list entry preserves the CLI's native fields without calculating totals.
+For Codex, `backend_metadata.usage` contains the native usage dictionary from the CLI's `turn.completed` event. The CLI aggregates usage across the model calls within that invocation. The dictionary preserves every field the CLI reports. This format was verified with Codex CLI 0.167.1.
 
-Metadata is retained even if response parsing, schema validation, or reasoning extraction fails.
-It is `null` when there is no response or the backend does not report usage; missing counts are
-not estimated. Older prediction files remain readable without this field. These records contain
-token counts only; monetary costs and aggregation across calls or documents are not computed.
+A completed Codex turn with missing or `null` usage logs a warning once per process. After a successful CLI exit, an event stream without `turn.completed` records a metadata error, and the extractor continues processing the prediction content.
+
+Metadata is retained even if response parsing, schema validation, or reasoning extraction fails. It is `null` when there is no response or the backend does not report usage, and missing counts are left unavailable. Older prediction files remain readable without this field. Use the [prediction usage evaluation](#prediction-usage) to aggregate saved usage across requests and documents.
 
 ### Evaluation
 
@@ -370,6 +397,20 @@ experiment/evaluate=faktencheck_f1_micro_flat
 ```
 
 See [configs/experiment/evaluate](/configs/experiment/evaluate) for available experiment configs.
+
+#### Prediction usage
+
+Use the `prediction_usage` preset to summarize backend usage across a saved prediction run without reference data. Use predictions generated from a revision that includes [#670](https://github.com/DFKI-NLP/kibad-llm/pull/670).
+
+```bash
+uv run -m kibad_llm.evaluate hydra.mode=RUN \
+  experiment/evaluate=prediction_usage \
+  dataset.predictions.file=path/to/predictions.jsonl
+```
+
+`totals` sums the reported numeric counters by their JSON Pointer relative to `usage`, such as `/input_tokens` or `/prompt_tokens_details/cached_tokens`. Each backend's field names stay intact. The collector includes usage saved on rows with prediction errors.
+
+`coverage.requests` counts all requests represented in the saved metadata. A simple prediction represents one request, and each entry in `backend_metadata_list` represents one request. `coverage.requests_with_usage` counts requests with at least one numeric counter, and `coverage.requests_per_field` gives the number of reports for each counter. Compare those counts to `coverage.requests` to spot partial totals. A reported zero counts towards coverage. The evaluation raises an error if a row lacks both metadata keys.
 
 ### Multirun
 
