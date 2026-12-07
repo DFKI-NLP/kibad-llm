@@ -29,6 +29,7 @@ let documents = [];
 let selectedDocument;
 let evidence = [];
 let highlights = [];
+let selectedHighlightItems;
 let selectedEvidence;
 let loadSequence = 0;
 
@@ -80,8 +81,9 @@ function showDocument() {
   const characters = Array.from(selectedDocument.text);
   evidence = documentEvidence(selectedDocument);
   const firstHighlight = evidence.findIndex((item) => item.spans.length);
-  selectedEvidence = firstHighlight < 0 ? 0 : firstHighlight;
+  selectedEvidence = undefined;
   highlights = renderSource(source, characters, evidence, selectFromHighlight);
+  selectedHighlightItems = highlights.find(({ items }) => items.includes(firstHighlight))?.items;
   source.scrollTop = 0;
   byId("source-status").hidden = Boolean(characters.length);
 
@@ -92,11 +94,11 @@ function showDocument() {
   unmatchedSection.querySelector("summary").textContent =
     `Evidence without a source match (${unmatched.length})`;
   byId("unmatched-evidence-options").replaceChildren(...evidenceButtons(evidence, unmatched, (index) => {
+    selectedHighlightItems = undefined;
     showLinkedEvidence([index]);
     selectEvidence(index);
   }));
-  const initialHighlight = highlights.find(({ items }) => items.includes(selectedEvidence));
-  showLinkedEvidence(initialHighlight?.items ?? (evidence.length ? [selectedEvidence] : []));
+  showLinkedEvidence(selectedHighlightItems ?? (evidence.length ? [0] : []));
   valueEvidence.hidden = true;
   comparison.render(selectedDocument);
   showEvidence();
@@ -105,18 +107,20 @@ function showDocument() {
 /** Show the saved evidence for a selected predicted leaf. */
 function showValueEvidence(path, value, focusList) {
   const matches = evidenceForValue(selectedDocument.prediction, path, evidence);
-  renderValueEvidence(valueEvidence, { path, value, matches, evidence }, jumpToEvidence);
+  renderValueEvidence(valueEvidence, { path, value, matches, evidence }, selectOccurrence);
   if (focusList) byId("value-evidence-heading").focus();
 }
 
-/** Select an evidence item and reveal exactly the segments of the chosen occurrence. */
-function jumpToEvidence(index, [start, end]) {
-  const segments = highlights.filter((segment) => segment.start >= start && segment.end <= end);
-  if (!segments.length) return;
+/** Select an occurrence and reveal its source segments when available. */
+function selectOccurrence(index, span) {
+  const segments = span
+    ? highlights.filter(({ start, end }) => start >= span[0] && end <= span[1])
+    : [];
+  selectedHighlightItems = segments[0]?.items;
   selectedEvidence = index;
-  showLinkedEvidence(segments[0].items);
+  showLinkedEvidence(selectedHighlightItems ?? [index]);
   showEvidence();
-  revealJumpTarget(segments.map(({ mark }) => mark));
+  if (segments.length) revealJumpTarget(segments.map(({ mark }) => mark));
 }
 
 /** Select an evidence entry and jump to its saved prediction when available. */
@@ -139,11 +143,12 @@ function showLinkedEvidence(items) {
 
 function showEvidence() {
   const item = evidence[selectedEvidence];
-  evidenceStatus.textContent = item?.spans.length
-    ? ""
-    : item ? "This evidence anchor has no source match." : "No evidence anchors in this document.";
+  evidenceStatus.textContent = item?.spans.length === 0
+    ? "This evidence anchor has no source match."
+    : evidence.length ? "" : "No evidence anchors in this document.";
   for (const { mark, items } of highlights) {
-    mark.setAttribute("aria-pressed", String(items.includes(selectedEvidence)));
+    const active = item ? items.includes(selectedEvidence) : items === selectedHighlightItems;
+    mark.setAttribute("aria-pressed", String(active));
   }
   for (const button of detailPane.querySelectorAll("button[data-evidence]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
@@ -152,7 +157,8 @@ function showEvidence() {
 }
 
 function selectFromHighlight(items) {
-  if (!items.includes(selectedEvidence)) selectedEvidence = items[0];
+  if (selectedHighlightItems !== items) selectedEvidence = undefined;
+  selectedHighlightItems = items;
   showLinkedEvidence(items);
   showEvidence();
   byId("linked-evidence-heading").focus();

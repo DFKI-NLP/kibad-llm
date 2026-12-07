@@ -2,13 +2,10 @@
 
 /** Add visual indicators and include their meaning in the entry's description. */
 export function createEvidenceEntry(label, evidence, description, onSelect) {
-  const entry = document.createElement(onSelect ? "button" : "span");
-  if (onSelect) {
-    entry.type = "button";
-    entry.addEventListener("click", onSelect);
-  } else {
-    entry.tabIndex = 0;
-  }
+  const entry = document.createElement("button");
+  entry.type = "button";
+  entry.setAttribute("aria-pressed", "false");
+  entry.addEventListener("click", onSelect);
   entry.textContent = label;
 
   const symbols = [];

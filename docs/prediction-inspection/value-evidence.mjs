@@ -3,20 +3,25 @@
 import { createEvidenceEntry } from "./evidence-entry.mjs";
 import { formatPath } from "./inspection.mjs";
 
-/** Show one link per source occurrence and label anchors that have no span. */
-export function renderValueEvidence(panel, { path, value, matches, evidence }, onJump) {
+/** Show selectable occurrences and label anchors that have no source span. */
+export function renderValueEvidence(panel, { path, value, matches, evidence }, onSelect) {
   const heading = panel.querySelector("h3");
   const empty = panel.querySelector("p");
   const list = panel.querySelector("ol");
   heading.textContent = `Evidence for ${formatPath(path)} · ${JSON.stringify(value)}`;
   list.replaceChildren(...matches.map(({ index, anchor, span }) => {
     const item = document.createElement("li");
-    item.append(createEvidenceEntry(
+    const button = createEvidenceEntry(
       span ? anchor : `${anchor} · No source match`,
       evidence[index],
       span ? "Jump to this evidence occurrence in the source Markdown." : "This evidence anchor has no source match.",
-      span ? () => onJump(index, span) : undefined,
-    ));
+      () => {
+        list.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        onSelect(index, span);
+      },
+    );
+    item.append(button);
     return item;
   }));
   empty.hidden = Boolean(matches.length);
