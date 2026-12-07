@@ -72,7 +72,7 @@ test("opens the bundled example and rejects wrong versions and invalid spans", a
     "utf8"
   ));
   assert.equal(readInspection(example), example);
-  assert.throws(() => readInspection({ ...example, version: 2 }), /version 1/);
+  assert.throws(() => readInspection({ ...example, version: 1 }), /version 2/);
   const oldExport = structuredClone(example);
   delete oldExport.documents[0].prediction;
   assert.throws(() => readInspection(oldExport), /Missing prediction in pond-survey/);
@@ -81,12 +81,13 @@ test("opens the bundled example and rejects wrong versions and invalid spans", a
 });
 
 test("accepts object records and distinguishes how missing records are represented", () => {
-  const document = { file_name: "source.pdf", text: "", prediction: null, requests: [] };
-  const inspection = { version: 1, skipped: [], documents: [document] };
+  const document = { file_name: "source.pdf", text: "", prediction: null, comparison: null, requests: [] };
+  const inspection = { version: 2, skipped: [], documents: [document] };
   assert.equal(readInspection(inspection), inspection);
 
   document.prediction = { habitat: ["forest"] };
   document.reference = {};
+  document.comparison = { kind: "object", fields: [] };
   assert.equal(readInspection(inspection), inspection);
 
   document.prediction = [];
@@ -99,9 +100,9 @@ test("accepts object records and distinguishes how missing records are represent
   }
 });
 
-test("accepts a source hash mismatch flag in version 1 inspection files", () => {
-  const document = { file_name: "source.pdf", text: "", prediction: null, requests: [] };
-  const inspection = { version: 1, skipped: [], documents: [document] };
+test("accepts a source hash mismatch flag in version 2 inspection files", () => {
+  const document = { file_name: "source.pdf", text: "", prediction: null, comparison: null, requests: [] };
+  const inspection = { version: 2, skipped: [], documents: [document] };
   assert.equal(readInspection(inspection), inspection);
   document.text_hash_mismatch = true;
   assert.equal(readInspection(inspection), inspection);
@@ -109,12 +110,29 @@ test("accepts a source hash mismatch flag in version 1 inspection files", () => 
   assert.throws(() => readInspection(inspection), /Invalid text hash mismatch flag in source/);
 });
 
+test("requires a valid comparison and checks paths into the saved prediction", () => {
+  const leaf = { kind: "leaf", value: "pond", status: "correct", prediction_path: ["habitat", 1] };
+  const document = {
+    file_name: "source.pdf", text: "", prediction: { habitat: ["forest", "pond"] },
+    reference: { habitat: ["pond"] }, requests: [],
+  };
+  const inspection = { version: 2, skipped: [], documents: [document] };
+  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+  document.comparison = { kind: "object", fields: [["habitat", { kind: "array", items: [leaf] }]] };
+  assert.equal(readInspection(inspection), inspection);
+  leaf.prediction_path = ["habitat", 0];
+  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+  leaf.prediction_path = ["habitat", 1];
+  leaf.status = "unknown";
+  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+});
+
 test("validates request boundaries in code points rather than UTF-16 code units", () => {
   const request = { start: 0, end: 2, extraction: {}, evidence: [] };
   const inspection = {
-    version: 1,
+    version: 2,
     skipped: [],
-    documents: [{ file_name: "source.pdf", text: "🪲x", prediction: null, requests: [request] }],
+    documents: [{ file_name: "source.pdf", text: "🪲x", prediction: null, comparison: null, requests: [request] }],
   };
   assert.equal(readInspection(inspection), inspection);
   request.end = 3;
@@ -123,8 +141,8 @@ test("validates request boundaries in code points rather than UTF-16 code units"
 
 test("accepts optional request metadata and validates its object shape", () => {
   const request = { start: 0, end: 0, extraction: null, evidence: [] };
-  const inspection = { version: 1, skipped: [], documents: [
-    { file_name: "empty.pdf", text: "", prediction: null, requests: [request] },
+  const inspection = { version: 2, skipped: [], documents: [
+    { file_name: "empty.pdf", text: "", prediction: null, comparison: null, requests: [request] },
   ] };
   assert.equal(readInspection(inspection), inspection);
   request.metadata = { future_field: [true, null] };

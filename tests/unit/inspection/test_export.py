@@ -163,13 +163,27 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     main()
 
     result = json.loads(output.read_text(encoding="utf-8"))
+    assert result["version"] == 2
     assert result["skipped"] == ["missing.pdf"]
+    comparison = None
+    if final_prediction:
+        leaf = {
+            "kind": "leaf",
+            "value": "forest",
+            "status": "ungraded",
+            "prediction_path": ["habitat", 0],
+        }
+        comparison = {
+            "kind": "object",
+            "fields": [["habitat", {"kind": "array", "items": [leaf]}]],
+        }
     different_text = "sample\ntext"
     assert result["documents"] == [
         {
             "file_name": "correct.pdf",
             "text": text,
             "prediction": final_prediction,
+            "comparison": comparison,
             "requests": [
                 {"start": 0, "end": len(text), "extraction": {"habitat": []}, "evidence": []}
             ],
@@ -179,6 +193,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
             "text": different_text,
             "text_hash_mismatch": True,
             "prediction": final_prediction,
+            "comparison": comparison,
             "requests": [
                 {
                     "start": 0,

@@ -38,15 +38,15 @@ To include Faktencheck Core references, add `--reference data/interim/faktenchec
 
 ## How the viewer works
 
-The Python exporter joins saved artifacts and uses the existing evidence matcher to find spans. It writes one JSON file containing the source text once per document, the final prediction, each request's extraction and evidence, and optional reference records. The viewer offsets request-relative evidence into the full document. Markdown is displayed as plain text so highlights line up with that source. The standalone viewer renders the exported data with browser-native HTML, CSS, and JavaScript. Another producer could serve the same inspection JSON format to the viewer.
+The Python exporter joins the saved artifacts, finds evidence spans, and builds the comparison tree. It writes one JSON file with the source text, the original prediction and available reference, the comparison, and each request's extraction and evidence. The viewer renders and filters the supplied tree and offsets request-relative evidence into the full document. Markdown is displayed as plain text so highlights line up with that source. Another producer could serve the same inspection JSON format to the viewer.
 
 ### Prediction and reference matching
 
 The exporter removes the extension from the prediction's `file_name` and looks up the resulting ID in `zotitem_ptr_id` for Faktencheck JSONL or `Key` for the Wald CSV. It stores the saved result and reference separately as `prediction` and `reference`. The latter is omitted when a reference is unavailable. For the positive-only Wald reference, a document with no matching row gets an empty reference object, so any predicted values for it are marked **Missing reference**.
 
-The viewer aligns object fields by name and compares leaf values exactly. A `null` leaf counts as absent. Values use a solid green border for **Correct**, a dashed brown border for **Missing prediction**, or a dotted pink border for **Missing reference**. Different leaf values appear separately with their respective borders. A scalar and a list in the same field are also shown separately.
+The exporter aligns object fields by name and compares leaf values exactly. A `null` leaf counts as absent. The viewer uses a solid green border for **Correct**, a dashed brown border for **Missing prediction**, and a dotted pink border for **Missing reference**. Conflicting values or shapes appear together under the same field with their respective borders.
 
-List entries with equal content pair one-to-one regardless of position. This match ignores object key order and null-valued object fields. For compound records that remain, the viewer tries these identifiers in order.
+List entries with equal content pair one-to-one regardless of position. This match ignores object key order and null-valued object fields. For compound records that remain, the exporter tries these identifiers in order.
 
 - `ecosystem_type` uses `term`.
 - `taxa` uses `scientific_name`, then `german_name`.
@@ -58,13 +58,13 @@ The check and cross on evidence entries use the comparison saved in `reference_m
 
 The evidence list for a predicted value matches the field and value in each request's extraction. For a compound record, the enclosing record must also match, ignoring object key order and null-valued fields. Request and prediction lists can have different item orders.
 
-## Inspection JSON format (v1)
+## Inspection JSON format (v2)
 
-In this pseudocode, `?` marks an optional key. `JSONValue` is any JSON value, including `null`, and `JSONObject` is a JSON object.
+The viewer opens version 2 files. For an older inspection file, run the exporter again on the saved predictions. In this pseudocode, `?` marks an optional key. `JSONValue` is any JSON value, including `null`, and `JSONObject` is a JSON object.
 
 ```typescript
 Inspection = {
-  version: 1
+  version: 2
   skipped: string[]           // Filenames skipped because no matching source text was found
   documents: InspectionDocument[]
 }
@@ -76,6 +76,20 @@ InspectionDocument = {
   requests: ExtractionRequest[]
   prediction: JSONObject | null // Final saved structured result for the document
   reference?: JSONObject      // Reference records for this document
+  comparison: ComparisonNode | null
+}
+
+ComparisonNode =
+  | { kind: "object", fields: [name: string, node: ComparisonNode][] }
+  | { kind: "array", items: ComparisonNode[] }
+  | { kind: "alternatives", prediction: ComparisonNode, reference: ComparisonNode }
+  | ComparisonLeaf
+
+ComparisonLeaf = {
+  kind: "leaf"
+  value: string | number | boolean | null
+  status: "correct" | "missing-prediction" | "missing-reference" | "ungraded"
+  prediction_path?: Path       // Original location in the saved prediction
 }
 
 ExtractionRequest = {
@@ -88,16 +102,20 @@ ExtractionRequest = {
 }
 
 Evidence = {
-  path: (string | integer)[]  // Object keys and array indices into extraction
+  path: Path                  // Location in this request's extraction
   anchor: string
   spans: [integer, integer][] // Pairs of offsets into the request text
   confidence?: number
   reference_match?: boolean
 }
+
+Path = (string | integer)[]    // Object keys and array indices
 ```
+
+The exporter writes `comparison: null` when both the prediction and reference are unavailable. A leaf is ungraded when the document has no reference or both sides lack a value at that leaf. When present, `prediction_path` points into the original saved prediction and preserves its array index after alignment and filtering.
 
 All offsets are zero-based, end-exclusive Unicode code points. A request's `start` and `end` locate its text in the document. Each evidence span is relative to that request text. An empty `spans` array means the anchor had no source match.
 
-The exporter preserves extra request fields in `metadata`, including `errors`, `backend_metadata`, and any additional fields saved by the extractor. For multi-request rows, it reads each aligned `*_list` column at the request's index and drops the suffix from its key. Existing inspection files without `metadata` still open. Re-export a prediction file to include the saved request metadata.
+The exporter preserves extra request fields in `metadata`, including `errors`, `backend_metadata`, and any additional fields saved by the extractor. For multi-request rows, it reads each aligned `*_list` column at the request's index and drops the suffix from its key. `metadata` is omitted when a request has no extra fields.
 
 Available predictions and references are document-level JSON objects with fields from the chosen extraction format. For example, each Organism Trends object can have an `organism_trends` field whose value is an array. Every document has a `prediction` key containing the saved `structured` object, or `null` if no final result was saved. Confidence and saved reasoning are included when available. `reference_match: false` means the comparison ran and found no match. An omitted `reference_match` means no comparison was available for that item. An omitted `reference` means no reference was available for the document. An empty reference object can represent a document with no gold records in a positive-only dataset such as Wald.

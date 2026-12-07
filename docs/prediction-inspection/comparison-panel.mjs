@@ -1,6 +1,6 @@
 /** Render the combined prediction and reference view. */
 
-import { comparisonView, filterComparison } from "./comparison.mjs";
+import { filterComparison } from "./comparison.mjs";
 import { evidenceValueKey } from "./document.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 
@@ -12,12 +12,13 @@ const statusDescriptions = {
 
 /** Render a leaf as a button when it belongs to the saved prediction. */
 function renderLeaf(node, linkPrediction) {
-  const predicted = node.predictionPath !== undefined;
+  const predicted = node.prediction_path !== undefined;
+  const statusDescription = statusDescriptions[node.status];
   const leaf = document.createElement(predicted ? "button" : "span");
   const type = node.value === null ? "null" : typeof node.value;
   leaf.classList.add(`json-${type}`);
   leaf.textContent = JSON.stringify(node.value);
-  if (node.status) {
+  if (statusDescription) {
     leaf.classList.add("comparison-value");
     leaf.dataset.comparisonStatus = node.status;
   }
@@ -27,8 +28,8 @@ function renderLeaf(node, linkPrediction) {
     leaf.setAttribute("aria-controls", "value-evidence");
     linkPrediction(leaf, node);
   }
-  const description = [statusDescriptions[node.status], predicted && "Show evidence for this predicted value."];
-  if (node.status || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
+  const description = [statusDescription, predicted && "Show evidence for this predicted value."];
+  if (statusDescription || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
   return leaf;
 }
 
@@ -38,9 +39,9 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
     return;
   }
   if (node.kind === "alternatives") {
-    appendComparison(container, node.items[0], linkPrediction, depth);
+    appendComparison(container, node.prediction, linkPrediction, depth);
     container.append(" | ");
-    appendComparison(container, node.items[1], linkPrediction, depth);
+    appendComparison(container, node.reference, linkPrediction, depth);
     return;
   }
 
@@ -80,7 +81,7 @@ export function createComparisonPanel(panel, onSelectValue) {
     selected?.button.removeAttribute("aria-current");
     selected = target;
     selected?.button.setAttribute("aria-current", "true");
-    onSelectValue(target?.leaf.predictionPath, target?.leaf.value, focusList);
+    onSelectValue(target?.leaf.prediction_path, target?.leaf.value, focusList);
   }
 
   /** Jump to the first saved leaf with the given evidence key. */
@@ -102,7 +103,7 @@ export function createComparisonPanel(panel, onSelectValue) {
     if (view) {
       const content = document.createDocumentFragment();
       appendComparison(content, view, (button, leaf) => {
-        const key = evidenceValueKey(prediction, leaf.predictionPath, leaf.value);
+        const key = evidenceValueKey(prediction, leaf.prediction_path, leaf.value);
         const target = { button, leaf };
         if (!targets.has(key)) targets.set(key, target);
         if (leaf === selected?.leaf) {
@@ -123,7 +124,7 @@ export function createComparisonPanel(panel, onSelectValue) {
   /** Refresh the comparison and its jump targets for this document. */
   function render(documentData) {
     prediction = documentData.prediction;
-    comparison = comparisonView(documentData);
+    comparison = documentData.comparison;
     selected = undefined;
     const hasReference = documentData.reference !== undefined;
     filters.hidden = !hasReference;

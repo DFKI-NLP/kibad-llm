@@ -24,9 +24,13 @@ function codePointLength(text) {
   return text.length - (surrogatePairs?.length ?? 0);
 }
 
+function isPath(path) {
+  return Array.isArray(path) &&
+    path.every((part) => typeof part === "string" || (Number.isInteger(part) && part >= 0));
+}
+
 function isEvidence(evidence, length) {
-  return isRecord(evidence) && Array.isArray(evidence.path) &&
-    evidence.path.every((part) => typeof part === "string" || Number.isInteger(part)) &&
+  return isRecord(evidence) && isPath(evidence.path) &&
     typeof evidence.anchor === "string" &&
     Array.isArray(evidence.spans) &&
     evidence.spans.every((span) =>
@@ -35,10 +39,34 @@ function isEvidence(evidence, length) {
     );
 }
 
+const comparisonStatuses = new Set(["correct", "missing-prediction", "missing-reference", "ungraded"]);
+
+function isComparison(node, prediction) {
+  if (!isRecord(node)) return false;
+  switch (node.kind) {
+    case "object":
+      return Array.isArray(node.fields) && node.fields.every((field) =>
+        Array.isArray(field) && field.length === 2 && typeof field[0] === "string" &&
+        isComparison(field[1], prediction));
+    case "array":
+      return Array.isArray(node.items) && node.items.every((item) => isComparison(item, prediction));
+    case "alternatives":
+      return isComparison(node.prediction, prediction) && isComparison(node.reference, prediction);
+    case "leaf":
+      return comparisonStatuses.has(node.status) &&
+        (node.value === null || typeof node.value === "string" || typeof node.value === "boolean" ||
+          Number.isFinite(node.value)) &&
+        (!Object.hasOwn(node, "prediction_path") ||
+          (isPath(node.prediction_path) && valueAtPath(prediction, node.prediction_path) === node.value));
+    default:
+      return false;
+  }
+}
+
 export function readInspection(data) {
-  if (!isRecord(data) || data.version !== 1 || !Array.isArray(data.documents) ||
+  if (!isRecord(data) || data.version !== 2 || !Array.isArray(data.documents) ||
       !Array.isArray(data.skipped) || !data.skipped.every((name) => typeof name === "string")) {
-    throw new Error("Expected a version 1 inspection JSON export.");
+    throw new Error("Expected a version 2 inspection JSON export. Re-export the saved predictions.");
   }
 
   for (const entry of data.documents) {
@@ -57,6 +85,12 @@ export function readInspection(data) {
     }
     if (Object.hasOwn(entry, "text_hash_mismatch") && typeof entry.text_hash_mismatch !== "boolean") {
       throw new Error(`Invalid text hash mismatch flag in ${entry.file_name}.`);
+    }
+    const validComparison = entry.comparison === null
+      ? entry.prediction === null && entry.reference === undefined
+      : isComparison(entry.comparison, entry.prediction);
+    if (!validComparison) {
+      throw new Error(`Invalid comparison in ${entry.file_name}.`);
     }
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {

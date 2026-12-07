@@ -9,6 +9,7 @@ from kibad_llm.extractors.base import (
     _is_wrapper_dict,
     strip_metadata,
 )
+from kibad_llm.inspection.comparison import build_comparison
 from kibad_llm.inspection.references import DocumentReference, References
 from kibad_llm.schema.utils import WRAPPED_CONTENT_KEY
 
@@ -174,6 +175,7 @@ def prepare_inspection(
             raise ValueError(f"{filename}: structured prediction must be a JSON object or null")
 
         reference = references.for_document(filename) if references is not None else None
+        reference_fields = reference.fields if reference is not None else None
         try:
             requests = [
                 _request(text, request, reference, text_hash_mismatch=text_hash_mismatch)
@@ -187,11 +189,12 @@ def prepare_inspection(
             "text": text,
             "prediction": prediction,
             "requests": requests,
+            "comparison": build_comparison(prediction, reference_fields),
         }
         if text_hash_mismatch:
             document["text_hash_mismatch"] = True
-        if reference is not None:
-            document["reference"] = reference.fields
+        if reference_fields is not None:
+            document["reference"] = reference_fields
         documents.append(document)
 
-    return {"version": 1, "skipped": skipped, "documents": documents}
+    return {"version": 2, "skipped": skipped, "documents": documents}
