@@ -1,7 +1,7 @@
 /** Load an inspection export and coordinate document and evidence selection. */
 
 import { createComparisonPanel } from "./comparison-panel.mjs";
-import { evidenceButtons, renderEvidenceGroups, renderEvidenceMetadata } from "./details.mjs";
+import { evidenceButtons, renderEvidenceGroups } from "./details.mjs";
 import { documentEvidence, evidenceForValue } from "./document.mjs";
 import { readInspection } from "./inspection.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
@@ -105,7 +105,7 @@ function showDocument() {
 /** Show the saved evidence for a selected predicted leaf. */
 function showValueEvidence(path, value, focusList) {
   const matches = evidenceForValue(selectedDocument.prediction, path, evidence);
-  renderValueEvidence(valueEvidence, { path, value, matches }, jumpToEvidence);
+  renderValueEvidence(valueEvidence, { path, value, matches, evidence }, jumpToEvidence);
   if (focusList) byId("value-evidence-heading").focus();
 }
 
@@ -148,7 +148,6 @@ function showEvidence() {
   for (const button of detailPane.querySelectorAll("button[data-evidence]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
   }
-  renderEvidenceMetadata(byId("evidence-metadata"), item, selectedDocument.reference !== undefined);
   refreshTooltip();
 }
 

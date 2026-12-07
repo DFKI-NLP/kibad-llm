@@ -45,8 +45,7 @@ pre {
   text-decoration-style: double;
 }
 
-#evidence-status:empty,
-.evidence-metadata:empty {
+#evidence-status:empty {
   display: none;
 }
 
@@ -107,17 +106,8 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.evidence-metadata {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .45rem;
-}
-
-.evidence-metadata span {
-  padding: .15rem .5rem;
-  border-radius: .25rem;
-  background: #e8eee8;
-  font-size: .85rem;
+.evidence-indicators {
+  white-space: nowrap;
 }
 
 .comparison-legend {

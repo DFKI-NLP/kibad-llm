@@ -1,6 +1,7 @@
-/** Render evidence choices, quotes, and the selected item's metadata. */
+/** Render evidence choices and group them under their quoted text. */
 
 import { groupEvidenceByQuote } from "./document.mjs";
+import { createEvidenceEntry } from "./evidence-entry.mjs";
 import { formatPath } from "./inspection.mjs";
 
 function describe(element, description) {
@@ -12,14 +13,16 @@ function describe(element, description) {
 /** Build the selectable field and value buttons for the given evidence indices. */
 export function evidenceButtons(evidence, indices, onSelect) {
   return indices.map((index) => {
-    const { path, value } = evidence[index];
+    const item = evidence[index];
+    const { path, value } = item;
     const label = formatPath(path);
-    const button = document.createElement("button");
-    button.type = "button";
+    const button = createEvidenceEntry(
+      value === undefined ? label : `${label} · ${value}`,
+      item,
+      "Jump to this evidence item's predicted value when available.",
+      () => onSelect(index),
+    );
     button.dataset.evidence = index;
-    button.textContent = value === undefined ? label : `${label} · ${value}`;
-    button.setAttribute("aria-description", "Show this item's details and jump to the corresponding prediction value when available.");
-    button.addEventListener("click", () => onSelect(index));
     return button;
   });
 }
@@ -43,31 +46,4 @@ export function renderEvidenceGroups(container, evidence, indices, onSelect) {
     content.append(group);
   }
   container.replaceChildren(content);
-}
-
-/** Replace the badges with metadata for the current selection. */
-export function renderEvidenceMetadata(container, evidence, referenceAvailable) {
-  container.replaceChildren();
-  if (!evidence) return;
-
-  if (evidence.confidence != null) {
-    const confidence = document.createElement("span");
-    confidence.textContent = `Confidence ${evidence.confidence}`;
-    container.append(describe(confidence, "The model's self-reported score from 1 to 5 for the value that supplied this evidence."));
-  }
-
-  if (!referenceAvailable) return;
-
-  const reference = document.createElement("span");
-  let description;
-  if (typeof evidence.reference_match === "boolean") {
-    reference.textContent = evidence.reference_match ? "In reference" : "Absent from reference";
-    description = evidence.reference_match
-      ? "The evidenced value or its enclosing record matched this document's reference."
-      : "The comparison found no matching value or record in this document's reference.";
-  } else {
-    reference.textContent = "Reference match unavailable";
-    description = "Reference data is available, but this field has no comparison under the configured reference format.";
-  }
-  container.append(describe(reference, description));
 }

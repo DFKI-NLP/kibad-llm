@@ -2,7 +2,9 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. Return to **Load data** to open another file or see any skipped documents.
 
-Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**. Each quote appears once, with its fields and values listed below it. Choose an entry to inspect its confidence and reference details and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
+Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**. Each quote appears once, with its fields and values listed below it. Choose an entry to jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
+
+Evidence entries show the saved confidence as one to five stars. A green check means the evidence matched the reference, and a red cross means the comparison ran and found no match.
 
 When **Source Markdown** and **Extraction details** are side by side, they share a height and the source text scrolls within its pane.
 
@@ -50,7 +52,7 @@ List entries with equal content pair one-to-one regardless of position. This mat
 
 An identifier must be nonempty and unique on both sides among the remaining entries. Ambiguous records stay separate.
 
-The evidence badge uses the comparison saved in `reference_match`. Faktencheck checks for the value within its field. Organism Trends checks the full relation with `Untergruppe_RoteListen` excluded from the comparison.
+The check and cross on evidence entries use the comparison saved in `reference_match`. Faktencheck checks for the value within its field. Organism Trends checks the full relation with `Untergruppe_RoteListen` excluded from the comparison.
 
 The evidence list for a predicted value matches the field and value in each request's extraction. For a compound record, the enclosing record must also match, ignoring object key order and null-valued fields. Request and prediction lists can have different item orders.
 
