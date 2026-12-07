@@ -68,7 +68,7 @@ function createHighlight({ text, items }, evidence, { overlap, striped, backgrou
   return mark;
 }
 
-function renderLegend(legend, fields, palette, { striped, overlap }) {
+function renderLegend(legend, fields, palette, striped) {
   const entries = [...fields].sort().map((key) => {
     const { label, color } = palette.get(key);
     const item = document.createElement("li");
@@ -83,12 +83,6 @@ function renderLegend(legend, fields, palette, { striped, overlap }) {
     item.setAttribute("data-many-quotes", "");
     entries.push(item);
   }
-  if (overlap) {
-    const item = document.createElement("li");
-    item.textContent = "Overlapping quotes";
-    item.setAttribute("data-overlap", "");
-    entries.push(item);
-  }
   legend.replaceChildren(...entries);
   legend.hidden = !entries.length;
 }
@@ -99,7 +93,6 @@ export function renderSource({ container, legend, characters, evidence, palette,
   const fieldsByItem = evidence.map(({ path }) => evidenceFieldKey(path));
   const seenFields = new Set();
   let hasStripedHighlight = false;
-  let hasOverlap = false;
   for (const segment of evidenceSegments(characters, evidence)) {
     const { start, end, text, items, quoteCount } = segment;
     if (!items.length) {
@@ -110,7 +103,6 @@ export function renderSource({ container, legend, characters, evidence, palette,
       const striped = quoteCount >= STRIPED_QUOTE_COUNT;
       const overlap = quoteCount > 1;
       hasStripedHighlight ||= striped;
-      hasOverlap ||= overlap;
       const background = striped ? undefined : fieldBands(fields.map((key) => palette.get(key).color));
       const mark = createHighlight(segment, evidence, { overlap, striped, background });
       const highlight = { mark, items, start, end };
@@ -125,7 +117,7 @@ export function renderSource({ container, legend, characters, evidence, palette,
       fragment.append(mark);
     }
   }
-  renderLegend(legend, seenFields, palette, { striped: hasStripedHighlight, overlap: hasOverlap });
+  renderLegend(legend, seenFields, palette, hasStripedHighlight);
   container.replaceChildren(fragment);
   return highlights;
 }
