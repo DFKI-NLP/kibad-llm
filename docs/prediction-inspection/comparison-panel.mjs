@@ -1,6 +1,6 @@
 /** Render the combined prediction and reference view. */
 
-import { comparisonView } from "./comparison.mjs";
+import { comparisonView, filterComparison } from "./comparison.mjs";
 import { evidenceValueKey } from "./document.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 
@@ -25,7 +25,7 @@ function renderLeaf(node, linkPrediction) {
     leaf.type = "button";
     leaf.classList.add("predicted-value");
     leaf.setAttribute("aria-controls", "value-evidence");
-    linkPrediction(leaf, node.predictionPath, node.value);
+    linkPrediction(leaf, node);
   }
   const description = [statusDescriptions[node.status], predicted && "Show evidence for this predicted value."];
   if (node.status || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
@@ -65,21 +65,27 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
 
 /** Render and navigate to predicted leaves in the document comparison. */
 export function createComparisonPanel(panel, onSelectValue) {
-  const legend = panel.querySelector(".comparison-legend");
+  const filters = panel.querySelector(".comparison-filters");
+  const filterButtons = filters.querySelectorAll("button");
   const unavailable = panel.querySelector("#comparison-unavailable");
   const output = panel.querySelector("#comparison-result");
   const targets = new Map();
+  let allTargetKeys = new Set();
+  let prediction;
+  let comparison;
+  let selected;
 
-  /** Update the selected value and open its evidence list. */
+  /** Update the selected value and its evidence list. */
   function selectValue(target, focusList) {
-    output.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
-    if (!target) return;
-    target.button.setAttribute("aria-current", "true");
-    onSelectValue(target.path, target.value, focusList);
+    selected?.button.removeAttribute("aria-current");
+    selected = target;
+    selected?.button.setAttribute("aria-current", "true");
+    onSelectValue(target?.leaf.predictionPath, target?.leaf.value, focusList);
   }
 
   /** Jump to the first saved leaf with the given evidence key. */
   function reveal(key) {
+    if (!targets.has(key) && allTargetKeys.has(key)) showFilter("all");
     const target = targets.get(key);
     selectValue(target, false);
     if (!target) return false;
@@ -87,27 +93,49 @@ export function createComparisonPanel(panel, onSelectValue) {
     return true;
   }
 
-  /** Refresh the comparison and its jump targets for this document. */
-  function render(documentData) {
+  function showFilter(status) {
+    for (const button of filterButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.comparisonFilter === status));
+    }
     targets.clear();
-    const hasReference = documentData.reference !== undefined;
-    legend.hidden = !hasReference;
-    unavailable.hidden = hasReference;
-    const comparison = comparisonView(documentData);
-    if (comparison) {
+    const view = status === "all" || !comparison ? comparison : filterComparison(comparison, status);
+    if (view) {
       const content = document.createDocumentFragment();
-      appendComparison(content, comparison, (button, path, value) => {
-        const key = evidenceValueKey(documentData.prediction, path, value);
-        const target = { button, path, value };
+      appendComparison(content, view, (button, leaf) => {
+        const key = evidenceValueKey(prediction, leaf.predictionPath, leaf.value);
+        const target = { button, leaf };
         if (!targets.has(key)) targets.set(key, target);
+        if (leaf === selected?.leaf) {
+          selected = target;
+          button.setAttribute("aria-current", "true");
+        }
         button.addEventListener("click", () => selectValue(target, true));
       });
       output.replaceChildren(content);
     } else {
-      output.textContent = "No prediction was saved.";
+      output.textContent = comparison ? "No values match this filter." : "No prediction was saved.";
     }
+    if (selected && !output.contains(selected.button)) selectValue(undefined, false);
     output.scrollTop = 0;
     output.scrollLeft = 0;
+  }
+
+  /** Refresh the comparison and its jump targets for this document. */
+  function render(documentData) {
+    prediction = documentData.prediction;
+    comparison = comparisonView(documentData);
+    selected = undefined;
+    const hasReference = documentData.reference !== undefined;
+    filters.hidden = !hasReference;
+    unavailable.hidden = hasReference;
+    showFilter("all");
+    allTargetKeys = new Set(targets.keys());
+  }
+
+  for (const button of filterButtons) {
+    button.addEventListener("click", () => {
+      if (button.getAttribute("aria-pressed") !== "true") showFilter(button.dataset.comparisonFilter);
+    });
   }
 
   return { render, reveal };

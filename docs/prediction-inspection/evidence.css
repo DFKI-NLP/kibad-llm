@@ -145,13 +145,11 @@ pre {
   white-space: nowrap;
 }
 
-.comparison-legend {
+.comparison-filters {
   display: flex;
   flex-wrap: wrap;
   gap: .35rem;
   margin: .45rem 0 0;
-  padding: 0;
-  list-style: none;
   font-size: .8rem;
 }
 
@@ -165,6 +163,22 @@ pre {
   border-radius: .2em;
   padding: 0 .2em;
   box-decoration-break: clone;
+}
+
+.comparison-filters button {
+  min-height: 2rem;
+  padding: .2rem .45rem;
+  border-color: var(--border);
+}
+
+.comparison-filters button:hover {
+  text-decoration: underline;
+}
+
+.comparison-filters button[aria-pressed="true"] {
+  background-color: var(--ink);
+  background-clip: padding-box;
+  color: var(--surface);
 }
 
 button.predicted-value {

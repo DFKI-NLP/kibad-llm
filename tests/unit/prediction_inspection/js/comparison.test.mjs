@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { comparisonView } from "../../../../docs/prediction-inspection/comparison.mjs";
+import { comparisonView, filterComparison } from "../../../../docs/prediction-inspection/comparison.mjs";
 
 function leaves(node) {
   if (node.kind === "leaf") return [[node.value, node.status]];
@@ -114,4 +114,31 @@ test("does not guess at an ambiguous compound pairing", () => {
   assert.deepEqual(taxa.items.map((item) => leaves(item)[0]), [
     ["fern", "missing-reference"], ["fern", "missing-reference"], ["fern", "missing-prediction"],
   ]);
+});
+
+test("filters nested values without changing saved array indices", () => {
+  const view = comparisonView({
+    prediction: { taxa: [{ german_name: "oak" }, { german_name: "fern", species_group: "plants" }] },
+    reference: { taxa: [{ german_name: "fern" }] },
+  });
+  const correct = filterComparison(view, "correct");
+  assert.deepEqual(leaves(correct), [["fern", "correct"]]);
+  const { taxa } = Object.fromEntries(correct.fields);
+  const { german_name: fern } = Object.fromEntries(taxa.items[0].fields);
+  assert.deepEqual(fern.predictionPath, ["taxa", 1, "german_name"]);
+  assert.equal(filterComparison(view, "missing-prediction"), undefined);
+  assert.equal(leaves(view).length, 3);
+});
+
+test("keeps the surviving side of a conflict and removes unrelated fields", () => {
+  const view = comparisonView({
+    prediction: { trend: "decline", habitat: "pond", taxon: null },
+    reference: { trend: "stable", habitat: "pond", taxon: null },
+  });
+  for (const [status, value] of [["missing-prediction", "stable"], ["missing-reference", "decline"]]) {
+    const filtered = filterComparison(view, status);
+    assert.deepEqual(filtered.fields.map(([field, node]) => [field, node.kind, node.value]), [
+      ["trend", "leaf", value],
+    ]);
+  }
 });

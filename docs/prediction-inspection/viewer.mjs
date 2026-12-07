@@ -109,6 +109,10 @@ function showDocument() {
 
 /** Show the saved evidence for a selected predicted leaf. */
 function showValueEvidence(path, value, focusList) {
+  if (!path) {
+    valueEvidence.hidden = true;
+    return;
+  }
   const matches = evidenceForValue(selectedDocument.prediction, path, evidence);
   renderValueEvidence(valueEvidence, { path, value, matches, evidence }, selectOccurrence);
   if (focusList) byId("value-evidence-heading").focus();
@@ -131,7 +135,6 @@ function selectEvidence(index) {
   selectedEvidence = index;
   showEvidence();
   if (!comparison.reveal(evidence[index].key)) {
-    valueEvidence.hidden = true;
     const messages = [evidenceStatus.textContent, "No matching value in the final prediction."];
     evidenceStatus.textContent = messages.filter(Boolean).join(" ");
   }

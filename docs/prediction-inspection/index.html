@@ -65,14 +65,20 @@
           <section id="comparison-panel" aria-labelledby="comparison-heading">
             <h3 id="comparison-heading" tabindex="0"
                 aria-description="Review the saved prediction and compare it with the reference when available.">Prediction review</h3>
-            <ul class="comparison-legend" aria-label="Value border legend" hidden>
-              <li tabindex="0" class="comparison-value" data-comparison-status="correct"
-                  aria-description="The same value appears in the prediction and the reference.">Correct</li>
-              <li tabindex="0" class="comparison-value" data-comparison-status="missing-prediction"
-                  aria-description="The value appears only in the reference.">Missing prediction</li>
-              <li tabindex="0" class="comparison-value" data-comparison-status="missing-reference"
-                  aria-description="The value appears only in the prediction.">Missing reference</li>
-            </ul>
+            <div class="comparison-filters" role="group" aria-label="Filter values by comparison status" hidden>
+              <button type="button" class="comparison-value" data-comparison-filter="all"
+                      aria-controls="comparison-result" aria-pressed="true"
+                      aria-description="Show all values in the comparison.">All</button>
+              <button type="button" class="comparison-value" data-comparison-filter="correct" data-comparison-status="correct"
+                      aria-controls="comparison-result" aria-pressed="false"
+                      aria-description="Show values that appear in both the prediction and the reference.">Correct</button>
+              <button type="button" class="comparison-value" data-comparison-filter="missing-prediction" data-comparison-status="missing-prediction"
+                      aria-controls="comparison-result" aria-pressed="false"
+                      aria-description="Show values that appear only in the reference.">Missing prediction</button>
+              <button type="button" class="comparison-value" data-comparison-filter="missing-reference" data-comparison-status="missing-reference"
+                      aria-controls="comparison-result" aria-pressed="false"
+                      aria-description="Show values that appear only in the prediction.">Missing reference</button>
+            </div>
             <p id="comparison-unavailable" tabindex="0" hidden
                aria-description="Values have no comparison status when a reference is unavailable.">No reference is available for this document.</p>
             <pre id="comparison-result" tabindex="0"

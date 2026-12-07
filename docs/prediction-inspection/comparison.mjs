@@ -94,3 +94,18 @@ export function comparisonView({ prediction, reference }) {
   if (prediction === null && !hasReference) return undefined;
   return compare(prediction, reference, hasReference, []);
 }
+
+/** Keep matching leaves and their enclosing fields, with the original prediction paths. */
+export function filterComparison(node, status) {
+  if (node.kind === "leaf") return node.status === status ? node : undefined;
+  if (node.kind === "object") {
+    const fields = node.fields.flatMap(([key, child]) => {
+      const match = filterComparison(child, status);
+      return match ? [[key, match]] : [];
+    });
+    return fields.length ? { ...node, fields } : undefined;
+  }
+  const items = node.items.map((child) => filterComparison(child, status)).filter(Boolean);
+  if (node.kind === "alternatives" && items.length === 1) return items[0];
+  return items.length ? { ...node, items } : undefined;
+}

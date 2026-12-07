@@ -14,6 +14,8 @@ Open **Saved reasoning** below both panes to read the reasoning text or summarie
 
 **Prediction review** shows the saved prediction for the whole document and compares it with the reference when available. Text colors highlight JSON syntax, and long lines scroll horizontally. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
+Choose **Correct**, **Missing prediction**, or **Missing reference** to show just those values and the fields and records that contain them. Select **All** to restore the full comparison. Each document starts on **All**. If an evidence entry jumps to a prediction hidden by the current filter, the view switches to **All** to reveal it.
+
 Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Selecting an occurrence marks it in green and jumps back to its Markdown span. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
 
 A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** on the **Load data** tab to turn off all tooltips.
