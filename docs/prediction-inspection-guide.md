@@ -2,7 +2,7 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. Return to **Load data** to open another file or see any skipped documents.
 
-Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**. Each quote appears once, with its fields and values listed below it. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
+Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**. The number in parentheses counts the evidence spans covering the selected text. Each quote appears once, with its fields and values listed below it. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
 Evidence entries show the saved confidence as one to five stars. A green check means the evidence matched the reference, and a red cross means the comparison ran and found no match.
 

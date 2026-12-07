@@ -17,8 +17,10 @@ export function evidenceSegments(characters, evidence) {
 
   const boundaries = [...events.keys()].sort((a, b) => a - b);
   const active = new Map();
+  let spanCount = 0;
   return boundaries.slice(0, -1).map((start, index) => {
     for (const [item, change] of events.get(start)) {
+      spanCount += change;
       const count = (active.get(item) ?? 0) + change;
       if (count === 0) active.delete(item);
       else active.set(item, count);
@@ -29,6 +31,7 @@ export function evidenceSegments(characters, evidence) {
       end,
       text: characters.slice(start, end).join(""),
       items: [...active.keys()].sort((a, b) => a - b),
+      spanCount,
     };
   });
 }
@@ -40,7 +43,7 @@ function highlightColor(path) {
   return HIGHLIGHT_COLORS[hash % HIGHLIGHT_COLORS.length];
 }
 
-function createHighlight(text, items, evidence, selectEvidence) {
+function createHighlight({ text, items, spanCount }, evidence, selectEvidence) {
   const mark = document.createElement("mark");
   mark.className = "evidence-highlight";
   mark.setAttribute("role", "button");
@@ -54,11 +57,11 @@ function createHighlight(text, items, evidence, selectEvidence) {
   }).join("\n"));
   mark.style.setProperty("--highlight", highlightColor(evidence[items[0]].path));
   mark.toggleAttribute("data-overlap", items.length > 1);
-  mark.addEventListener("click", () => selectEvidence(items));
+  mark.addEventListener("click", () => selectEvidence(items, spanCount));
   mark.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      selectEvidence(items);
+      selectEvidence(items, spanCount);
     }
   });
   return mark;
@@ -67,12 +70,13 @@ function createHighlight(text, items, evidence, selectEvidence) {
 export function renderSource(container, characters, evidence, selectEvidence) {
   const fragment = document.createDocumentFragment();
   const highlights = [];
-  for (const { start, end, text, items } of evidenceSegments(characters, evidence)) {
-    if (!items.length) {
-      fragment.append(text);
+  for (const segment of evidenceSegments(characters, evidence)) {
+    if (!segment.items.length) {
+      fragment.append(segment.text);
     } else {
-      const mark = createHighlight(text, items, evidence, selectEvidence);
-      highlights.push({ mark, items, start, end });
+      const mark = createHighlight(segment, evidence, selectEvidence);
+      const { items, start, end, spanCount } = segment;
+      highlights.push({ mark, items, start, end, spanCount });
       fragment.append(mark);
     }
   }

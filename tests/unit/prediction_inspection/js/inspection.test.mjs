@@ -17,13 +17,19 @@ test("rebuilds the exact source with overlapping and repeated Unicode spans", ()
   ]);
   assert.equal(segments.map(({ text }) => text).join(""), "🪲 ferns rocks ferns");
   assert.deepEqual(segments, [
-    { start: 0, end: 2, text: "🪲 ", items: [] },
-    { start: 2, end: 4, text: "fe", items: [0] },
-    { start: 4, end: 7, text: "rns", items: [0, 1] },
-    { start: 7, end: 13, text: " rocks", items: [1] },
-    { start: 13, end: 14, text: " ", items: [] },
-    { start: 14, end: 19, text: "ferns", items: [0] },
+    { start: 0, end: 2, text: "🪲 ", items: [], spanCount: 0 },
+    { start: 2, end: 4, text: "fe", items: [0], spanCount: 1 },
+    { start: 4, end: 7, text: "rns", items: [0, 1], spanCount: 2 },
+    { start: 7, end: 13, text: " rocks", items: [1], spanCount: 1 },
+    { start: 13, end: 14, text: " ", items: [], spanCount: 0 },
+    { start: 14, end: 19, text: "ferns", items: [0], spanCount: 1 },
   ]);
+});
+
+test("counts overlapping spans of the same evidence item separately", () => {
+  const segments = evidenceSegments(Array.from("aaaa"), [{ spans: [[0, 3], [1, 4]] }]);
+  assert.deepEqual(segments.map(({ spanCount }) => spanCount), [1, 2, 1]);
+  assert.deepEqual(segments.map(({ items }) => items), [[0], [0], [0]]);
 });
 
 test("keeps the latest jump highlighted across source and prediction targets", (t) => {

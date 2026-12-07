@@ -83,7 +83,8 @@ function showDocument() {
   const firstHighlight = evidence.findIndex((item) => item.spans.length);
   selectedEvidence = undefined;
   highlights = renderSource(source, characters, evidence, selectFromHighlight);
-  selectedHighlightItems = highlights.find(({ items }) => items.includes(firstHighlight))?.items;
+  const initialHighlight = highlights.find(({ items }) => items.includes(firstHighlight));
+  selectedHighlightItems = initialHighlight?.items;
   source.scrollTop = 0;
   byId("source-status").hidden = Boolean(characters.length);
 
@@ -98,7 +99,7 @@ function showDocument() {
     showLinkedEvidence([index]);
     selectEvidence(index);
   }));
-  showLinkedEvidence(selectedHighlightItems ?? (evidence.length ? [0] : []));
+  showLinkedEvidence(selectedHighlightItems ?? (evidence.length ? [0] : []), initialHighlight?.spanCount);
   valueEvidence.hidden = true;
   comparison.render(selectedDocument);
   showEvidence();
@@ -118,7 +119,7 @@ function selectOccurrence(index, span) {
     : [];
   selectedHighlightItems = segments[0]?.items;
   selectedEvidence = index;
-  showLinkedEvidence(selectedHighlightItems ?? [index]);
+  showLinkedEvidence(selectedHighlightItems ?? [index], segments[0]?.spanCount);
   showEvidence();
   if (segments.length) revealJumpTarget(segments.map(({ mark }) => mark));
 }
@@ -134,10 +135,10 @@ function selectEvidence(index) {
   }
 }
 
-function showLinkedEvidence(items) {
+function showLinkedEvidence(items, spanCount) {
   byId("linked-evidence").hidden = !items.length;
-  byId("linked-evidence-heading").textContent = evidence[items[0]]?.spans.length
-    ? "Evidence at this highlight" : "Selected evidence";
+  byId("linked-evidence-heading").textContent = spanCount
+    ? `Evidence at this highlight (${spanCount})` : "Selected evidence";
   renderEvidenceGroups(byId("linked-evidence-options"), evidence, items, selectEvidence);
 }
 
@@ -156,10 +157,10 @@ function showEvidence() {
   refreshTooltip();
 }
 
-function selectFromHighlight(items) {
+function selectFromHighlight(items, spanCount) {
   if (selectedHighlightItems !== items) selectedEvidence = undefined;
   selectedHighlightItems = items;
-  showLinkedEvidence(items);
+  showLinkedEvidence(items, spanCount);
   showEvidence();
   byId("linked-evidence-heading").focus();
 }
