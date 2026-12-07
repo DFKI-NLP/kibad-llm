@@ -50,7 +50,7 @@ export function requestTotals(requests) {
   return { errorCount, errorReports, errors, usage: [...usage.values()] };
 }
 
-const formatNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 16 });
+const formatNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 16 });
 
 /** Render document totals when any requests report errors or numeric usage. */
 export function renderRequestTotals(panel, requests) {
@@ -70,9 +70,11 @@ export function renderRequestTotals(panel, requests) {
   }));
   panel.querySelector("#request-usage-status").hidden = Boolean(usage.length);
   panel.querySelector("table").hidden = !usage.length;
+  const requestCount = formatNumber.format(count);
   panel.querySelector("tbody").replaceChildren(...usage.map(({ path, total, reports }) => {
     const row = document.createElement("tr");
-    for (const label of [formatPath(path), formatNumber.format(total), `${reports} of ${count}`]) {
+    const coverage = `${formatNumber.format(reports)} of ${requestCount}`;
+    for (const label of [formatPath(path), formatNumber.format(total), coverage]) {
       row.insertCell().textContent = label;
     }
     return row;

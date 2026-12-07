@@ -208,6 +208,10 @@ input::file-selector-button:hover {
   text-align: start;
 }
 
+.request-statistics table :is(th, td):not(:first-child) {
+  text-align: right;
+}
+
 #request-reasoning-content {
   display: grid;
   gap: .45rem;
