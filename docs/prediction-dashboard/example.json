@@ -450,12 +450,12 @@
       "prediction": {
         "ecosystem_type": [
           {
-            "term": "pond",
             "category": "freshwater"
           }
         ],
         "habitat": [
-          "pond margin"
+          "pond margin",
+          "pond"
         ],
         "taxa": [
           {
@@ -471,12 +471,12 @@
           "extraction": {
             "ecosystem_type": [
               {
-                "term": "pond",
                 "category": "freshwater"
               }
             ],
             "habitat": [
-              "pond margin"
+              "pond margin",
+              "pond"
             ],
             "taxa": [
               {
@@ -487,9 +487,8 @@
           "evidence": [
             {
               "path": [
-                "ecosystem_type",
-                0,
-                "term"
+                "habitat",
+                1
               ],
               "anchor": "pond",
               "spans": [
@@ -556,16 +555,6 @@
               {
                 "kind": "object",
                 "fields": {
-                  "term": {
-                    "kind": "leaf",
-                    "value": "pond",
-                    "status": "ungraded",
-                    "prediction_path": [
-                      "ecosystem_type",
-                      0,
-                      "term"
-                    ]
-                  },
                   "category": {
                     "kind": "leaf",
                     "value": "freshwater",
@@ -590,6 +579,15 @@
                 "prediction_path": [
                   "habitat",
                   0
+                ]
+              },
+              {
+                "kind": "leaf",
+                "value": "pond",
+                "status": "ungraded",
+                "prediction_path": [
+                  "habitat",
+                  1
                 ]
               }
             ]

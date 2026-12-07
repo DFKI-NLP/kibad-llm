@@ -1,6 +1,6 @@
 /* Source annotations, evidence details, and the prediction comparison. */
 .source-pane {
-  --many-field-fill: repeating-linear-gradient(135deg, #dce5e9 0 4px, #eef2f4 4px 8px);
+  --many-quote-fill: repeating-linear-gradient(135deg, #dce5e9 0 4px, #eef2f4 4px 8px);
 }
 
 pre {
@@ -47,9 +47,9 @@ pre {
   overflow-wrap: anywhere;
 }
 
-#source-legend [data-many-fields],
-.evidence-highlight[data-many-fields] {
-  background: var(--many-field-fill);
+#source-legend [data-many-quotes],
+.evidence-highlight[data-many-quotes] {
+  background: var(--many-quote-fill);
 }
 
 .evidence-highlight {

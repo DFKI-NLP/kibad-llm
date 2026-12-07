@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import { documentEvidence } from "../../../../docs/prediction-dashboard/document.mjs";
 import { readInspection } from "../../../../docs/prediction-dashboard/inspection.mjs";
 import { revealJumpTarget } from "../../../../docs/prediction-dashboard/navigation.mjs";
 import { evidenceSegments, evidenceSpansAt } from "../../../../docs/prediction-dashboard/source.mjs";
@@ -11,29 +12,29 @@ import { evidenceSegments, evidenceSpansAt } from "../../../../docs/prediction-d
 test("rebuilds the exact source with overlapping and repeated Unicode spans", () => {
   const characters = Array.from("🪲 ferns rocks ferns");
   const segments = evidenceSegments(characters, [
-    { spans: [[2, 7], [14, 19]] },
-    { spans: [[4, 13]] },
-    { spans: [] },
+    { anchor: "ferns", spans: [[2, 7], [14, 19]] },
+    { anchor: "rns rocks", spans: [[4, 13]] },
+    { anchor: "pond", spans: [] },
   ]);
   assert.equal(segments.map(({ text }) => text).join(""), "🪲 ferns rocks ferns");
   assert.deepEqual(segments, [
-    { start: 0, end: 2, text: "🪲 ", items: [], overlap: false },
-    { start: 2, end: 4, text: "fe", items: [0], overlap: false },
-    { start: 4, end: 7, text: "rns", items: [0, 1], overlap: true },
-    { start: 7, end: 13, text: " rocks", items: [1], overlap: false },
-    { start: 13, end: 14, text: " ", items: [], overlap: false },
-    { start: 14, end: 19, text: "ferns", items: [0], overlap: false },
+    { start: 0, end: 2, text: "🪲 ", items: [], quoteCount: 0 },
+    { start: 2, end: 4, text: "fe", items: [0], quoteCount: 1 },
+    { start: 4, end: 7, text: "rns", items: [0, 1], quoteCount: 2 },
+    { start: 7, end: 13, text: " rocks", items: [1], quoteCount: 1 },
+    { start: 13, end: 14, text: " ", items: [], quoteCount: 0 },
+    { start: 14, end: 19, text: "ferns", items: [0], quoteCount: 1 },
   ]);
 });
 
-test("flags distinct overlapping ranges, including overlaps within one evidence item", () => {
-  const segments = evidenceSegments(Array.from("abcdefgh"), [
-    { spans: [[0, 5], [3, 5]] },
-    { spans: [[0, 5]] },
-    { spans: [[5, 8]] },
+test("counts quotes once even when they have several fields and overlapping occurrences", () => {
+  const segments = evidenceSegments(Array.from("anana"), [
+    { anchor: "ana", path: ["a"], spans: [[0, 3], [2, 5]] },
+    { anchor: "ana", path: ["b"], spans: [[0, 3]] },
+    { anchor: "an", path: ["a"], spans: [[0, 2]] },
   ]);
-  assert.deepEqual(segments.map(({ text, overlap }) => [text, overlap]), [
-    ["abc", false], ["de", true], ["fgh", false],
+  assert.deepEqual(segments.map(({ text, quoteCount }) => [text, quoteCount]), [
+    ["an", 2], ["a", 1], ["na", 1],
   ]);
 });
 
@@ -83,6 +84,11 @@ test("opens the bundled example and rejects wrong versions and invalid spans", a
     "utf8"
   ));
   assert.equal(readInspection(example), example);
+  const overlap = example.documents.find(({ file_name }) => file_name === "pond-margin-overlap.pdf");
+  const quotes = documentEvidence(overlap);
+  const pond = evidenceSegments(Array.from(overlap.text), quotes).find(({ text }) => text === "pond");
+  assert.equal(pond.quoteCount, 4);
+  assert.equal(new Set(pond.items.map((index) => quotes[index].path.join("."))).size, 3);
   assert.throws(() => readInspection({ ...example, version: 1 }), /version 2/);
   const oldExport = structuredClone(example);
   delete oldExport.documents[0].prediction;
