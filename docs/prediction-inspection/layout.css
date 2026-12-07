@@ -138,7 +138,6 @@ input::file-selector-button:hover {
 }
 
 #load-status,
-#loaded-inspection,
 #source-status,
 #evidence-status {
   color: var(--muted);
@@ -157,11 +156,6 @@ input::file-selector-button:hover {
 #workspace,
 #load-panel {
   margin-top: 1.4rem;
-}
-
-#loaded-inspection {
-  margin-bottom: .65rem;
-  overflow-wrap: anywhere;
 }
 
 #document-select {

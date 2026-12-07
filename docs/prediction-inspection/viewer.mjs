@@ -59,9 +59,7 @@ async function loadInspection(label, read) {
       return;
     }
     documents = data.documents;
-    const loadedLabel = `${label} · ${count} ${count === 1 ? "document" : "documents"}`;
-    loadStatus.textContent = loadedLabel;
-    byId("loaded-inspection").textContent = loadedLabel;
+    loadStatus.textContent = `${label} · ${count} ${count === 1 ? "document" : "documents"}`;
     documentSelect.replaceChildren(...documents.map((entry, index) =>
       new Option(entry.file_name, index)
     ));
