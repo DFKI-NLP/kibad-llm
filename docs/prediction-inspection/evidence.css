@@ -161,7 +161,7 @@ pre {
 }
 
 .comparison-value {
-  border: 1px solid;
+  border: 2px solid;
   border-radius: .2em;
   padding: 0 .2em;
   box-decoration-break: clone;
@@ -171,7 +171,6 @@ button.predicted-value {
   min-height: 0;
   max-width: none;
   padding: 0 .2em;
-  border: 1px solid transparent;
   border-radius: .2em;
   background: transparent;
   white-space: inherit;
@@ -179,6 +178,10 @@ button.predicted-value {
   text-align: start;
   text-decoration: underline;
   text-underline-offset: .15em;
+}
+
+button.predicted-value:not(.comparison-value) {
+  border: 1px solid transparent;
 }
 
 button.predicted-value:hover,

@@ -42,7 +42,7 @@ The Python exporter joins saved artifacts and uses the existing evidence matcher
 
 The exporter removes the extension from the prediction's `file_name` and looks up the resulting ID in `zotitem_ptr_id` for Faktencheck JSONL or `Key` for the Wald CSV. It stores the saved result and reference separately as `prediction` and `reference`. The latter is omitted when a reference is unavailable. For the positive-only Wald reference, a document with no matching row gets an empty reference object, so any predicted values for it are marked **Missing reference**.
 
-The viewer aligns object fields by name and compares leaf values exactly. A `null` leaf counts as absent. Different leaf values appear separately with their respective borders. A scalar and a list in the same field are also shown separately.
+The viewer aligns object fields by name and compares leaf values exactly. A `null` leaf counts as absent. Values use a solid green border for **Correct**, a dashed brown border for **Missing prediction**, or a dotted pink border for **Missing reference**. Different leaf values appear separately with their respective borders. A scalar and a list in the same field are also shown separately.
 
 List entries with equal content pair one-to-one regardless of position. This match ignores object key order and null-valued object fields. For compound records that remain, the viewer tries these identifiers in order.
 
