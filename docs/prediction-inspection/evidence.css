@@ -10,8 +10,9 @@ pre {
 }
 
 #source {
+  flex: 1;
   min-height: 8rem;
-  max-height: 70vh;
+  contain: size;
   overflow: auto;
 }
 
@@ -190,6 +191,8 @@ button.predicted-value[aria-current="true"] {
 
 @media (max-width: 50rem) {
   #source {
+    flex: none;
     max-height: 48vh;
+    contain: none;
   }
 }

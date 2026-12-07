@@ -226,7 +226,6 @@ input::file-selector-button:hover {
 .review {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
-  align-items: start;
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -236,6 +235,11 @@ input::file-selector-button:hover {
   border-radius: .6rem;
   background: var(--surface);
   padding: clamp(.85rem, 2vw, 1.25rem);
+}
+
+.source-pane {
+  display: flex;
+  flex-direction: column;
 }
 
 @media (max-width: 50rem) {

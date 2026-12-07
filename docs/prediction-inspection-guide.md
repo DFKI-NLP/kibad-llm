@@ -4,6 +4,8 @@
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**. Each quote appears once, with its fields and values listed below it. Choose an entry to inspect its confidence and reference details and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
+When **Source Markdown** and **Extraction details** are side by side, they share a height and the source text scrolls within its pane.
+
 Open **Request totals** below the document picker to see recorded errors and backend usage for the selected document. Usage totals sum each numeric counter as reported by the backend, including nested counters. The request counts show how many requests reported each counter or error information.
 
 Open **Saved reasoning** in the same area to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
