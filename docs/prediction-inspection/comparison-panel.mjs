@@ -12,12 +12,11 @@ const statusDescriptions = {
 
 /** Render a leaf as a button when it belongs to the saved prediction. */
 function renderLeaf(node, linkPrediction) {
-  const text = JSON.stringify(node.value);
   const predicted = node.predictionPath !== undefined;
-  if (!predicted && !node.status) return text;
-
   const leaf = document.createElement(predicted ? "button" : "span");
-  leaf.textContent = text;
+  const type = node.value === null ? "null" : typeof node.value;
+  leaf.classList.add(`json-${type}`);
+  leaf.textContent = JSON.stringify(node.value);
   if (node.status) {
     leaf.classList.add("comparison-value");
     leaf.dataset.comparisonStatus = node.status;
@@ -29,7 +28,7 @@ function renderLeaf(node, linkPrediction) {
     linkPrediction(leaf, node.predictionPath, node.value);
   }
   const description = [statusDescriptions[node.status], predicted && "Show evidence for this predicted value."];
-  leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
+  if (node.status || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
   return leaf;
 }
 
@@ -51,7 +50,12 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
   let separator = "";
   for (const [key, child] of values) {
     container.append(separator, "\n", "  ".repeat(depth + 1));
-    if (object) container.append(JSON.stringify(key), ": ");
+    if (object) {
+      const property = document.createElement("span");
+      property.className = "json-key";
+      property.textContent = JSON.stringify(key);
+      container.append(property, ": ");
+    }
     appendComparison(container, child, linkPrediction, depth + 1);
     separator = ",";
   }
@@ -103,6 +107,7 @@ export function createComparisonPanel(panel, onSelectValue) {
       output.textContent = "No prediction was saved.";
     }
     output.scrollTop = 0;
+    output.scrollLeft = 0;
   }
 
   return { render, reveal };

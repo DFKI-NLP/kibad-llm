@@ -8,11 +8,11 @@ Evidence entries show the saved confidence as one to five stars. A green check m
 
 When **Source Markdown** and **Extraction details** are side by side, they share a height and the source text scrolls within its pane.
 
-Open **Request totals** below the document picker to see recorded errors and backend usage for the selected document. Usage totals sum each numeric counter as reported by the backend, including nested counters. The request counts show how many requests reported each counter or error information.
+Open **Request totals** at the bottom of **Inspect** to see recorded errors and backend usage for the selected document. Usage totals sum each numeric counter as reported by the backend, including nested counters. The request counts show how many requests reported each counter or error information.
 
 Open **Saved reasoning** below both panes to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
 
-**Prediction review** shows the saved prediction for the whole document and compares it with the reference when available. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
+**Prediction review** shows the saved prediction for the whole document and compares it with the reference when available. Text colors highlight JSON syntax, and long lines scroll horizontally. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
 Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Selecting an occurrence marks it in green and jumps back to its Markdown span. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
 

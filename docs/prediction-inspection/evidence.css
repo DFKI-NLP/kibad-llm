@@ -54,10 +54,33 @@ pre {
   font-size: .95rem;
 }
 
+#comparison-panel {
+  min-width: 0;
+}
+
 #comparison-result {
   max-height: 21rem;
   overflow: auto;
   margin-top: .45rem;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.json-key {
+  color: #234f8c;
+}
+
+.json-string {
+  color: #245863;
+}
+
+.json-number {
+  color: #684096;
+}
+
+.json-boolean,
+.json-null {
+  color: #694426;
 }
 
 #value-evidence {
@@ -138,12 +161,13 @@ pre {
 
 button.predicted-value {
   min-height: 0;
+  max-width: none;
   padding: 0 .2em;
   border: 1px solid transparent;
   border-radius: .2em;
   background: transparent;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: inherit;
+  overflow-wrap: inherit;
   text-align: start;
   text-decoration: underline;
   text-underline-offset: .15em;
