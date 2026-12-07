@@ -8,7 +8,7 @@ Open **Request totals** below the document picker to see recorded errors and bac
 
 Open **Saved reasoning** in the same area to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
 
-**Prediction and reference** compares the saved results for the whole document. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
+**Prediction review** shows the saved prediction for the whole document and compares it with the reference when available. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
 Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Select an occurrence to jump back to its Markdown span. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
 
