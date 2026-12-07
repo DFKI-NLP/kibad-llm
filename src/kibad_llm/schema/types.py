@@ -433,7 +433,7 @@ class ESGroupEnum(str, Enum):
 
 
 class EcosystemType(CompoundFeature):
-    """Ökosystemtyp mit Kategorie und (wenn möglich) mit Name.
+    """Ökosystemtyp mit Kategorie und (wenn möglich) mit Name und Beschreibung.
     Wenn es im Text um die Ökosystemtyp-Kategorien Meere oder Küsten geht, sind nur die Ökosystemtypen (Namen)
     möglich: Benthal der Nordsee; Benthal der Ostsee; Fels- und Steilküsten; Küstendünen; Pelagial
     der Nordsee; Pelagial der Ostsee; Saisonales Meereis der Nordsee; Saisonales Meereis der
