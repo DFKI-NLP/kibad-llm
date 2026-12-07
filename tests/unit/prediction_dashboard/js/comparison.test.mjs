@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { filterComparison } from "../../../../docs/prediction-inspection/comparison.mjs";
+import { filterComparison } from "../../../../docs/prediction-dashboard/comparison.mjs";
 
 test("filters nested values without changing saved array indices", () => {
   const oak = { kind: "leaf", value: "oak", status: "missing-reference", prediction_path: ["records", 0] };

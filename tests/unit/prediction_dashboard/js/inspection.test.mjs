@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { readInspection } from "../../../../docs/prediction-inspection/inspection.mjs";
-import { revealJumpTarget } from "../../../../docs/prediction-inspection/navigation.mjs";
-import { evidenceSegments, evidenceSpansAt } from "../../../../docs/prediction-inspection/source.mjs";
+import { readInspection } from "../../../../docs/prediction-dashboard/inspection.mjs";
+import { revealJumpTarget } from "../../../../docs/prediction-dashboard/navigation.mjs";
+import { evidenceSegments, evidenceSpansAt } from "../../../../docs/prediction-dashboard/source.mjs";
 
 test("rebuilds the exact source with overlapping and repeated Unicode spans", () => {
   const characters = Array.from("🪲 ferns rocks ferns");
@@ -68,7 +68,7 @@ test("keeps the latest jump highlighted across source and prediction targets", (
 
 test("opens the bundled example and rejects wrong versions and invalid spans", async () => {
   const example = JSON.parse(await readFile(
-    new URL("../../../../docs/prediction-inspection/example.json", import.meta.url),
+    new URL("../../../../docs/prediction-dashboard/example.json", import.meta.url),
     "utf8"
   ));
   assert.equal(readInspection(example), example);

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { requestTotals } from "../../../../docs/prediction-inspection/request-totals.mjs";
+import { requestTotals } from "../../../../docs/prediction-dashboard/request-totals.mjs";
 
 test("sums numeric usage by path and preserves missing report coverage", () => {
   const { usage } = requestTotals([

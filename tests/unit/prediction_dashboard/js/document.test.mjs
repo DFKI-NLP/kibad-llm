@@ -5,8 +5,8 @@ import test from "node:test";
 
 import {
   documentEvidence, evidenceForValue, evidenceValueKey, groupEvidenceByQuote,
-} from "../../../../docs/prediction-inspection/document.mjs";
-import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
+} from "../../../../docs/prediction-dashboard/document.mjs";
+import { evidenceSegments } from "../../../../docs/prediction-dashboard/source.mjs";
 
 test("projects all request spans into the full Unicode source", () => {
   const text = "🪲 pine\nfern";

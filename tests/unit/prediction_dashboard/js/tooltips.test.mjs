@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { tooltipPosition } from "../../../../docs/prediction-inspection/tooltips.mjs";
+import { tooltipPosition } from "../../../../docs/prediction-dashboard/tooltips.mjs";
 
 test("keeps a tooltip below its trigger and within the right edge", () => {
   const anchor = { left: 260, top: 20, bottom: 45 };
