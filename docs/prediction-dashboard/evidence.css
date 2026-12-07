@@ -65,8 +65,8 @@ pre {
   background: var(--source-field-fill, var(--highlight, #edf0c9));
   color: var(--ink);
   border-radius: .13rem;
-  text-decoration: underline;
-  text-underline-offset: .15em;
+  text-decoration: underline var(--ink);
+  text-underline-offset: calc(.15em + 2px);
   cursor: pointer;
 }
 
