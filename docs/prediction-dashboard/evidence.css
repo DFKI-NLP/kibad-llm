@@ -1,4 +1,8 @@
 /* Source annotations, evidence details, and the prediction comparison. */
+.source-pane {
+  --many-field-fill: repeating-linear-gradient(135deg, #dce5e9 0 4px, #eef2f4 4px 8px);
+}
+
 pre {
   margin: 0;
   padding: .8rem;
@@ -24,6 +28,28 @@ pre {
 #source-hash-warning {
   color: #8a4c02;
   font-size: .85em;
+}
+
+#source-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .8rem;
+}
+
+#source-legend li {
+  background: var(--highlight, transparent);
+  border-radius: .2rem;
+  padding: 0 .3em;
+  overflow-wrap: anywhere;
+}
+
+#source-legend [data-many-fields],
+.evidence-highlight[data-many-fields] {
+  background: var(--many-field-fill);
 }
 
 .evidence-highlight {
@@ -57,9 +83,15 @@ pre {
   color: var(--surface);
 }
 
-.evidence-highlight:hover,
-.evidence-highlight[data-overlap] {
+.evidence-highlight[data-overlap],
+#source-legend [data-overlap] {
+  text-decoration-line: underline;
   text-decoration-style: double;
+  text-underline-offset: .15em;
+}
+
+.evidence-highlight:hover {
+  text-decoration-thickness: .14em;
 }
 
 #evidence-status:empty {

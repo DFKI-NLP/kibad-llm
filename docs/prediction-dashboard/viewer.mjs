@@ -7,6 +7,7 @@ import { readInspection } from "./inspection.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 import { renderReasoning } from "./reasoning.mjs";
 import { renderRequestTotals } from "./request-totals.mjs";
+import { sourceFieldPalette } from "./source-colors.mjs";
 import { createSourceOutlines } from "./source-outlines.mjs";
 import { evidenceSpansAt, renderSource } from "./source.mjs";
 import { installTabs } from "./tabs.mjs";
@@ -21,6 +22,7 @@ const inspectTab = byId("inspect-tab");
 const documentSelect = byId("document-select");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
+const sourceLegend = byId("source-legend");
 const detailPane = byId("detail-pane");
 const valueEvidence = byId("value-evidence");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
@@ -28,6 +30,7 @@ const activateTab = installTabs(document.querySelector('[role="tablist"]'), refr
 const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence);
 const outlineSource = createSourceOutlines(source);
 let documents = [];
+let sourcePalette;
 let selectedDocument;
 let evidence = [];
 let highlights = [];
@@ -62,6 +65,7 @@ async function loadInspection(label, read) {
       return;
     }
     documents = data.documents;
+    sourcePalette = sourceFieldPalette(documents);
     loadStatus.textContent = `${label} · ${count} ${count === 1 ? "document" : "documents"}`;
     documentSelect.replaceChildren(...documents.map((entry, index) => {
       const suffix = entry.text_hash_mismatch === true ? " (text mismatch)" : "";
@@ -89,7 +93,14 @@ function showDocument() {
   }));
   const firstHighlight = evidence.findIndex((item) => item.spans.length);
   selectedEvidence = undefined;
-  highlights = renderSource(source, characters, evidence, selectFromHighlight);
+  highlights = renderSource({
+    container: source,
+    legend: sourceLegend,
+    characters,
+    evidence,
+    palette: sourcePalette,
+    selectHighlight: selectFromHighlight,
+  });
   source.scrollTop = 0;
   selectHighlight(highlights.find(({ items }) => items.includes(firstHighlight)));
   byId("source-hash-warning").hidden = selectedDocument.text_hash_mismatch !== true;

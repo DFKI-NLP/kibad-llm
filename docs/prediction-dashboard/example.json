@@ -443,6 +443,179 @@
           }
         }
       }
+    },
+    {
+      "file_name": "pond-margin-overlap.pdf",
+      "text": "Water beetles colonized the shallow pond margin.\n",
+      "prediction": {
+        "ecosystem_type": [
+          {
+            "term": "pond",
+            "category": "freshwater"
+          }
+        ],
+        "habitat": [
+          "pond margin"
+        ],
+        "taxa": [
+          {
+            "german_name": "Wasserkäfer"
+          }
+        ]
+      },
+      "has_reference": false,
+      "requests": [
+        {
+          "start": 0,
+          "end": 49,
+          "extraction": {
+            "ecosystem_type": [
+              {
+                "term": "pond",
+                "category": "freshwater"
+              }
+            ],
+            "habitat": [
+              "pond margin"
+            ],
+            "taxa": [
+              {
+                "german_name": "Wasserkäfer"
+              }
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "ecosystem_type",
+                0,
+                "term"
+              ],
+              "anchor": "pond",
+              "spans": [
+                [
+                  36,
+                  40
+                ]
+              ],
+              "confidence": 5
+            },
+            {
+              "path": [
+                "habitat",
+                0
+              ],
+              "anchor": "pond margin",
+              "spans": [
+                [
+                  36,
+                  47
+                ]
+              ],
+              "confidence": 5
+            },
+            {
+              "path": [
+                "ecosystem_type",
+                0,
+                "category"
+              ],
+              "anchor": "shallow pond margin",
+              "spans": [
+                [
+                  28,
+                  47
+                ]
+              ],
+              "confidence": 4
+            },
+            {
+              "path": [
+                "taxa",
+                0,
+                "german_name"
+              ],
+              "anchor": "Water beetles colonized the shallow pond margin.",
+              "spans": [
+                [
+                  0,
+                  48
+                ]
+              ],
+              "confidence": 4
+            }
+          ]
+        }
+      ],
+      "comparison": {
+        "kind": "object",
+        "fields": {
+          "ecosystem_type": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "term": {
+                    "kind": "leaf",
+                    "value": "pond",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "ecosystem_type",
+                      0,
+                      "term"
+                    ]
+                  },
+                  "category": {
+                    "kind": "leaf",
+                    "value": "freshwater",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "ecosystem_type",
+                      0,
+                      "category"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "habitat": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "leaf",
+                "value": "pond margin",
+                "status": "ungraded",
+                "prediction_path": [
+                  "habitat",
+                  0
+                ]
+              }
+            ]
+          },
+          "taxa": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "german_name": {
+                    "kind": "leaf",
+                    "value": "Wasserkäfer",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "taxa",
+                      0,
+                      "german_name"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

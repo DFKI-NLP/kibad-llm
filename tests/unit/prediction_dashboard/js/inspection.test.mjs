@@ -17,12 +17,23 @@ test("rebuilds the exact source with overlapping and repeated Unicode spans", ()
   ]);
   assert.equal(segments.map(({ text }) => text).join(""), "🪲 ferns rocks ferns");
   assert.deepEqual(segments, [
-    { start: 0, end: 2, text: "🪲 ", items: [] },
-    { start: 2, end: 4, text: "fe", items: [0] },
-    { start: 4, end: 7, text: "rns", items: [0, 1] },
-    { start: 7, end: 13, text: " rocks", items: [1] },
-    { start: 13, end: 14, text: " ", items: [] },
-    { start: 14, end: 19, text: "ferns", items: [0] },
+    { start: 0, end: 2, text: "🪲 ", items: [], overlap: false },
+    { start: 2, end: 4, text: "fe", items: [0], overlap: false },
+    { start: 4, end: 7, text: "rns", items: [0, 1], overlap: true },
+    { start: 7, end: 13, text: " rocks", items: [1], overlap: false },
+    { start: 13, end: 14, text: " ", items: [], overlap: false },
+    { start: 14, end: 19, text: "ferns", items: [0], overlap: false },
+  ]);
+});
+
+test("flags distinct overlapping ranges, including overlaps within one evidence item", () => {
+  const segments = evidenceSegments(Array.from("abcdefgh"), [
+    { spans: [[0, 5], [3, 5]] },
+    { spans: [[0, 5]] },
+    { spans: [[5, 8]] },
+  ]);
+  assert.deepEqual(segments.map(({ text, overlap }) => [text, overlap]), [
+    ["abc", false], ["de", true], ["fgh", false],
   ]);
 });
 
