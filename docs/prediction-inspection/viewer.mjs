@@ -7,7 +7,8 @@ import { readInspection } from "./inspection.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 import { renderReasoning } from "./reasoning.mjs";
 import { renderRequestTotals } from "./request-totals.mjs";
-import { renderSource } from "./source.mjs";
+import { createSourceOutlines } from "./source-outlines.mjs";
+import { evidenceSpansAt, renderSource } from "./source.mjs";
 import { installTabs } from "./tabs.mjs";
 import { installTooltips } from "./tooltips.mjs";
 import { renderValueEvidence } from "./value-evidence.mjs";
@@ -25,11 +26,12 @@ const valueEvidence = byId("value-evidence");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
 const activateTab = installTabs(document.querySelector('[role="tablist"]'), refreshTooltip);
 const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence);
+const outlineSource = createSourceOutlines(source);
 let documents = [];
 let selectedDocument;
 let evidence = [];
 let highlights = [];
-let selectedHighlightItems;
+let selectedHighlight;
 let selectedEvidence;
 let loadSequence = 0;
 
@@ -84,9 +86,8 @@ function showDocument() {
   const firstHighlight = evidence.findIndex((item) => item.spans.length);
   selectedEvidence = undefined;
   highlights = renderSource(source, characters, evidence, selectFromHighlight);
-  const initialHighlight = highlights.find(({ items }) => items.includes(firstHighlight));
-  selectedHighlightItems = initialHighlight?.items;
   source.scrollTop = 0;
+  selectHighlight(highlights.find(({ items }) => items.includes(firstHighlight)));
   byId("source-hash-warning").hidden = selectedDocument.text_hash_mismatch !== true;
   byId("source-status").hidden = Boolean(characters.length);
 
@@ -97,11 +98,11 @@ function showDocument() {
   unmatchedSection.querySelector("summary").textContent =
     `Evidence without a source match (${unmatched.length})`;
   byId("unmatched-evidence-options").replaceChildren(...evidenceButtons(evidence, unmatched, (index) => {
-    selectedHighlightItems = undefined;
+    selectHighlight(undefined);
     showLinkedEvidence([index]);
     selectEvidence(index);
   }));
-  showLinkedEvidence(selectedHighlightItems ?? (evidence.length ? [0] : []));
+  showLinkedEvidence(selectedHighlight?.items ?? (evidence.length ? [0] : []));
   valueEvidence.hidden = true;
   comparison.render(selectedDocument);
   showEvidence();
@@ -118,16 +119,25 @@ function showValueEvidence(path, value, focusList) {
   if (focusList) byId("value-evidence-heading").focus();
 }
 
-/** Select an occurrence and reveal its source segments when available. */
+function marksInSpan([start, end]) {
+  return highlights.filter((highlight) => highlight.start >= start && highlight.end <= end)
+    .map(({ mark }) => mark);
+}
+
+function selectHighlight(highlight) {
+  selectedHighlight = highlight;
+  outlineSource(highlight ? evidenceSpansAt(highlight, evidence).map(marksInSpan) : []);
+}
+
+/** Select an occurrence and reveal its full span when available. */
 function selectOccurrence(index, span) {
-  const segments = span
-    ? highlights.filter(({ start, end }) => start >= span[0] && end <= span[1])
-    : [];
-  selectedHighlightItems = segments[0]?.items;
+  const marks = span ? marksInSpan(span) : [];
+  selectedHighlight = span ? highlights.find(({ start }) => start === span[0]) : undefined;
+  outlineSource(marks.length ? [marks] : []);
   selectedEvidence = index;
-  showLinkedEvidence(selectedHighlightItems ?? [index]);
+  showLinkedEvidence(selectedHighlight?.items ?? [index]);
   showEvidence();
-  if (segments.length) revealJumpTarget(segments.map(({ mark }) => mark));
+  if (marks.length) revealJumpTarget(marks);
 }
 
 /** Select an evidence entry and jump to its saved prediction when available. */
@@ -144,7 +154,7 @@ function showLinkedEvidence(items) {
   const groups = groupEvidenceByQuote(evidence, items);
   const section = byId("linked-evidence");
   section.hidden = !groups.size;
-  byId("linked-evidence-heading").textContent = selectedHighlightItems
+  byId("linked-evidence-heading").textContent = selectedHighlight
     ? `Evidence at this highlight (${groups.size})` : "Selected evidence";
   renderEvidenceGroups(byId("linked-evidence-options"), evidence, groups, selectEvidence);
 }
@@ -154,9 +164,8 @@ function showEvidence() {
   evidenceStatus.textContent = item?.spans.length === 0
     ? "This evidence anchor has no source match."
     : evidence.length ? "" : "No evidence anchors in this document.";
-  for (const { mark, items } of highlights) {
-    const active = item ? items.includes(selectedEvidence) : items === selectedHighlightItems;
-    mark.setAttribute("aria-pressed", String(active));
+  for (const highlight of highlights) {
+    highlight.mark.setAttribute("aria-pressed", String(highlight === selectedHighlight));
   }
   for (const button of detailPane.querySelectorAll("button[data-evidence]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
@@ -164,11 +173,12 @@ function showEvidence() {
   refreshTooltip();
 }
 
-function selectFromHighlight(items) {
-  if (selectedHighlightItems !== items) {
+function selectFromHighlight(highlight) {
+  const changed = selectedHighlight !== highlight;
+  selectHighlight(highlight);
+  if (changed) {
     selectedEvidence = undefined;
-    selectedHighlightItems = items;
-    showLinkedEvidence(items);
+    showLinkedEvidence(highlight.items);
     showEvidence();
   }
   byId("linked-evidence-heading").focus();

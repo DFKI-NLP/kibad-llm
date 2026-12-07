@@ -10,6 +10,7 @@ pre {
 }
 
 #source {
+  position: relative;
   flex: 1;
   min-height: 8rem;
   contain: size;
@@ -34,9 +35,20 @@ pre {
   cursor: pointer;
 }
 
-.evidence-highlight[aria-pressed="true"] {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+.source-outlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.source-outline {
+  position: absolute;
+  border-radius: .13rem;
+  outline: 1px solid var(--focus);
+}
+
+.evidence-highlight[data-jump-highlight] {
+  border-radius: 0;
 }
 
 .evidence-highlight[data-jump-highlight],

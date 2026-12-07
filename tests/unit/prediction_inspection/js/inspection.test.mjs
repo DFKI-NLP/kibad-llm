@@ -6,7 +6,7 @@ import test from "node:test";
 
 import { readInspection } from "../../../../docs/prediction-inspection/inspection.mjs";
 import { revealJumpTarget } from "../../../../docs/prediction-inspection/navigation.mjs";
-import { evidenceSegments } from "../../../../docs/prediction-inspection/source.mjs";
+import { evidenceSegments, evidenceSpansAt } from "../../../../docs/prediction-inspection/source.mjs";
 
 test("rebuilds the exact source with overlapping and repeated Unicode spans", () => {
   const characters = Array.from("🪲 ferns rocks ferns");
@@ -23,6 +23,24 @@ test("rebuilds the exact source with overlapping and repeated Unicode spans", ()
     { start: 7, end: 13, text: " rocks", items: [1] },
     { start: 13, end: 14, text: " ", items: [] },
     { start: 14, end: 19, text: "ferns", items: [0] },
+  ]);
+});
+
+test("selects full spans at the clicked position and groups identical occurrences", () => {
+  const evidence = [
+    { spans: [[2, 6], [14, 18]] },
+    { spans: [[2, 13]] },
+    { spans: [[2, 13]] },
+    { spans: [[7, 18]] },
+  ];
+  assert.deepEqual(evidenceSpansAt({ start: 2, end: 6, items: [0, 1, 2] }, evidence), [
+    [2, 6], [2, 13],
+  ]);
+  assert.deepEqual(evidenceSpansAt({ start: 7, end: 13, items: [1, 2, 3] }, evidence), [
+    [2, 13], [7, 18],
+  ]);
+  assert.deepEqual(evidenceSpansAt({ start: 14, end: 18, items: [0, 3] }, evidence), [
+    [14, 18], [7, 18],
   ]);
 });
 

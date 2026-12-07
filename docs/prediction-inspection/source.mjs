@@ -33,6 +33,17 @@ export function evidenceSegments(characters, evidence) {
   });
 }
 
+/** Find the distinct full spans covering this part of the source. */
+export function evidenceSpansAt({ start, end, items }, evidence) {
+  const spans = new Map();
+  for (const index of items) {
+    for (const span of evidence[index].spans) {
+      if (span[0] <= start && span[1] >= end) spans.set(span.join(":"), span);
+    }
+  }
+  return [...spans.values()].sort(([aStart, aEnd], [bStart, bEnd]) => (aEnd - aStart) - (bEnd - bStart));
+}
+
 function highlightColor(path) {
   const field = path.filter((part) => typeof part === "string").join(".");
   let hash = 0;
@@ -40,7 +51,7 @@ function highlightColor(path) {
   return HIGHLIGHT_COLORS[hash % HIGHLIGHT_COLORS.length];
 }
 
-function createHighlight(text, items, evidence, selectEvidence) {
+function createHighlight(text, items, evidence) {
   const mark = document.createElement("mark");
   mark.className = "evidence-highlight";
   mark.setAttribute("role", "button");
@@ -54,25 +65,26 @@ function createHighlight(text, items, evidence, selectEvidence) {
   }).join("\n"));
   mark.style.setProperty("--highlight", highlightColor(evidence[items[0]].path));
   mark.toggleAttribute("data-overlap", items.length > 1);
-  mark.addEventListener("click", () => selectEvidence(items));
-  mark.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      selectEvidence(items);
-    }
-  });
   return mark;
 }
 
-export function renderSource(container, characters, evidence, selectEvidence) {
+export function renderSource(container, characters, evidence, selectHighlight) {
   const fragment = document.createDocumentFragment();
   const highlights = [];
   for (const { start, end, text, items } of evidenceSegments(characters, evidence)) {
     if (!items.length) {
       fragment.append(text);
     } else {
-      const mark = createHighlight(text, items, evidence, selectEvidence);
-      highlights.push({ mark, items, start, end });
+      const mark = createHighlight(text, items, evidence);
+      const highlight = { mark, items, start, end };
+      mark.addEventListener("click", () => selectHighlight(highlight));
+      mark.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectHighlight(highlight);
+        }
+      });
+      highlights.push(highlight);
       fragment.append(mark);
     }
   }

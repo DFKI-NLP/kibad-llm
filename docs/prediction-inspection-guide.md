@@ -2,7 +2,7 @@
 
 [Open the prediction inspector](prediction-inspection/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. Return to **Load data** to open another file or see any skipped documents.
 
-Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to open **Evidence at this highlight**, which counts the distinct quotes associated with that text. Each quote's list starts collapsed. Select a quote to show its fields and values. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
+Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to outline every full evidence span at that position, including overlaps. **Evidence at this highlight** counts the distinct quotes at that position. Each quote's list starts collapsed. Select a quote to show its fields and values. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
 Evidence entries show the saved confidence as one to five stars. A green check means the evidence matched the reference, and a red cross means the comparison ran and found no match.
 
@@ -16,7 +16,7 @@ Open **Saved reasoning** below both panes to read the reasoning text or summarie
 
 Choose **Correct**, **Missing prediction**, or **Missing reference** to show just those values and the fields and records that contain them. Select **All** to restore the full comparison. Each document starts on **All**. If an evidence entry jumps to a prediction hidden by the current filter, the view switches to **All** to reveal it.
 
-Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Selecting an occurrence marks it in green and jumps back to its Markdown span. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
+Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Selecting an occurrence marks it in green, jumps to its Markdown span, and outlines that whole occurrence. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
 
 A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** on the **Load data** tab to turn off all tooltips.
 
