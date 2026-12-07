@@ -12,13 +12,6 @@
   <main>
     <header class="page-header">
       <h1>Prediction dashboard</h1>
-      <div class="page-tabs" role="tablist" aria-label="Prediction dashboard">
-        <button id="load-tab" type="button" role="tab" aria-selected="true" aria-controls="load-panel">Load data</button>
-        <button id="inspect-tab" type="button" role="tab" aria-selected="false" aria-controls="workspace" tabindex="-1" disabled>Inspect</button>
-      </div>
-    </header>
-
-    <section id="load-panel" role="tabpanel" aria-labelledby="load-tab">
       <div class="file-controls">
         <label for="inspection-file">
           Open inspection JSON
@@ -26,15 +19,15 @@
         </label>
         <button id="load-example" type="button">Load example</button>
       </div>
-      <p id="load-status" role="status">Open an inspection export or load the example.</p>
+      <p id="load-status" role="status"></p>
       <details id="skipped-summary" hidden>
         <summary id="skipped-count"></summary>
         <ul id="skipped-files"></ul>
       </details>
       <noscript><p>JavaScript is required to open inspection files.</p></noscript>
-    </section>
+    </header>
 
-    <section id="workspace" role="tabpanel" aria-labelledby="inspect-tab" hidden>
+    <section id="workspace" aria-label="Inspect documents" hidden>
       <div class="navigation">
         <div class="document-picker">
           <div class="document-caption">

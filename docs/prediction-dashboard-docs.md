@@ -1,6 +1,6 @@
 # Prediction dashboard
 
-[Open the Prediction dashboard](prediction-dashboard/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. The loaded filename and document count appear beside **Document**. Return to **Load data** to open another file or see any skipped documents.
+[Open the Prediction dashboard](prediction-dashboard/index.html) and choose **Open inspection JSON** or **Load example** at the top. The browser reads your file locally and displays reviewable documents below the loading controls. The loaded filename and document count appear beside **Document**. If the exporter skipped any documents, their filenames are listed below the loading controls.
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to outline every full evidence span at that position, including overlaps. **Evidence at this highlight** counts the distinct quotes at that position. Each quote's list starts collapsed. Select a quote to show its fields and values. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
@@ -12,7 +12,7 @@ Evidence entries show the request's saved confidence as one to five stars. A gre
 
 When **Source Markdown** and **Extraction details** are side by side, they share a height and the source text scrolls within its pane.
 
-Open **Request totals** at the bottom of **Inspect** to see recorded errors and backend usage. The header shows the error count and total tokens when available. It uses each request's reported token total or the sum of its input and output tokens. If only some requests provide enough information, the header shows how many contributed. The usage table lists all numeric counters separately, including nested counters, with their reporting counts.
+Open **Request totals** at the bottom of the dashboard to see recorded errors and backend usage. The header shows the error count and total tokens when available. It uses each request's reported token total or the sum of its input and output tokens. If only some requests provide enough information, the header shows how many contributed. The usage table lists all numeric counters separately, including nested counters, with their reporting counts.
 
 Open **Saved reasoning** below both panes to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
 
@@ -22,7 +22,7 @@ Choose **Correct**, **Missing prediction**, or **Missing reference** to show jus
 
 Select an underlined prediction value to see its evidence below the comparison. The list includes matches from all requests in source order. Selecting an occurrence marks it in green, jumps to its Markdown span, and outlines that whole occurrence. Jump destinations briefly appear as white text on a dark background in either direction. Anchors that the exporter could not locate appear at the end with **No source match**.
 
-A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** beside **Show field colors** in **Inspect** to turn off all tooltips.
+A value that was dropped from the final prediction may still have an evidence highlight. Hover over a highlight or a detail, or focus it with the keyboard, for help. Press Escape to dismiss a tooltip. Clear **Show tooltips** beside **Show field colors** to turn off all tooltips.
 
 ## Export a prediction file
 

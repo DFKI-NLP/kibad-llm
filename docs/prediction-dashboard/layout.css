@@ -57,29 +57,10 @@ h2 {
 }
 
 .page-header,
-#load-panel,
 .pane {
   display: grid;
   align-content: start;
   gap: .8rem;
-}
-
-.page-tabs {
-  display: flex;
-  gap: .45rem;
-}
-
-.page-tabs [aria-selected="true"] {
-  border-color: var(--focus);
-  background: var(--focus);
-  color: var(--surface);
-}
-
-.page-tabs button:disabled {
-  border-color: var(--border);
-  color: var(--muted);
-  opacity: .65;
-  cursor: default;
 }
 
 label {
@@ -132,6 +113,10 @@ input::file-selector-button {
   margin-inline-end: .6rem;
 }
 
+#inspection-file {
+  min-width: 0;
+}
+
 button:hover,
 input::file-selector-button:hover {
   border-color: var(--focus);
@@ -147,14 +132,21 @@ input::file-selector-button:hover {
   color: #962e2e;
 }
 
+#load-status {
+  overflow-wrap: anywhere;
+}
+
+#load-status:empty {
+  display: none;
+}
+
 #skipped-summary ul {
   max-height: 10rem;
   overflow: auto;
   margin: .25rem 0 0;
 }
 
-#workspace,
-#load-panel {
+#workspace {
   margin-top: 1.4rem;
 }
 
