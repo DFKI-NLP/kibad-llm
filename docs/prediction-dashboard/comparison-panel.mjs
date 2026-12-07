@@ -11,7 +11,7 @@ const statusDescriptions = {
 };
 
 /** Render a leaf as a button when it belongs to the saved prediction. */
-function renderLeaf(node) {
+function renderLeaf(node, linkPrediction) {
   const predicted = node.prediction_path !== undefined;
   const statusDescription = statusDescriptions[node.status];
   const leaf = document.createElement(predicted ? "button" : "span");
@@ -26,6 +26,8 @@ function renderLeaf(node) {
     leaf.type = "button";
     leaf.classList.add("predicted-value");
     leaf.setAttribute("aria-controls", "value-evidence");
+    const color = linkPrediction(leaf, node);
+    if (color) leaf.style.setProperty("--field-color", color);
   }
   const description = [statusDescription, predicted && "Show evidence for this predicted value."];
   if (statusDescription || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
@@ -34,16 +36,7 @@ function renderLeaf(node) {
 
 function appendComparison(container, node, linkPrediction, depth = 0) {
   if (node.kind === "leaf") {
-    const leaf = renderLeaf(node);
-    const color = node.prediction_path === undefined ? undefined : linkPrediction(leaf, node);
-    if (color) {
-      const swatch = document.createElement("span");
-      swatch.className = "prediction-field-swatch field-color";
-      swatch.setAttribute("aria-hidden", "true");
-      swatch.style.setProperty("--field-color", color);
-      container.append(swatch);
-    }
-    container.append(leaf);
+    container.append(renderLeaf(node, linkPrediction));
     return;
   }
   if (node.kind === "alternatives") {
