@@ -8,7 +8,7 @@ When **Source Markdown** and **Extraction details** are side by side, they share
 
 Open **Request totals** below the document picker to see recorded errors and backend usage for the selected document. Usage totals sum each numeric counter as reported by the backend, including nested counters. The request counts show how many requests reported each counter or error information.
 
-Open **Saved reasoning** in the same area to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
+Open **Saved reasoning** below both panes to read the reasoning text or summaries stored with the document. For documents with multiple requests, each block shows its original request number.
 
 **Prediction review** shows the saved prediction for the whole document and compares it with the reference when available. A solid green border means a value is present on both sides. A dashed amber border marks a value missing from the prediction, and a dotted magenta border marks a value missing from the reference. Values are ungraded when the reference is unavailable.
 
