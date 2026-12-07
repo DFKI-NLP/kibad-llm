@@ -158,8 +158,24 @@ input::file-selector-button:hover {
   margin-top: 1.4rem;
 }
 
-#document-select {
+.document-picker {
+  display: grid;
+  gap: .25rem;
   width: clamp(18rem, 45vw, 32rem);
+  max-width: 100%;
+}
+
+.document-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .4rem;
+}
+
+#inspection-summary {
+  color: var(--muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
 }
 
 .document-details {

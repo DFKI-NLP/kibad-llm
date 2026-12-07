@@ -20,6 +20,7 @@ const loadStatus = byId("load-status");
 const workspace = byId("workspace");
 const inspectTab = byId("inspect-tab");
 const documentSelect = byId("document-select");
+const inspectionSummary = byId("inspection-summary");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
 const sourceLegend = byId("source-legend");
@@ -66,12 +67,14 @@ async function loadInspection(label, read) {
     }
     documents = data.documents;
     sourcePalette = sourceFieldPalette(documents);
-    loadStatus.textContent = `${label} · ${count} ${count === 1 ? "document" : "documents"}`;
     documentSelect.replaceChildren(...documents.map((entry, index) => {
       const suffix = entry.text_hash_mismatch === true ? " (text mismatch)" : "";
       return new Option(`${entry.file_name}${suffix}`, index);
     }));
     showDocument();
+    const summary = `${label} · ${count} ${count === 1 ? "document" : "documents"}`;
+    loadStatus.textContent = summary;
+    inspectionSummary.textContent = `(${summary})`;
     inspectTab.disabled = false;
     activateTab(inspectTab);
   } catch (error) {

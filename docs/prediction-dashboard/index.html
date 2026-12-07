@@ -36,9 +36,13 @@
 
     <section id="workspace" role="tabpanel" aria-labelledby="inspect-tab" hidden>
       <div class="navigation">
-        <label for="document-select">Document
-          <select id="document-select"></select>
-        </label>
+        <div class="document-picker">
+          <div class="document-caption">
+            <label for="document-select">Document</label>
+            <span id="inspection-summary"></span>
+          </div>
+          <select id="document-select" aria-describedby="inspection-summary"></select>
+        </div>
         <label class="checkbox-setting">
           <input type="checkbox" id="show-field-colors" checked>
           Show field colors

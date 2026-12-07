@@ -1,6 +1,6 @@
 # Prediction dashboard
 
-[Open the Prediction dashboard](prediction-dashboard/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. Return to **Load data** to open another file or see any skipped documents.
+[Open the Prediction dashboard](prediction-dashboard/index.html) on the **Load data** tab. Choose **Load example** or open an inspection JSON export from your computer. The browser reads your file locally and opens **Inspect** when the file contains reviewable documents. The loaded filename and document count appear beside **Document**. Return to **Load data** to open another file or see any skipped documents.
 
 Choose a document to see its full source Markdown with evidence highlighted across all requests. Select highlighted text to outline every full evidence span at that position, including overlaps. **Evidence at this highlight** counts the distinct quotes at that position. Each quote's list starts collapsed. Select a quote to show its fields and values. Choosing a different highlight clears the entry selection. Select an entry to mark it in green and jump to the matching saved value. Open **Evidence without a source match** to review anchors without highlights.
 
