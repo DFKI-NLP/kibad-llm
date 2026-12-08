@@ -253,6 +253,8 @@ function selectFromHighlight(highlight) {
   byId("linked-evidence-heading").focus();
 }
 
+byId("upload-file").addEventListener("click", () => input.click());
+
 input.addEventListener("change", () => {
   const file = input.files[0];
   if (!file) return;

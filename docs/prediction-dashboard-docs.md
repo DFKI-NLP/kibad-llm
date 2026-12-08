@@ -1,6 +1,6 @@
 # Prediction dashboard
 
-[Open the Prediction dashboard](prediction-dashboard/index.html). Choose **Load example** to try it or **Open inspection JSON** to review your own export. The browser reads the file locally.
+[Open the Prediction dashboard](prediction-dashboard/index.html). Choose **Load example** to try it or **Upload file** to review your own export. The browser reads the file locally.
 
 ## Review a document
 

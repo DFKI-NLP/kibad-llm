@@ -13,11 +13,10 @@
   <main>
     <header class="page-header">
       <h1>Prediction dashboard</h1>
-      <div class="file-controls">
-        <label for="inspection-file">
-          Open inspection JSON
-          <input type="file" id="inspection-file" accept=".json,application/json">
-        </label>
+      <div class="file-controls" role="group" aria-labelledby="file-controls-label">
+        <p id="file-controls-label">Open inspection JSON</p>
+        <input type="file" id="inspection-file" accept=".json,application/json" hidden>
+        <button id="upload-file" type="button">Upload file</button>
         <button id="load-example" type="button">Load example</button>
       </div>
       <p id="load-status" role="status"></p>

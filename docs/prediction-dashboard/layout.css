@@ -56,6 +56,14 @@ h2 {
   align-items: end;
 }
 
+.file-controls {
+  row-gap: .25rem;
+}
+
+#file-controls-label {
+  flex-basis: 100%;
+}
+
 .page-header,
 .pane {
   display: grid;
@@ -67,6 +75,10 @@ label {
   display: grid;
   gap: .25rem;
   min-width: 0;
+}
+
+#file-controls-label,
+label {
   color: var(--muted);
   font-size: .9rem;
   font-weight: 650;
@@ -95,7 +107,6 @@ select {
 }
 
 button,
-input::file-selector-button,
 select {
   border: 1px solid var(--border);
   border-radius: .4rem;
@@ -104,21 +115,11 @@ select {
 }
 
 button,
-input::file-selector-button,
 summary {
   cursor: pointer;
 }
 
-input::file-selector-button {
-  margin-inline-end: .6rem;
-}
-
-#inspection-file {
-  min-width: 0;
-}
-
-button:hover,
-input::file-selector-button:hover {
+button:hover {
   border-color: var(--focus);
 }
 
