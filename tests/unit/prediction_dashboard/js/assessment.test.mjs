@@ -54,8 +54,29 @@ test("exports a match once with both original paths and retains ratings across d
   assert.equal(assessment.toJSON().ratings.length, 2);
 });
 
+test("ignores empty collections and restores existing scalar ratings at the same paths", () => {
+  const taxa = { kind: "array", items: [], prediction_path: ["taxa"] };
+  const habitat = { kind: "object", fields: {}, reference_path: ["habitat"] };
+  const title = { kind: "leaf", value: "Pond survey", prediction_path: ["title"] };
+  const comparison = { kind: "object", fields: { taxa, habitat, title } };
+  const assessment = createAssessment([{ file_name: "paper.pdf", comparison }], "file", {
+    getItem: () => JSON.stringify([[0, "accepted"], [1, "needs-correction"], [2, "accepted"]]),
+    setItem: () => {},
+  });
+
+  assert.equal(assessment.has(taxa), false);
+  assert.equal(assessment.has(habitat), false);
+  assert.equal(assessment.ratingFor(title), "accepted");
+  assessment.apply([taxa, habitat], "needs-correction");
+  assert.deepEqual(assessment.toJSON().ratings, [{
+    file_name: "paper.pdf",
+    rating: "accepted",
+    targets: [{ side: "prediction", path: ["title"] }],
+  }]);
+});
+
 test("keeps ratings downloadable when local storage rejects the draft", () => {
-  const node = { kind: "array", items: [], prediction_path: ["taxa"] };
+  const node = { kind: "leaf", value: "oak", prediction_path: ["taxa", 0] };
   const assessment = createAssessment([{ file_name: "paper.pdf", comparison: node }], "file", {
     getItem: () => null,
     setItem: () => { throw new Error("quota exceeded"); },
@@ -64,6 +85,6 @@ test("keeps ratings downloadable when local storage rejects the draft", () => {
   assert.deepEqual(assessment.toJSON().ratings, [{
     file_name: "paper.pdf",
     rating: "needs-correction",
-    targets: [{ side: "prediction", path: ["taxa"] }],
+    targets: [{ side: "prediction", path: ["taxa", 0] }],
   }]);
 });

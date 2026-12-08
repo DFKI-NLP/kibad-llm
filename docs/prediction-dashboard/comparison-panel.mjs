@@ -68,9 +68,8 @@ function appendComparison(container, node, linkPrediction, ratings, name = "Pred
 
   const object = node.kind === "object";
   const values = object ? Object.entries(node.fields) : node.items.entries();
-  const empty = object ? values.length === 0 : node.items.length === 0;
   container.append(object ? "{" : "[");
-  if (!empty) ratings?.append(container, node, name);
+  ratings?.append(container, node, name);
   let separator = "";
   for (const [key, child] of values) {
     container.append(separator, "\n", "  ".repeat(depth + 1));
@@ -86,7 +85,6 @@ function appendComparison(container, node, linkPrediction, ratings, name = "Pred
   }
   if (separator) container.append("\n", "  ".repeat(depth));
   container.append(object ? "}" : "]");
-  if (empty) ratings?.append(container, node, name);
 }
 
 /**

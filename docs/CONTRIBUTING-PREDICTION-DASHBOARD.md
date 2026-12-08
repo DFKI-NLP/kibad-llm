@@ -52,8 +52,8 @@ ComparisonNode = (
   | { kind: "alternatives", prediction: ComparisonNode, reference: ComparisonNode }
   | ComparisonLeaf
 ) & {
-  prediction_path?: Path      // Present on an assessable prediction value
-  reference_path?: Path       // Present on an assessable reference value
+  prediction_path?: Path      // Original path in the prediction
+  reference_path?: Path       // Original path in the reference
 }
 
 ComparisonLeaf = {
@@ -81,7 +81,7 @@ A scalar value or an empty list or object can carry `prediction_path`, `referenc
 
 ## Ratings JSON format
 
-The browser downloads one record per rated value across the loaded inspection. The SHA-256 digest identifies the original inspection file bytes. A match has both targets in the same record, and each target path is relative to that document’s named source. Omitted values are unrated. A bulk action updates the records for the displayed values it covers.
+The browser downloads one record per rated scalar value across the loaded inspection. The SHA-256 digest identifies the original inspection file bytes. A match has both targets in the same record, and each target path is relative to that document’s named source. Omitted values are unrated. A bulk action updates the records for the displayed scalar values it covers. Empty collections contribute zero ratings, and completeness is outside the scope of manual assessment.
 
 ```typescript
 Ratings = {

@@ -67,7 +67,7 @@ export function createAssessmentControls(view, assessment, onSave) {
     const controls = document.createElement("span");
     controls.className = "rating-controls";
     scope.controls = controls;
-    const subject = scope.children.length ? `all displayed values in ${name}` : name;
+    const subject = scope.children.length ? `all displayed scalar values in ${name}` : name;
     for (const [rating, icon] of Object.entries(ratingIcons)) {
       const button = document.createElement("button");
       const action = rating === "accepted" ? `Accept ${subject}` : `Mark ${subject} as needing correction`;

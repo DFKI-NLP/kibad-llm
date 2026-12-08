@@ -30,14 +30,19 @@ export function createAssessment(documents, fingerprint, storage) {
   const ids = new WeakMap();
   const key = `kibad-prediction-assessment:${fingerprint}`;
 
-  /** Index one displayed value with both original paths when it appears on both sides. */
+  /** Index a scalar with both original paths when it appears on both sides. */
   function index(node, fileName) {
     const targets = [];
     if (node.prediction_path !== undefined) targets.push({ side: "prediction", path: node.prediction_path });
     if (node.reference_path !== undefined) targets.push({ side: "reference", path: node.reference_path });
     if (targets.length) {
-      ids.set(node, records.length);
-      records.push({ file_name: fileName, targets });
+      if (node.kind === "leaf") {
+        ids.set(node, records.length);
+        records.push({ file_name: fileName, targets });
+      } else {
+        // Retain the slot so existing drafts still identify the same scalar values.
+        records.push(null);
+      }
     }
     for (const child of comparisonChildren(node)) index(child, fileName);
   }
@@ -51,7 +56,7 @@ export function createAssessment(documents, fingerprint, storage) {
     storage ??= globalThis.localStorage;
     const saved = JSON.parse(storage.getItem(key) ?? "[]");
     ratings = new Map(saved.filter(([id, rating]) =>
-      Number.isInteger(id) && id >= 0 && id < records.length &&
+      Number.isInteger(id) && records[id] != null &&
       typeof rating === "string" && Object.hasOwn(ratingIcons, rating)));
   } catch {
     // The in-memory draft also works when browser storage is unavailable or invalid.
@@ -61,6 +66,7 @@ export function createAssessment(documents, fingerprint, storage) {
   function apply(nodes, rating) {
     for (const node of nodes) {
       const id = ids.get(node);
+      if (id === undefined) continue;
       if (rating === undefined) ratings.delete(id);
       else ratings.set(id, rating);
     }
