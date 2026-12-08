@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prediction dashboard inspection export",
+  "description": "Saved predictions, source Markdown, and evidence for the Prediction dashboard.",
+  "type": "object",
+  "required": ["version", "skipped", "documents"],
+  "properties": {
+    "version": { "const": 2 },
+    "skipped": {
+      "description": "Filenames without usable source text.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "documents": { "type": "array", "items": { "$ref": "#/$defs/document" } }
+  },
+  "$defs": {
+    "document": {
+      "type": "object",
+      "required": ["file_name", "text", "requests", "prediction", "has_reference", "comparison"],
+      "properties": {
+        "file_name": { "type": "string" },
+        "text": { "type": "string" },
+        "text_hash_mismatch": { "type": "boolean" },
+        "requests": { "type": "array", "items": { "$ref": "#/$defs/request" } },
+        "prediction": { "type": ["object", "null"] },
+        "has_reference": {
+          "description": "Whether a reference was available, including an empty reference.",
+          "type": "boolean"
+        },
+        "comparison": {
+          "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/comparison" }]
+        }
+      },
+      "if": { "properties": { "comparison": { "type": "null" } } },
+      "then": {
+        "properties": {
+          "prediction": { "type": "null" },
+          "has_reference": { "const": false }
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": ["start", "end", "extraction", "evidence"],
+      "properties": {
+        "start": { "$ref": "#/$defs/offset", "description": "Start offset in the document text." },
+        "end": { "$ref": "#/$defs/offset", "description": "End offset in the document text." },
+        "extraction": { "description": "Saved extraction with metadata wrappers removed." },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+        "reasoning": { "type": "string" },
+        "metadata": { "type": "object", "description": "Additional saved request fields." }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["path", "anchor", "spans"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "anchor": { "type": "string" },
+        "spans": {
+          "description": "Ranges relative to the request start. An empty array indicates an unmatched anchor.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": { "$ref": "#/$defs/offset" }
+          }
+        },
+        "confidence": { "type": "number" },
+        "reference_match": { "type": "boolean" }
+      }
+    },
+    "offset": {
+      "description": "An offset in Unicode code points, measured from zero. Ends are exclusive.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "path": {
+      "description": "Object keys and zero-based array indices.",
+      "type": "array",
+      "items": { "type": ["string", "integer"], "minimum": 0 }
+    },
+    "comparison": {
+      "type": "object",
+      "required": ["kind"],
+      "oneOf": [
+        {
+          "required": ["fields"],
+          "properties": {
+            "kind": { "const": "object" },
+            "fields": {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/$defs/comparison" }
+            }
+          }
+        },
+        {
+          "required": ["items"],
+          "properties": {
+            "kind": { "const": "array" },
+            "items": { "type": "array", "items": { "$ref": "#/$defs/comparison" } }
+          }
+        },
+        {
+          "required": ["prediction", "reference"],
+          "properties": {
+            "kind": { "const": "alternatives" },
+            "prediction": { "$ref": "#/$defs/comparison" },
+            "reference": { "$ref": "#/$defs/comparison" }
+          }
+        },
+        {
+          "required": ["value", "status"],
+          "properties": {
+            "kind": { "const": "leaf" },
+            "value": { "type": ["string", "number", "boolean", "null"] },
+            "status": { "enum": ["correct", "missing-prediction", "missing-reference", "ungraded"] },
+            "prediction_path": { "$ref": "#/$defs/path" }
+          }
+        }
+      ]
+    }
+  }
+}

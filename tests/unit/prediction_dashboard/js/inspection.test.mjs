@@ -1,6 +1,7 @@
 /** Test the viewer's JSON contract and Unicode evidence segmentation. */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -8,6 +9,8 @@ import { documentEvidence } from "../../../../docs/prediction-dashboard/document
 import { readInspection } from "../../../../docs/prediction-dashboard/inspection.mjs";
 import { revealJumpTarget } from "../../../../docs/prediction-dashboard/navigation.mjs";
 import { evidenceSegments, evidenceSpansAt } from "../../../../docs/prediction-dashboard/source.mjs";
+
+const dashboard = new URL("../../../../docs/prediction-dashboard/", import.meta.url);
 
 test("rebuilds the exact source with overlapping and repeated Unicode spans", () => {
   const characters = Array.from("🪲 ferns rocks ferns");
@@ -80,10 +83,7 @@ test("keeps the latest jump highlighted across source and prediction targets", (
 });
 
 test("opens the bundled example and rejects wrong versions and invalid spans", async () => {
-  const example = JSON.parse(await readFile(
-    new URL("../../../../docs/prediction-dashboard/example.json", import.meta.url),
-    "utf8"
-  ));
+  const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
   assert.equal(readInspection(example), example);
   const overlap = example.documents.find(({ file_name }) => file_name === "pond-margin-overlap.pdf");
   const quotes = documentEvidence(overlap);
@@ -93,9 +93,39 @@ test("opens the bundled example and rejects wrong versions and invalid spans", a
   assert.throws(() => readInspection({ ...example, version: 1 }), /version 2/);
   const oldExport = structuredClone(example);
   delete oldExport.documents[0].prediction;
-  assert.throws(() => readInspection(oldExport), /Missing prediction in pond-survey/);
+  assert.throws(() => readInspection(oldExport), /#\/documents\/0\/prediction/);
   example.documents[0].requests[0].evidence[0].spans[0] = [1, 2000];
   assert.throws(() => readInspection(example), /Invalid extraction request in pond-survey/);
+});
+
+test("keeps the standalone validator in sync with the JSON Schema", async () => {
+  const [schema, validator] = await Promise.all([
+    readFile(new URL("inspection.schema.json", dashboard), "utf8"),
+    readFile(new URL("validate-inspection-schema.mjs", dashboard), "utf8"),
+  ]);
+  const digest = createHash("sha256").update(JSON.stringify(JSON.parse(schema))).digest("hex");
+  assert.ok(validator.includes(`// Schema SHA-256: ${digest}\n`), "Regenerate the inspection validator.");
+});
+
+test("rejects malformed optional request and evidence fields with a schema location", async () => {
+  const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
+  const request = example.documents[0].requests[0];
+  const evidence = request.evidence[0];
+  const mutations = [
+    [request, "reasoning", [], /#\/documents\/0\/requests\/0\/reasoning/],
+    [evidence, "confidence", "high", /\/evidence\/0\/confidence/],
+    [evidence, "reference_match", 1, /\/evidence\/0\/reference_match/],
+    [evidence, "path", ["habitat", -1], /\/evidence\/0\/path\/1/],
+    [evidence, "spans", [[0, 1, 2]], /\/evidence\/0\/spans\/0/],
+  ];
+  for (const [object, key, value, location] of mutations) {
+    const original = Object.getOwnPropertyDescriptor(object, key);
+    object[key] = value;
+    assert.throws(() => readInspection(example), location);
+    if (original) Object.defineProperty(object, key, original);
+    else delete object[key];
+  }
+  assert.equal(readInspection(example), example);
 });
 
 test("accepts object records and distinguishes how missing records are represented", () => {
@@ -109,20 +139,20 @@ test("accepts object records and distinguishes how missing records are represent
   assert.equal(readInspection(inspection), inspection);
 
   document.prediction = [];
-  assert.throws(() => readInspection(inspection), /Prediction in source.*object or null/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/prediction/);
 
   document.prediction = null;
   document.comparison = null;
-  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/has_reference/);
   document.has_reference = false;
   assert.equal(readInspection(inspection), inspection);
 
   for (const flag of [null, "true", 1]) {
     document.has_reference = flag;
-    assert.throws(() => readInspection(inspection), /Invalid or missing has_reference/);
+    assert.throws(() => readInspection(inspection), /#\/documents\/0\/has_reference/);
   }
   delete document.has_reference;
-  assert.throws(() => readInspection(inspection), /Invalid or missing has_reference.*Re-export/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/has_reference.*Re-export/);
 });
 
 test("accepts a source hash mismatch flag in version 2 inspection files", () => {
@@ -132,7 +162,7 @@ test("accepts a source hash mismatch flag in version 2 inspection files", () => 
   document.text_hash_mismatch = true;
   assert.equal(readInspection(inspection), inspection);
   document.text_hash_mismatch = "yes";
-  assert.throws(() => readInspection(inspection), /Invalid text hash mismatch flag in source/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/text_hash_mismatch/);
 });
 
 test("requires a valid comparison and checks paths into the saved prediction", () => {
@@ -142,16 +172,16 @@ test("requires a valid comparison and checks paths into the saved prediction", (
     has_reference: true, requests: [],
   };
   const inspection = { version: 2, skipped: [], documents: [document] };
-  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/comparison/);
   document.comparison = { kind: "object", fields: [] };
-  assert.throws(() => readInspection(inspection), /Invalid comparison.*Re-export/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/comparison.*Re-export/);
   document.comparison = { kind: "object", fields: { habitat: { kind: "array", items: [leaf] } } };
   assert.equal(readInspection(inspection), inspection);
   leaf.prediction_path = ["habitat", 0];
   assert.throws(() => readInspection(inspection), /Invalid comparison/);
   leaf.prediction_path = ["habitat", 1];
   leaf.status = "unknown";
-  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/comparison/);
 });
 
 test("validates request boundaries in code points rather than UTF-16 code units", () => {
@@ -175,5 +205,5 @@ test("accepts optional request metadata and validates its object shape", () => {
   request.metadata = { future_field: [true, null] };
   assert.equal(readInspection(inspection), inspection);
   request.metadata = [];
-  assert.throws(() => readInspection(inspection), /Invalid extraction request in empty/);
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/requests\/0\/metadata/);
 });

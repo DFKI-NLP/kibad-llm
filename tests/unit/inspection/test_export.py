@@ -5,8 +5,10 @@ from hashlib import sha256
 import json
 import sys
 
+from jsonschema import Draft202012Validator
 import pytest
 
+from kibad_llm.config import PROJ_ROOT
 from kibad_llm.inspection.__main__ import main
 from kibad_llm.inspection.export import prepare_inspection
 from kibad_llm.inspection.references import DocumentReference, References
@@ -171,6 +173,10 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     main()
 
     result = json.loads(output.read_text(encoding="utf-8"))
+    schema_path = PROJ_ROOT / "docs" / "prediction-dashboard" / "inspection.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    Draft202012Validator(schema).validate(result)
     assert result["version"] == 2
     assert result["skipped"] == ["missing.pdf"]
     comparison = None

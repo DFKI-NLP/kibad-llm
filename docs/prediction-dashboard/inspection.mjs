@@ -1,5 +1,7 @@
 /** Read the inspection JSON contract and look up values in the extraction tree. */
 
+import validateInspectionSchema, { inspectionVersion } from "./validate-inspection-schema.mjs";
+
 /**
  * Identify JSON objects in parsed data.
  * @param {*} value Parsed JSON value.
@@ -22,12 +24,6 @@ export function recordKey(value) {
     .map((key) => `${JSON.stringify(key)}:${recordKey(value[key])}`).join(",")}}`;
 }
 
-/** Check that a half-open range has ordered integer offsets within its containing text. */
-function rangeFits(start, end, length) {
-  return Number.isInteger(start) && Number.isInteger(end) &&
-    0 <= start && start <= end && end <= length;
-}
-
 /**
  * Measure the source with the same offsets as the Python exporter.
  * @param {string} text Full source Markdown.
@@ -39,44 +35,24 @@ function codePointLength(text) {
   return text.length - (surrogatePairs?.length ?? 0);
 }
 
-/** Check that every path part is an object key or a nonnegative list index. */
-function isPath(path) {
-  return Array.isArray(path) &&
-    path.every((part) => typeof part === "string" || (Number.isInteger(part) && part >= 0));
-}
-
-/** Check the evidence shape and ensure its spans fit within the request text. */
-function isEvidence(evidence, length) {
-  return isRecord(evidence) && isPath(evidence.path) &&
-    typeof evidence.anchor === "string" &&
-    Array.isArray(evidence.spans) &&
-    evidence.spans.every((span) =>
-      Array.isArray(span) && span.length === 2 &&
-      span[0] < span[1] && rangeFits(span[0], span[1], length)
-    );
-}
-
-const comparisonStatuses = new Set(["correct", "missing-prediction", "missing-reference", "ungraded"]);
-
-/** Check the comparison shape and resolve any saved leaf paths against the prediction. */
-function isComparison(node, prediction) {
-  if (!isRecord(node)) return false;
+/**
+ * Check that the comparison can display its leaf values and resolve saved prediction paths.
+ * @param {Object} node Schema-validated comparison subtree.
+ * @param {Object | null} prediction Original saved prediction.
+ * @returns {boolean} Whether all leaf values are displayable and linked paths resolve to their values.
+ */
+function comparisonMatchesPrediction(node, prediction) {
   switch (node.kind) {
     case "object":
-      return isRecord(node.fields) &&
-        Object.values(node.fields).every((field) => isComparison(field, prediction));
+      return Object.values(node.fields).every((field) => comparisonMatchesPrediction(field, prediction));
     case "array":
-      return Array.isArray(node.items) && node.items.every((item) => isComparison(item, prediction));
+      return node.items.every((item) => comparisonMatchesPrediction(item, prediction));
     case "alternatives":
-      return isComparison(node.prediction, prediction) && isComparison(node.reference, prediction);
+      return comparisonMatchesPrediction(node.prediction, prediction) &&
+        comparisonMatchesPrediction(node.reference, prediction);
     case "leaf":
-      return comparisonStatuses.has(node.status) &&
-        (node.value === null || typeof node.value === "string" || typeof node.value === "boolean" ||
-          Number.isFinite(node.value)) &&
-        (!Object.hasOwn(node, "prediction_path") ||
-          (isPath(node.prediction_path) && valueAtPath(prediction, node.prediction_path) === node.value));
-    default:
-      return false;
+      return (typeof node.value !== "number" || Number.isFinite(node.value)) &&
+        (node.prediction_path === undefined || valueAtPath(prediction, node.prediction_path) === node.value);
   }
 }
 
@@ -87,40 +63,23 @@ function isComparison(node, prediction) {
  * @throws {Error} If the file format, request ranges, or comparison are invalid.
  */
 export function readInspection(data) {
-  if (!isRecord(data) || data.version !== 2 || !Array.isArray(data.documents) ||
-      !Array.isArray(data.skipped) || !data.skipped.every((name) => typeof name === "string")) {
-    throw new Error("Expected a version 2 inspection JSON export. Re-export the saved predictions.");
+  if (data?.version !== inspectionVersion) {
+    throw new Error(`Expected a version ${inspectionVersion} inspection JSON export. Re-export the saved predictions.`);
+  }
+  if (!validateInspectionSchema(data)) {
+    const [{ instanceLocation }] = validateInspectionSchema.errors;
+    throw new Error(`Invalid inspection JSON at ${instanceLocation}. Re-export the saved predictions.`);
   }
 
   for (const entry of data.documents) {
-    if (!isRecord(entry) || typeof entry.file_name !== "string" ||
-        typeof entry.text !== "string" || !Array.isArray(entry.requests)) {
-      throw new Error("An inspection document is missing its filename, source text, or requests.");
-    }
-    if (!Object.hasOwn(entry, "prediction")) {
-      throw new Error(`Missing prediction in ${entry.file_name}. Re-export the inspection JSON.`);
-    }
-    if (entry.prediction !== null && !isRecord(entry.prediction)) {
-      throw new Error(`Prediction in ${entry.file_name} must be a JSON object or null.`);
-    }
-    if (typeof entry.has_reference !== "boolean") {
-      throw new Error(`Invalid or missing has_reference in ${entry.file_name}. Re-export the saved predictions.`);
-    }
-    if (Object.hasOwn(entry, "text_hash_mismatch") && typeof entry.text_hash_mismatch !== "boolean") {
-      throw new Error(`Invalid text hash mismatch flag in ${entry.file_name}.`);
-    }
-    const validComparison = entry.comparison === null
-      ? entry.prediction === null && !entry.has_reference
-      : isComparison(entry.comparison, entry.prediction);
-    if (!validComparison) {
+    if (entry.comparison !== null && !comparisonMatchesPrediction(entry.comparison, entry.prediction)) {
       throw new Error(`Invalid comparison in ${entry.file_name}. Re-export the saved predictions.`);
     }
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {
-      if (!isRecord(request) || !rangeFits(request.start, request.end, length) ||
-          !Object.hasOwn(request, "extraction") || !Array.isArray(request.evidence) ||
-          (Object.hasOwn(request, "metadata") && !isRecord(request.metadata)) ||
-          !request.evidence.every((evidence) => isEvidence(evidence, request.end - request.start))) {
+      const requestLength = request.end - request.start;
+      if (requestLength < 0 || request.end > length ||
+          request.evidence.some(({ spans }) => spans.some(([start, end]) => start >= end || end > requestLength))) {
         throw new Error(`Invalid extraction request in ${entry.file_name}.`);
       }
     }
