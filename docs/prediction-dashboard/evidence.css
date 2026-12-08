@@ -80,8 +80,7 @@ pre {
   background: var(--evidence-fill) content-box;
   color: var(--ink);
   border-radius: .13rem;
-  /* Reserve the underline space for the selection outline in every color mode. */
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid var(--ink);
   padding-bottom: 3px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -116,15 +115,10 @@ pre {
 }
 
 .evidence-highlight[data-overlap] {
-  border-bottom-width: 3px;
-  border-bottom-style: double;
+  border-bottom: 3px double var(--ink);
 }
 
-#workspace[data-field-colors="none"] .evidence-highlight {
-  border-bottom-color: var(--ink);
-}
-
-#workspace[data-field-colors="none"] .evidence-highlight:hover {
+.evidence-highlight:hover {
   border-bottom-color: var(--focus);
 }
 
