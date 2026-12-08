@@ -1,4 +1,4 @@
-/** Store and export manual ratings for one inspection JSON file. */
+/** Store, import, and export manual ratings for one inspection JSON file. */
 
 import { comparisonChildren } from "./comparison.mjs";
 
@@ -6,6 +6,19 @@ export const ratingIcons = {
   accepted: "👍",
   "needs-correction": "👎",
 };
+const ratingsVersion = 1;
+
+/** Match a rating by its document and complete set of source paths. */
+function ratingTargetKey({ file_name: fileName, targets }) {
+  const paths = targets.map(({ side, path }) => [side, path])
+    .sort(([left], [right]) => left.localeCompare(right));
+  return JSON.stringify([fileName, paths]);
+}
+
+/** Validate a rating label in a file or browser draft. */
+function isRating(rating) {
+  return typeof rating === "string" && Object.hasOwn(ratingIcons, rating);
+}
 
 /**
  * Fingerprint the original inspection file bytes.
@@ -23,7 +36,7 @@ export async function inspectionFingerprint(bytes) {
  * @param {Object[]} documents Inspection documents in upload order.
  * @param {string} fingerprint SHA-256 of the uploaded file.
  * @param {Storage} [storage] Storage for the browser draft.
- * @returns {Object} Access to the ratings and the export.
+ * @returns {Object} Access to the ratings, import, and export.
  */
 export function createAssessment(documents, fingerprint, storage) {
   const records = [];
@@ -56,8 +69,7 @@ export function createAssessment(documents, fingerprint, storage) {
     storage ??= globalThis.localStorage;
     const saved = JSON.parse(storage.getItem(key) ?? "[]");
     ratings = new Map(saved.filter(([id, rating]) =>
-      Number.isInteger(id) && records[id] != null &&
-      typeof rating === "string" && Object.hasOwn(ratingIcons, rating)));
+      Number.isInteger(id) && records[id] != null && isRating(rating)));
   } catch {
     // The in-memory draft also works when browser storage is unavailable or invalid.
   }
@@ -70,6 +82,11 @@ export function createAssessment(documents, fingerprint, storage) {
       if (rating === undefined) ratings.delete(id);
       else ratings.set(id, rating);
     }
+    return saveDraft();
+  }
+
+  /** Persist the current draft and report whether it was saved. */
+  function saveDraft() {
     try {
       if (ratings.size) storage.setItem(key, JSON.stringify([...ratings]));
       else storage.removeItem(key);
@@ -79,10 +96,51 @@ export function createAssessment(documents, fingerprint, storage) {
     }
   }
 
+  /**
+   * Validate a full uploaded draft before replacing the current ratings.
+   * @param {Object} data Parsed ratings JSON.
+   * @param {Function} confirmReplacement Ask before changing or clearing existing ratings.
+   * @returns {{count: number, saved: boolean} | undefined} Import result, or undefined if cancelled.
+   */
+  function replaceFromJSON(data, confirmReplacement) {
+    if (data?.version !== ratingsVersion || typeof data.inspection_sha256 !== "string" || !Array.isArray(data.ratings)) {
+      throw new Error(`Expected a version ${ratingsVersion} ratings JSON file.`);
+    }
+    if (data.inspection_sha256 !== fingerprint) {
+      throw new Error("These ratings belong to a different inspection JSON file.");
+    }
+
+    const targetIds = new Map();
+    for (const [id, record] of records.entries()) {
+      if (record === null) continue;
+      const target = ratingTargetKey(record);
+      targetIds.set(target, targetIds.has(target) ? null : id);
+    }
+
+    const replacement = new Map();
+    for (const [index, record] of data.ratings.entries()) {
+      const label = `Rating ${index + 1}`;
+      if (typeof record?.file_name !== "string" || !isRating(record.rating) || !Array.isArray(record.targets) ||
+          record.targets.length < 1 || record.targets.length > 2 || !record.targets.every((target) =>
+            (target?.side === "prediction" || target?.side === "reference") && Array.isArray(target.path))) {
+        throw new Error(`${label} has an invalid document, rating, or target path.`);
+      }
+      const id = targetIds.get(ratingTargetKey(record));
+      if (id == null) throw new Error(`${label} does not identify a single rateable value in this inspection.`);
+      if (replacement.has(id)) throw new Error(`${label} repeats a value already rated in this file.`);
+      replacement.set(id, record.rating);
+    }
+
+    const overwrites = [...ratings].some(([id, rating]) => replacement.get(id) !== rating);
+    if (overwrites && !confirmReplacement()) return undefined;
+    ratings = replacement;
+    return { count: ratings.size, saved: saveDraft() };
+  }
+
   /** Serialise every rated value in the input's order, regardless of the active view. */
   function toJSON() {
     return {
-      version: 1,
+      version: ratingsVersion,
       inspection_sha256: fingerprint,
       ratings: Array.from(ratings.keys()).sort((left, right) => left - right)
         .map((id) => ({ ...records[id], rating: ratings.get(id) })),
@@ -93,6 +151,7 @@ export function createAssessment(documents, fingerprint, storage) {
     has: (node) => ids.has(node),
     ratingFor: (node) => ratings.get(ids.get(node)),
     apply,
+    replaceFromJSON,
     toJSON,
   };
 }

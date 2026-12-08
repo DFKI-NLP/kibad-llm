@@ -20,8 +20,10 @@
           <button id="upload-file" type="button">Upload file</button>
           <button id="load-example" type="button">Load example</button>
         </div>
-        <div id="assessment-export" class="file-controls" role="group" aria-labelledby="assessment-export-label" hidden>
-          <p id="assessment-export-label" class="file-controls-caption">Assessment export</p>
+        <div id="ratings-file-controls" class="file-controls" role="group" aria-labelledby="ratings-file-controls-label" hidden>
+          <p id="ratings-file-controls-label" class="file-controls-caption">Manual assessment JSON</p>
+          <input type="file" id="ratings-file" accept=".json,application/json" hidden>
+          <button id="upload-ratings" type="button">Upload ratings</button>
           <button id="download-ratings" type="button">Download ratings</button>
         </div>
       </div>

@@ -65,13 +65,13 @@ h2 {
   flex-basis: 100%;
 }
 
-#assessment-export {
+#ratings-file-controls {
   border-inline-start: 1px solid var(--border);
   padding-inline-start: 1rem;
 }
 
-@media (max-width: 28rem) {
-  #assessment-export {
+@media (max-width: 38rem) {
+  #ratings-file-controls {
     flex-basis: 100%;
     border-inline-start: 0;
     border-block-start: 1px solid var(--border);

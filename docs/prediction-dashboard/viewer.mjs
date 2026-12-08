@@ -29,7 +29,8 @@ const detailPane = byId("detail-pane");
 const valueEvidence = byId("value-evidence");
 const assessmentSetting = byId("manual-assessment");
 const assessmentStatus = byId("assessment-status");
-const assessmentExport = byId("assessment-export");
+const ratingsFileControls = byId("ratings-file-controls");
+const ratingsInput = byId("ratings-file");
 const downloadRatings = byId("download-ratings");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
 const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence, refreshTooltip, showDraftStatus);
@@ -42,17 +43,19 @@ let highlights = [];
 let selectedHighlight;
 let selectedEvidence;
 let loadSequence = 0;
+let ratingsLoadSequence = 0;
 let assessment;
 let ratingsFilename;
 
-/** Show a local draft error without interrupting assessment or download. */
-function showDraftStatus(saved) {
-  assessmentStatus.textContent = saved ? "" : "The browser could not save this draft. Download ratings to keep a copy.";
+/** Report the result of saving a draft and any import summary. */
+function showDraftStatus(saved, summary = "") {
+  const saveError = saved ? "" : "The browser could not save this draft. Download ratings to keep a copy.";
+  assessmentStatus.textContent = [summary, saveError].filter(Boolean).join(" ");
 }
 
 /** Show file-level assessment controls when manual assessment is enabled. */
 function showAssessmentOptions() {
-  assessmentExport.hidden = !assessmentSetting.checked || !assessment;
+  ratingsFileControls.hidden = !assessmentSetting.checked || !assessment;
   assessmentStatus.hidden = !assessmentSetting.checked;
 }
 
@@ -127,6 +130,30 @@ async function loadInspection(label, read) {
     if (sequence !== loadSequence) return;
     loadStatus.textContent = `Could not open ${label}. ${error.message}`;
     loadStatus.setAttribute("data-error", "");
+  }
+}
+
+/**
+ * Import a replacement for the inspection that was active when the ratings file was opened.
+ * @param {File} file Selected ratings JSON.
+ */
+async function loadRatings(file) {
+  const draft = assessment;
+  const inspectionSequence = loadSequence;
+  const sequence = ++ratingsLoadSequence;
+  const isCurrent = () =>
+    assessment === draft && loadSequence === inspectionSequence && ratingsLoadSequence === sequence;
+  assessmentStatus.textContent = "";
+
+  try {
+    const data = JSON.parse(await file.text());
+    if (!isCurrent()) return;
+    const result = draft.replaceFromJSON(data, () => window.confirm("Replace the current ratings for this inspection?"));
+    if (!result) return;
+    comparison.setAssessment(assessmentSetting.checked ? draft : undefined);
+    showDraftStatus(result.saved, `Imported ${result.count} ${result.count === 1 ? "rating" : "ratings"}.`);
+  } catch (error) {
+    if (isCurrent()) assessmentStatus.textContent = `Could not upload ratings. ${error.message}`;
   }
 }
 
@@ -302,6 +329,14 @@ fieldColorPicker.addEventListener("change", showFieldColors);
 assessmentSetting.addEventListener("change", () => {
   showAssessmentOptions();
   comparison.setAssessment(assessmentSetting.checked ? assessment : undefined);
+});
+
+byId("upload-ratings").addEventListener("click", () => ratingsInput.click());
+ratingsInput.addEventListener("change", () => {
+  const file = ratingsInput.files[0];
+  if (!file || !assessment) return;
+  ratingsInput.value = "";
+  loadRatings(file);
 });
 
 downloadRatings.addEventListener("click", () => {

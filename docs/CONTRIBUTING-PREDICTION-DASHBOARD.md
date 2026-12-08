@@ -95,6 +95,8 @@ Ratings = {
 }
 ```
 
+An upload must match the SHA-256 of the loaded inspection file. Each record must identify one rateable value by its document and complete set of targets, and each value may appear once. After validation, the uploaded ratings replace the draft for the whole inspection.
+
 ## Regenerate the dashboard validator
 
 After editing `inspection.schema.json`, run these commands from the repository root with Node.js and npm installed.

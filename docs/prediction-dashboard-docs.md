@@ -20,7 +20,9 @@ The thumbs next to an opening bracket or brace rate the displayed scalar values 
 
 Manual assessment currently covers the values shown. Completeness, such as whether a collection should contain additional items or fields, is outside its scope.
 
-Choose **Download ratings** under **Assessment export** to export ratings across all documents in the loaded file. The browser saves a draft for that exact inspection file, which you can reopen to continue. Keep the inspection JSON with the downloaded ratings to resolve the original values and paths.
+Choose **Download ratings** under **Manual assessment JSON** to export ratings across all documents in the loaded inspection. Keep that inspection JSON with your ratings file. To restore the ratings, open the same inspection file and choose **Upload ratings**.
+
+An upload replaces the draft for the entire inspection, including documents and values outside the current view. Values omitted from the upload become unrated. The dashboard asks for confirmation if the upload would change or clear any current ratings. It validates the whole file before applying a replacement and saves the result as the browser draft.
 
 ## Export a prediction file
 
