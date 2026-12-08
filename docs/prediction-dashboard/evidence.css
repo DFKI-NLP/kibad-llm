@@ -80,7 +80,8 @@ pre {
   background: var(--evidence-fill) content-box;
   color: var(--ink);
   border-radius: .13rem;
-  border-bottom: 1px solid var(--ink);
+  /* Reserve the underline space for the selection outline in every color mode. */
+  border-bottom: 1px solid transparent;
   padding-bottom: 3px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -115,10 +116,15 @@ pre {
 }
 
 .evidence-highlight[data-overlap] {
-  border-bottom: 3px double var(--ink);
+  border-bottom-width: 3px;
+  border-bottom-style: double;
 }
 
-.evidence-highlight:hover {
+#workspace[data-field-colors="none"] .evidence-highlight {
+  border-bottom-color: var(--ink);
+}
+
+#workspace[data-field-colors="none"] .evidence-highlight:hover {
   border-bottom-color: var(--focus);
 }
 
@@ -265,6 +271,9 @@ button.predicted-value {
   white-space: inherit;
   overflow-wrap: inherit;
   text-align: start;
+}
+
+#workspace[data-field-colors="none"] button.predicted-value {
   text-decoration: underline;
   text-underline-offset: .15em;
 }
@@ -277,8 +286,7 @@ button.predicted-value.comparison-value:not([data-jump-highlight]) {
   box-shadow: inset 0 0 0 2px var(--page);
 }
 
-button.predicted-value:hover,
-button.predicted-value[aria-current="true"] {
+#workspace[data-field-colors="none"] button.predicted-value:is(:hover, [aria-current="true"]) {
   text-decoration-thickness: .14em;
 }
 
