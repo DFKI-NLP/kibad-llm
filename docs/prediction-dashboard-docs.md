@@ -14,7 +14,7 @@ With **Show tooltips** enabled, hover or focus a source highlight to preview its
 
 ## Assess predictions and references
 
-Turn on **Manual assessment** next to **Show tooltips**. In **Prediction review**, use 👍 to accept a value or 👎 to mark it as needing correction. Judge it against the source document and the extraction task. Select the same thumb again to clear the rating. A value shared by the prediction and reference receives one rating for both. When the two values differ, rate each displayed alternative independently.
+Turn on **Manual assessment** next to **Show tooltips**. In **Prediction review**, use 👍 to accept a value or 👎 to mark it as needing correction. The thumbs appear at the end of the line, after any comma. Judge each value against the source document and the extraction task. Select the same thumb again to clear the rating. A value shared by the prediction and reference receives one rating for both. When the two values differ, the alternatives appear on separate lines in assessment mode.
 
 The thumbs next to an opening bracket or brace rate the displayed scalar values inside it under the current comparison filter. Empty lists and objects have zero rating targets. A shared rating is shown at the highest object or list where all displayed rating targets share that rating. Hover or focus the controls for a child to edit it directly.
 

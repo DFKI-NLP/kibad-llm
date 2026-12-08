@@ -52,39 +52,39 @@ function renderLeaf(node, linkPrediction) {
  * @param {Object | undefined} ratings Controls for the currently displayed tree.
  * @param {string} [name] Field or entry name for rating labels.
  * @param {number} [depth=0] Current indentation level.
+ * @param {boolean} [endsWithComma=false] Whether another entry follows this value.
  */
-function appendComparison(container, node, linkPrediction, ratings, name = "Prediction review", depth = 0) {
+function appendComparison(container, node, linkPrediction, ratings, name = "Prediction review", depth = 0, endsWithComma = false) {
+  const comma = endsWithComma ? "," : "";
   if (node.kind === "leaf") {
-    container.append(renderLeaf(node, linkPrediction));
+    container.append(renderLeaf(node, linkPrediction), comma);
     ratings?.append(container, node, name);
     return;
   }
   if (node.kind === "alternatives") {
     appendComparison(container, node.prediction, linkPrediction, ratings, `${name} (prediction)`, depth);
-    container.append(" | ");
-    appendComparison(container, node.reference, linkPrediction, ratings, `${name} (reference)`, depth);
+    container.append(ratings ? `\n${"  ".repeat(depth)}| ` : " | ");
+    appendComparison(container, node.reference, linkPrediction, ratings, `${name} (reference)`, depth, endsWithComma);
     return;
   }
 
   const object = node.kind === "object";
-  const values = object ? Object.entries(node.fields) : node.items.entries();
+  const entries = Object.entries(object ? node.fields : node.items);
   container.append(object ? "{" : "[");
   ratings?.append(container, node, name);
-  let separator = "";
-  for (const [key, child] of values) {
-    container.append(separator, "\n", "  ".repeat(depth + 1));
+  for (const [index, [key, child]] of entries.entries()) {
+    container.append("\n", "  ".repeat(depth + 1));
     if (object) {
       const property = document.createElement("span");
       property.className = "json-key";
       property.textContent = JSON.stringify(key);
       container.append(property, ": ");
     }
-    const childName = object ? key : `item ${key + 1} in ${name}`;
-    appendComparison(container, child, linkPrediction, ratings, childName, depth + 1);
-    separator = ",";
+    const childName = object ? key : `item ${index + 1} in ${name}`;
+    appendComparison(container, child, linkPrediction, ratings, childName, depth + 1, index < entries.length - 1);
   }
-  if (separator) container.append("\n", "  ".repeat(depth));
-  container.append(object ? "}" : "]");
+  if (entries.length) container.append("\n", "  ".repeat(depth));
+  container.append(object ? "}" : "]", comma);
 }
 
 /**
