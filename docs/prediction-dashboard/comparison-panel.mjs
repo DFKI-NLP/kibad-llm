@@ -32,7 +32,10 @@ function renderLeaf(node, linkPrediction) {
     leaf.classList.add("predicted-value");
     leaf.setAttribute("aria-controls", "value-evidence");
     const color = linkPrediction(leaf, node);
-    if (color) leaf.style.setProperty("--field-color", color);
+    if (color) {
+      leaf.classList.add("has-field-color");
+      leaf.style.setProperty("--field-color", color);
+    }
   }
   const description = [statusDescription, predicted && "Show evidence for this predicted value."];
   if (statusDescription || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));

@@ -2,7 +2,8 @@
 
 import { formatPath } from "./inspection.mjs";
 
-const colors = ["#58beba", "#7db8f2", "#b59ade", "#93d1a5", "#f1aa71", "#f7de6a", "#e48ba7", "#a9a9a2"];
+// Keep white text readable over every field color, including generated colors.
+const colors = ["#176462", "#315f9c", "#67418e", "#307041", "#984820", "#745c16", "#943c64", "#4f555e"];
 
 /**
  * Identify an evidence field across occurrences in different array positions.
@@ -29,7 +30,7 @@ export function sourceFieldPalette(documents) {
   }
   return new Map([...keys].sort().map((key, index) => [key, {
     label: formatPath(JSON.parse(key)),
-    color: colors[index] ?? `hsl(${(index * 137.507764) % 360} 56% 87%)`,
+    color: colors[index] ?? `hsl(${(index * 137.507764) % 360} 50% 30%)`,
   }]));
 }
 
