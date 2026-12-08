@@ -4,7 +4,9 @@ For export and review instructions, see the [Prediction dashboard guide](predict
 
 ## Inspection JSON format
 
-The version 1 format stores source Markdown, final predictions, optional reference records, and per-request evidence for each document. The viewer validates the file structure against the [inspection JSON Schema](prediction-dashboard/inspection.schema.json).
+The inspection JSON Schema defines the data contract between the exporter and the dashboard. Declare every field of the inspection export that the dashboard uses in the schema, including optional and nested fields. For open-ended data such as extraction records and backend usage counters, document the shape and how the dashboard reads it. [Inspection JSON Schema](prediction-dashboard/inspection.schema.json)
+
+The version 1 format stores source Markdown, final predictions, optional reference records, and per-request evidence for each document.
 
 ### File structure
 
@@ -77,7 +79,9 @@ A scalar value or an empty list or object can carry `prediction_path`, `referenc
 
 ### Saved request fields
 
-`reasoning` stores the saved request reasoning when available. `metadata` preserves extra saved fields such as `errors` and `backend_metadata`. For multi-request rows, the exporter reads aligned `*_list` columns at the request’s index and removes the `_list` suffix from the field name.
+`reasoning` stores the saved request reasoning when available. `metadata` preserves extra saved fields and allows additional keys. For multi-request rows, the exporter reads aligned `*_list` columns at the request’s index and removes the `_list` suffix from the field name.
+
+The **Request totals** panel reads the optional `errors`, legacy `error`, and `backend_metadata.usage` fields documented in the schema. The panel interprets those values when computing totals, and the schema accepts them even when their values are unusable for totals.
 
 ## Ratings JSON format
 

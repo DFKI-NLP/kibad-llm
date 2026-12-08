@@ -48,7 +48,36 @@
         "extraction": { "description": "Saved extraction with metadata wrappers removed." },
         "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
         "reasoning": { "type": "string" },
-        "metadata": { "type": "object", "description": "Additional saved request fields." }
+        "metadata": {
+          "type": "object",
+          "description": "Additional saved request fields. The dashboard reads optional error and usage data for Request totals.",
+          "properties": {
+            "errors": {
+              "description": "An array counts as an error report, including an empty array. Each nonblank string in the array counts as one error. If errors is absent or has another shape, the dashboard reads the legacy error field."
+            },
+            "error": {
+              "description": "Legacy single error field used when errors is absent or has another shape. A string or null counts as a report. A nonblank string counts as one error. An absent value or any other type contributes no report."
+            },
+            "backend_metadata": {
+              "description": "Metadata supplied by the backend.",
+              "properties": {
+                "usage": {
+                  "description": "A JSON object of backend counters. The dashboard sums finite numbers by path, including in nested objects and arrays. Missing or non-object usage contributes no counters. The request token total uses a finite total_tokens, then falls back to the sum of input_tokens and output_tokens, then to the sum of prompt_tokens and completion_tokens. A pair supplies a total only when both values are finite numbers. If none of these forms is available, the request contributes no token total.",
+                  "properties": {
+                    "total_tokens": { "description": "Backend-reported total token count." },
+                    "input_tokens": { "description": "Input token count in the input and output pair." },
+                    "output_tokens": { "description": "Output token count in the input and output pair." },
+                    "prompt_tokens": { "description": "Prompt token count in the prompt and completion pair." },
+                    "completion_tokens": { "description": "Completion token count in the prompt and completion pair." }
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": true
+        }
       }
     },
     "evidence": {

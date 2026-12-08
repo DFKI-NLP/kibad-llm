@@ -210,7 +210,15 @@ test("accepts optional request metadata and validates its object shape", () => {
     { file_name: "empty.pdf", text: "", prediction: null, reference: null, comparison: null, requests: [request] },
   ] };
   assert.equal(readInspection(inspection), inspection);
-  request.metadata = { future_field: [true, null] };
+  request.metadata = {
+    errors: null,
+    error: "Timeout",
+    future_field: [true, null],
+    backend_metadata: {
+      backend_field: true,
+      usage: { total_tokens: "unavailable", custom_counter: [0, 3] },
+    },
+  };
   assert.equal(readInspection(inspection), inspection);
   request.metadata = [];
   assert.throws(() => readInspection(inspection), /#\/documents\/0\/requests\/0\/metadata/);

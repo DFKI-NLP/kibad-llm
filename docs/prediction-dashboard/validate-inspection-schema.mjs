@@ -1,5 +1,5 @@
 // Generated from inspection.schema.json by scripts/build_inspection_validator.cjs.
-// Schema SHA-256: 6273ab8fd87783a780ca2dd267bcd6d87f595a2bed7920e0d07f631a3b93eddb
+// Schema SHA-256: 63856af6c020c87411ac8ce04b6373487fa41f1ba3d42a9bc63f21cea2be289d
 
 /*
 The MIT License (MIT)
@@ -248,10 +248,10 @@ const ref6 = function validate(data) {
     if (!("fields" in data && hasOwn(data, "fields"))) return false
     if (!(data.kind === "object")) return false
     if (!(typeof data.fields === "object" && data.fields && !Array.isArray(data.fields))) return false
-    for (const key0 of Object.keys(data.fields)) {
-      if (data.fields[key0] !== undefined) {
+    for (const key3 of Object.keys(data.fields)) {
+      if (data.fields[key3] !== undefined) {
         const err8 = validate.errors
-        const res8 = validate(data.fields[key0])
+        const res8 = validate(data.fields[key3])
         const suberr8 = validate.errors
         validate.errors = err8
         if (!res8) return false
