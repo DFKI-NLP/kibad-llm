@@ -9,10 +9,16 @@ export const ratingIcons = {
 const ratingsVersion = 1;
 
 /** Match a rating by its document and complete set of source paths. */
-function ratingTargetKey({ file_name: fileName, targets }) {
-  const paths = targets.map(({ side, path }) => [side, path])
-    .sort(([left], [right]) => left.localeCompare(right));
-  return JSON.stringify([fileName, paths]);
+function ratingTargetKey({ file_name: fileName, targets: { prediction, reference } }) {
+  return JSON.stringify([fileName, prediction, reference]);
+}
+
+/** Check that an uploaded rating has a path for one or both known sides. */
+function hasValidTargetPaths(targets) {
+  if (targets === null || typeof targets !== "object" || Array.isArray(targets)) return false;
+  const entries = Object.entries(targets);
+  return entries.length > 0 && entries.every(([side, path]) =>
+    (side === "prediction" || side === "reference") && Array.isArray(path));
 }
 
 /** Validate a rating label in a file or browser draft. */
@@ -45,10 +51,10 @@ export function createAssessment(documents, fingerprint, storage) {
 
   /** Index a scalar with both original paths when it appears on both sides. */
   function index(node, fileName) {
-    const targets = [];
-    if (node.prediction_path !== undefined) targets.push({ side: "prediction", path: node.prediction_path });
-    if (node.reference_path !== undefined) targets.push({ side: "reference", path: node.reference_path });
-    if (targets.length) {
+    const targets = {};
+    if (node.prediction_path !== undefined) targets.prediction = node.prediction_path;
+    if (node.reference_path !== undefined) targets.reference = node.reference_path;
+    if (Object.keys(targets).length) {
       if (node.kind === "leaf") {
         ids.set(node, records.length);
         records.push({ file_name: fileName, targets });
@@ -120,9 +126,7 @@ export function createAssessment(documents, fingerprint, storage) {
     const replacement = new Map();
     for (const [index, record] of data.ratings.entries()) {
       const label = `Rating ${index + 1}`;
-      if (typeof record?.file_name !== "string" || !isRating(record.rating) || !Array.isArray(record.targets) ||
-          record.targets.length < 1 || record.targets.length > 2 || !record.targets.every((target) =>
-            (target?.side === "prediction" || target?.side === "reference") && Array.isArray(target.path))) {
+      if (typeof record?.file_name !== "string" || !isRating(record.rating) || !hasValidTargetPaths(record.targets)) {
         throw new Error(`${label} has an invalid document, rating, or target path.`);
       }
       const id = targetIds.get(ratingTargetKey(record));

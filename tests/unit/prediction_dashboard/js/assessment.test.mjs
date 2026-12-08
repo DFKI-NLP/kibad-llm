@@ -41,21 +41,23 @@ test("exports a match once with both original paths and retains ratings across d
   const reloaded = readInspection(JSON.parse(bytes));
   const restored = createAssessment(reloaded.documents, fingerprint, storage);
   const ratings = restored.toJSON();
+  assert.equal(ratings.version, 1);
   assert.equal(ratings.inspection_sha256, fingerprint);
   assert.deepEqual(ratings.ratings.slice(0, 2), [
-    { file_name: "pond-survey.pdf", rating: "accepted", targets: [
-      { side: "prediction", path: ["habitat", 0] },
-      { side: "reference", path: ["habitat", 1] },
-    ] },
-    { file_name: "pond-survey.pdf", rating: "needs-correction", targets: [
-      { side: "reference", path: ["habitat", 0] },
-    ] },
+    { file_name: "pond-survey.pdf", rating: "accepted", targets: {
+      prediction: ["habitat", 0],
+      reference: ["habitat", 1],
+    } },
+    { file_name: "pond-survey.pdf", rating: "needs-correction", targets: {
+      reference: ["habitat", 0],
+    } },
   ]);
   assert.equal(ratings.ratings[2].file_name, "woodland-monitoring.pdf");
   assert.deepEqual(createAssessment(documents, "other-file", storage).toJSON().ratings, []);
 
   const uploaded = structuredClone(ratings);
-  uploaded.ratings[0].targets.reverse();
+  const { prediction, reference } = uploaded.ratings[0].targets;
+  uploaded.ratings[0].targets = { reference, prediction };
   const uploadStorage = draftStorage();
   const received = createAssessment(reloaded.documents, fingerprint, uploadStorage);
   assert.deepEqual(received.replaceFromJSON(uploaded, assert.fail), { count: 3, saved: true });
@@ -119,17 +121,24 @@ test("rejects an invalid upload before replacing any existing ratings", () => {
   draft.apply([value], "accepted");
   const original = draft.toJSON();
   const entry = original.ratings[0];
+  const { prediction, reference } = entry.targets;
   const changed = { ...entry, rating: "needs-correction" };
   const withInvalid = (record) => ({ ...original, ratings: [changed, record] });
   const invalidFiles = [
     [{ ...original, version: 2 }, /version 1/],
     [{ ...original, inspection_sha256: "other-file" }, /different inspection/],
     [withInvalid({ ...entry, rating: "toString" }), /invalid document, rating, or target path/],
-    [withInvalid({ ...entry, targets: [{ side: "prediction", path: null }] }), /invalid .*target path/],
+    [withInvalid({ ...entry, targets: {} }), /invalid .*target path/],
+    [withInvalid({ ...entry, targets: { prediction: null } }), /invalid .*target path/],
+    [withInvalid({ ...entry, targets: { prediction, reference, other: prediction } }), /invalid .*target path/],
+    [withInvalid({ ...entry, targets: [
+      { side: "prediction", path: prediction },
+      { side: "reference", path: reference },
+    ] }), /invalid .*target path/],
     [withInvalid({ ...entry, file_name: "unknown.pdf" }), /does not identify/],
-    [withInvalid({ ...entry, targets: [entry.targets[0]] }), /does not identify/],
-    [withInvalid({ ...entry, targets: [{ side: "prediction", path: ["taxa"] }] }), /does not identify/],
-    [withInvalid({ ...entry, targets: [...entry.targets].reverse() }), /repeats a value/],
+    [withInvalid({ ...entry, targets: { prediction } }), /does not identify/],
+    [withInvalid({ ...entry, targets: { prediction: ["taxa"] } }), /does not identify/],
+    [withInvalid({ ...entry, targets: { reference, prediction } }), /repeats a value/],
   ];
   for (const [data, error] of invalidFiles) {
     assert.throws(() => draft.replaceFromJSON(data, assert.fail), error);
@@ -158,7 +167,7 @@ test("ignores empty collections and restores existing scalar ratings at the same
   assert.deepEqual(assessment.toJSON().ratings, [{
     file_name: "paper.pdf",
     rating: "accepted",
-    targets: [{ side: "prediction", path: ["title"] }],
+    targets: { prediction: ["title"] },
   }]);
 });
 
@@ -172,6 +181,6 @@ test("keeps ratings downloadable when local storage rejects the draft", () => {
   assert.deepEqual(assessment.toJSON().ratings, [{
     file_name: "paper.pdf",
     rating: "needs-correction",
-    targets: [{ side: "prediction", path: ["taxa", 0] }],
+    targets: { prediction: ["taxa", 0] },
   }]);
 });

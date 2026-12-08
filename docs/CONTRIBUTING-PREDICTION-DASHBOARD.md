@@ -81,7 +81,7 @@ A scalar value or an empty list or object can carry `prediction_path`, `referenc
 
 ## Ratings JSON format
 
-The browser downloads one record per rated scalar value across the loaded inspection. The SHA-256 digest identifies the original inspection file bytes. A match has both targets in the same record, and each target path is relative to that document’s named source. Omitted values are unrated. A bulk action updates the records for the displayed scalar values it covers. Empty collections contribute zero ratings, and completeness is outside the scope of manual assessment.
+The browser downloads one record per rated scalar value across the loaded inspection. The SHA-256 digest identifies the original inspection file bytes. The `targets` object contains one or both of the keys `prediction` and `reference`. A match uses both keys. Each path is relative to the document’s corresponding source. Omitted values are unrated. A bulk action updates the records for the displayed scalar values it covers. Empty collections contribute zero ratings, and completeness is outside the scope of manual assessment.
 
 ```typescript
 Ratings = {
@@ -89,7 +89,7 @@ Ratings = {
   inspection_sha256: string
   ratings: {
     file_name: string
-    targets: { side: "prediction" | "reference", path: Path }[]
+    targets: { prediction?: Path, reference?: Path }  // At least one key is required
     rating: "accepted" | "needs-correction"
   }[]
 }
