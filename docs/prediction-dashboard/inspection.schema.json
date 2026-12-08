@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["version", "skipped", "documents"],
   "properties": {
-    "version": { "const": 2 },
+    "version": { "const": 1 },
     "skipped": {
       "description": "Filenames without usable source text.",
       "type": "array",

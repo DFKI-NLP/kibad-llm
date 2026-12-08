@@ -243,4 +243,4 @@ def prepare_inspection(
             document["text_hash_mismatch"] = True
         documents.append(document)
 
-    return {"version": 2, "skipped": skipped, "documents": documents}
+    return {"version": 1, "skipped": skipped, "documents": documents}

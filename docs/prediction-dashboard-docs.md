@@ -62,13 +62,13 @@ The exported `reference_match` records a request-level reference check. Faktench
 
 The evidence list for a predicted value matches the field and value in each request's extraction. For a compound record, the enclosing record must also match, ignoring object key order and null-valued fields. Request and prediction lists can have different item orders.
 
-## Inspection JSON format (v2)
+## Inspection JSON format (v1)
 
-The viewer opens the v2 format below. Run the exporter again on the saved predictions to regenerate an older inspection file, including early v2 previews. In this pseudocode, `?` marks an optional key. `JSONValue` is any JSON value, including `null`, and `JSONObject` is a JSON object.
+The viewer opens the version 1 format below. Run the exporter again with the saved predictions to regenerate an inspection file from a preview. In this pseudocode, `?` marks an optional key. `JSONValue` is any JSON value, including `null`, and `JSONObject` is a JSON object.
 
 ```typescript
 Inspection = {
-  version: 2
+  version: 1
   skipped: string[]           // Filenames skipped because no matching source text was found
   documents: InspectionDocument[]
 }

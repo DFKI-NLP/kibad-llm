@@ -1,5 +1,5 @@
 // Generated from inspection.schema.json by scripts/build_inspection_validator.cjs.
-// Schema SHA-256: 90d8d8b9dc116142f7e97bc33ae10eb080f16b1df0b1e03411f928b325268349
+// Schema SHA-256: 1f208e99e71721239dab3696e607799db450a03cf048d465cd5cba12ea99e336
 
 /*
 The MIT License (MIT)
@@ -26,7 +26,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-export const inspectionVersion = 2;
+export const inspectionVersion = 1;
 export default (function() {
 'use strict'
 const hasOwn = Function.prototype.call.bind(Object.prototype.hasOwnProperty);
@@ -413,7 +413,7 @@ const ref0 = function validate(data) {
     validate.errors = [{ keywordLocation: "#/required", instanceLocation: "#/documents" }]
     return false
   }
-  if (!(data.version === 2)) {
+  if (!(data.version === 1)) {
     validate.errors = [{ keywordLocation: "#/properties/version/const", instanceLocation: "#/version" }]
     return false
   }

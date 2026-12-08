@@ -177,7 +177,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     Draft202012Validator(schema).validate(result)
-    assert result["version"] == 2
+    assert result["version"] == 1
     assert result["skipped"] == ["missing.pdf"]
     comparison = None
     if final_prediction:
