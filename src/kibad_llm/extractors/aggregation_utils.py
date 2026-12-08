@@ -78,11 +78,13 @@ def collect_values_and_type_per_key(
     Raises:
         AggregationError: If a key has inconsistent types and skip_type_mismatches is False.
     """
-    # collect all keys to correctly handle missing entries
-    all_keys: set[str] = set()
+    # collect all keys to correctly handle missing entries. Use a dict (not a set) to keep
+    # first-seen order: set order of strings changes per process (PYTHONHASHSEED), which
+    # made the aggregated output and everything built from it (e.g. history) non-reproducible
+    all_keys: dict[str, None] = {}
     for res in structured_outputs:
         if res is not None:
-            all_keys.update(res.keys())
+            all_keys.update(dict.fromkeys(res.keys()))
     values_per_key = defaultdict(list)
     type_per_key: dict[str, type | None] = dict()
     # get values and type per key
