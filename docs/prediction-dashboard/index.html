@@ -37,10 +37,14 @@
           </div>
           <select id="document-select" aria-describedby="inspection-summary"></select>
         </div>
-        <label class="checkbox-setting">
-          <input type="checkbox" id="show-field-colors" checked>
-          Show field colors
-        </label>
+        <div class="field-color-picker">
+          <label for="field-colors">Field colors</label>
+          <select id="field-colors">
+            <option value="light">Light</option>
+            <option value="dark" selected>Dark</option>
+            <option value="none">None</option>
+          </select>
+        </div>
         <label class="checkbox-setting">
           <input type="checkbox" id="show-tooltips" checked>
           Show tooltips

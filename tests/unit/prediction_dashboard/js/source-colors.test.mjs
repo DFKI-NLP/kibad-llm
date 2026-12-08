@@ -27,6 +27,20 @@ test("assigns distinct field colors consistently across documents and array indi
   assert.notEqual(taxon.color, palette.get(evidenceFieldKey(["habitat"])).color);
 });
 
+test("keeps the light and dark palettes aligned, including generated colors", () => {
+  const evidence = Array.from({ length: 9 }, (_, index) => ({
+    path: [`field${index}`], spans: [[0, 1]],
+  }));
+  const palette = sourceFieldPalette([{ requests: [{ evidence }] }]);
+  const first = palette.get(evidenceFieldKey(["field0"]));
+  assert.equal(first.light, "#58beba");
+  assert.equal(first.dark, "#176462");
+  assert.equal(first.color, `var(${first.property})`);
+  const generated = palette.get(evidenceFieldKey(["field8"]));
+  assert.match(generated.light, /^hsl\([\d.]+ 56% 87%\)$/);
+  assert.equal(generated.dark, generated.light.replace("56% 87%", "50% 30%"));
+});
+
 test("shares field colors with predicted values that have matched source evidence", () => {
   const document = { requests: [{
     start: 0,

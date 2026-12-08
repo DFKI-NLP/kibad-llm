@@ -2,8 +2,9 @@
 
 import { formatPath } from "./inspection.mjs";
 
+const lightColors = ["#58beba", "#7db8f2", "#b59ade", "#93d1a5", "#f1aa71", "#f7de6a", "#e48ba7", "#a9a9a2"];
 // Keep white text readable over every field color, including generated colors.
-const colors = ["#176462", "#315f9c", "#67418e", "#307041", "#984820", "#745c16", "#943c64", "#4f555e"];
+const darkColors = ["#176462", "#315f9c", "#67418e", "#307041", "#984820", "#745c16", "#943c64", "#4f555e"];
 
 /**
  * Identify an evidence field across occurrences in different array positions.
@@ -17,7 +18,8 @@ export function evidenceFieldKey(path) {
 /**
  * Assign consistent field colors across the documents in one export.
  * @param {Object[]} documents Inspection documents with their request evidence.
- * @returns {Map<string, {label: string, color: string}>} Labels and colors for fields with source spans.
+ * @returns {Map<string, {label: string, color: string, property: string, light: string, dark: string}>}
+ *   Labels, palette colors, and shared CSS variables for fields with source spans.
  */
 export function sourceFieldPalette(documents) {
   const keys = new Set();
@@ -28,10 +30,17 @@ export function sourceFieldPalette(documents) {
       }
     }
   }
-  return new Map([...keys].sort().map((key, index) => [key, {
-    label: formatPath(JSON.parse(key)),
-    color: colors[index] ?? `hsl(${(index * 137.507764) % 360} 50% 30%)`,
-  }]));
+  return new Map([...keys].sort().map((key, index) => {
+    const hue = (index * 137.507764) % 360;
+    const property = `--evidence-field-color-${index}`;
+    return [key, {
+      label: formatPath(JSON.parse(key)),
+      color: `var(${property})`,
+      property,
+      light: lightColors[index] ?? `hsl(${hue} 56% 87%)`,
+      dark: darkColors[index] ?? `hsl(${hue} 50% 30%)`,
+    }];
+  }));
 }
 
 /**

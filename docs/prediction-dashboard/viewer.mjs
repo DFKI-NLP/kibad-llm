@@ -19,6 +19,7 @@ const input = byId("inspection-file");
 const loadStatus = byId("load-status");
 const workspace = byId("workspace");
 const documentSelect = byId("document-select");
+const fieldColorSelect = byId("field-colors");
 const inspectionSummary = byId("inspection-summary");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
@@ -29,7 +30,7 @@ const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
 const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence);
 const outlineSource = createSourceOutlines(source);
 let documents = [];
-let sourcePalette;
+let sourcePalette = new Map();
 let selectedDocument;
 let evidence = [];
 let highlights = [];
@@ -53,6 +54,15 @@ function showSkipped(filenames) {
   }));
 }
 
+/** Apply the chosen colors to the shared field variables. */
+function showFieldColors() {
+  const mode = fieldColorSelect.value;
+  workspace.dataset.fieldColors = mode;
+  for (const { property, light, dark } of sourcePalette.values()) {
+    workspace.style.setProperty(property, mode === "light" ? light : dark);
+  }
+}
+
 /**
  * Open an inspection export and show validation or loading errors beside the file controls.
  * @param {string} label Uploaded filename or bundled example label.
@@ -72,8 +82,13 @@ async function loadInspection(label, read) {
       loadStatus.textContent = `${label} contains no reviewable documents.`;
       return;
     }
+    const palette = sourceFieldPalette(data.documents);
+    for (const { property } of sourcePalette.values()) {
+      workspace.style.removeProperty(property);
+    }
     documents = data.documents;
-    sourcePalette = sourceFieldPalette(documents);
+    sourcePalette = palette;
+    showFieldColors();
     documentSelect.replaceChildren(...documents.map((entry, index) => {
       const suffix = entry.text_hash_mismatch === true ? " (text mismatch)" : "";
       return new Option(`${entry.file_name}${suffix}`, index);
@@ -254,3 +269,4 @@ byId("load-example").addEventListener("click", () => {
 });
 
 documentSelect.addEventListener("change", showDocument);
+fieldColorSelect.addEventListener("change", showFieldColors);

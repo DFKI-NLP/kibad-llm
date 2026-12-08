@@ -1,22 +1,26 @@
 /* Source annotations, evidence details, and the prediction comparison. */
 .source-pane {
+  --many-quote-fill: repeating-linear-gradient(135deg, #dce5e9 0 4px, #eef2f4 4px 8px);
+}
+
+#workspace[data-field-colors="dark"] .source-pane {
   --many-quote-fill: repeating-linear-gradient(135deg, #334e68 0 4px, #46647e 4px 8px);
 }
 
-#workspace:has(#show-field-colors:not(:checked)) {
+#workspace[data-field-colors="none"] {
   --source-field-fill: #e2e8e4;
   --prediction-field-fill: transparent;
 }
 
-#workspace:has(#show-field-colors:not(:checked)) .source-pane {
-  --many-quote-fill: repeating-linear-gradient(135deg, #dce5e9 0 4px, #eef2f4 4px 8px);
-}
-
-#workspace:has(#show-field-colors:checked) :is(#source-legend li, .evidence-highlight, .predicted-value.has-field-color) {
+#workspace[data-field-colors="dark"] :is(#source-legend li, .evidence-highlight, .predicted-value.has-field-color) {
   color: var(--surface);
 }
 
-#workspace:has(#show-field-colors:not(:checked)) :is(.field-color, #source-legend:not(:has([data-many-quotes]))) {
+#workspace[data-field-colors="light"] .predicted-value.has-field-color:not([data-jump-highlight]) {
+  color: var(--ink);
+}
+
+#workspace[data-field-colors="none"] :is(.field-color, #source-legend:not(:has([data-many-quotes]))) {
   display: none;
 }
 

@@ -8,7 +8,7 @@
 1. Select a highlight and expand a quote to see its linked values. Select an entry to jump to its saved value in **Prediction review** when available. Select an underlined prediction value to list its evidence and jump back to a source occurrence. **Evidence without a source match** lists unmatched quotes.
 1. With a reference, use **Correct**, **Missing prediction**, and **Missing reference** to filter the comparison. The value borders are solid, dashed, and dotted, respectively. Values are ungraded when the reference is unavailable.
 
-Use **Show field colors** and **Show tooltips** to adjust the view. Overlapping quotes have a double underline, with stripes for four or more distinct quotes. Select `pond-margin-overlap.pdf` in the example to see both. **Request totals** and **Saved reasoning** show available usage, errors, and reasoning for the document.
+Under **Field colors**, choose **Light** for light fills with dark text, **Dark** for dark fills with white text, or **None** for neutral source highlights. Use **Show tooltips** to control hints on hover and keyboard focus. Overlapping quotes have a double underline, with stripes for four or more distinct quotes. Select `pond-margin-overlap.pdf` in the example to see both. **Request totals** and **Saved reasoning** show available usage, errors, and reasoning for the document.
 
 ## Export a prediction file
 
