@@ -252,6 +252,8 @@ pre {
 button.predicted-value {
   min-height: 0;
   max-width: none;
+  /* Separate the borders of values on adjacent JSON lines. */
+  margin-block: 1px;
   padding: 0 .2em;
   border-radius: .2em;
   background-color: var(--prediction-field-fill, var(--field-color, transparent));
