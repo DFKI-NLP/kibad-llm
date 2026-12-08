@@ -197,7 +197,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
             "file_name": "correct.pdf",
             "text": text,
             "prediction": final_prediction,
-            "has_reference": False,
+            "reference": None,
             "comparison": comparison,
             "requests": [
                 {"start": 0, "end": len(text), "extraction": {"habitat": []}, "evidence": []}
@@ -208,7 +208,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
             "text": different_text,
             "text_hash_mismatch": True,
             "prediction": final_prediction,
-            "has_reference": False,
+            "reference": None,
             "comparison": comparison,
             "requests": [
                 {
@@ -229,11 +229,11 @@ def test_export_distinguishes_empty_reference_from_unavailable_reference() -> No
     references = References({"known": DocumentReference({}, lambda extraction, path: None)})
     result = prepare_inspection({"known.pdf": row, "unknown.pdf": row}, references=references)
     known, unknown = result["documents"]
-    assert known["has_reference"] is True
-    assert unknown["has_reference"] is False
+    assert known["reference"] == {}
+    assert unknown["reference"] is None
     assert known["comparison"] == unknown["comparison"]
     assert known["prediction"] == unknown["prediction"] == row["structured"]
-    assert all("reference" not in document for document in result["documents"])
+    assert all("has_reference" not in document for document in result["documents"])
 
 
 def test_export_uses_filename_when_hash_is_unavailable() -> None:

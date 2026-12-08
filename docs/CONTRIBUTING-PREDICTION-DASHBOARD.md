@@ -4,7 +4,7 @@ For export and review instructions, see the [Prediction dashboard guide](predict
 
 ## Inspection JSON format
 
-The version 1 format stores source Markdown, final predictions, and per-request evidence for each document. The viewer validates the file structure against the [inspection JSON Schema](prediction-dashboard/inspection.schema.json).
+The version 1 format stores source Markdown, final predictions, optional reference records, and per-request evidence for each document. The viewer validates the file structure against the [inspection JSON Schema](prediction-dashboard/inspection.schema.json).
 
 ### File structure
 
@@ -23,7 +23,7 @@ InspectionDocument = {
   text_hash_mismatch?: boolean // Stored as true when text differs from the saved hash
   requests: ExtractionRequest[]
   prediction: JSONObject | null
-  has_reference: boolean      // Whether reference data was available, even if empty
+  reference: JSONObject | null
   comparison: ComparisonNode | null
 }
 
@@ -46,17 +46,20 @@ Evidence = {
 
 Path = (string | integer)[]    // Object keys and zero-based array indices
 
-ComparisonNode =
+ComparisonNode = (
   | { kind: "object", fields: { [name: string]: ComparisonNode } }
   | { kind: "array", items: ComparisonNode[] }
   | { kind: "alternatives", prediction: ComparisonNode, reference: ComparisonNode }
   | ComparisonLeaf
+) & {
+  prediction_path?: Path      // Present on an assessable prediction value
+  reference_path?: Path       // Present on an assessable reference value
+}
 
 ComparisonLeaf = {
   kind: "leaf"
   value: string | number | boolean | null
   status: "correct" | "missing-prediction" | "missing-reference" | "ungraded"
-  prediction_path?: Path
 }
 ```
 
@@ -68,13 +71,29 @@ All offsets count Unicode code points from zero, and end offsets are exclusive. 
 
 ### Prediction and reference
 
-`prediction` holds the saved `structured` object, or `null` when no final prediction was saved. `has_reference: true` includes documents with an empty reference, in which case present prediction values are marked `missing-reference`. If reference data is unavailable, values are `ungraded`. When both the prediction and reference are unavailable, the exporter writes `comparison: null`.
+`prediction` holds the saved `structured` object, or `null` when no final prediction was saved. `reference` holds the reference records loaded for the document, or `null` when unavailable. An empty reference is represented as `{}`, and present prediction values are marked `missing-reference`. If reference data is unavailable, values are `ungraded`. When both sources are unavailable, the exporter writes `comparison: null`.
 
-A leaf’s optional `prediction_path` points into the saved prediction. It uses the original array indices after list entries are aligned for display. The viewer checks that the path resolves to the leaf’s value.
+A scalar value or an empty list or object can carry `prediction_path`, `reference_path`, or both. Each path uses the original indices in its own source before list entries were aligned. The viewer checks each path against the value in that source.
 
 ### Saved request fields
 
 `reasoning` stores the saved request reasoning when available. `metadata` preserves extra saved fields such as `errors` and `backend_metadata`. For multi-request rows, the exporter reads aligned `*_list` columns at the request’s index and removes the `_list` suffix from the field name.
+
+## Ratings JSON format
+
+The browser downloads one record per rated value across the loaded inspection. The SHA-256 digest identifies the original inspection file bytes. A match has both targets in the same record, and each target path is relative to that document’s named source. Omitted values are unrated. A bulk action updates the records for the displayed values it covers.
+
+```typescript
+Ratings = {
+  version: 1
+  inspection_sha256: string
+  ratings: {
+    file_name: string
+    targets: { side: "prediction" | "reference", path: Path }[]
+    rating: "accepted" | "needs-correction"
+  }[]
+}
+```
 
 ## Regenerate the dashboard validator
 

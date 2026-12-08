@@ -1,5 +1,6 @@
 /** Read the inspection JSON contract and look up values in the extraction tree. */
 
+import { comparisonChildren } from "./comparison.mjs";
 import validateInspectionSchema, { inspectionVersion } from "./validate-inspection-schema.mjs";
 
 /**
@@ -36,24 +37,33 @@ function codePointLength(text) {
 }
 
 /**
- * Check that the comparison can display its leaf values and resolve saved prediction paths.
+ * Check that a path resolves to the value shown by a rateable comparison node.
+ * @param {Object} node Comparison value with an original path.
+ * @param {*} value Value resolved at that path.
+ * @returns {boolean} Whether the node and source show the same value.
+ */
+function matchesValue(node, value) {
+  if (node.kind === "leaf") return node.value === value;
+  if (node.kind === "object") {
+    return !Object.keys(node.fields).length && isRecord(value) && !Object.keys(value).length;
+  }
+  return node.kind === "array" && !node.items.length && Array.isArray(value) && !value.length;
+}
+
+/**
+ * Check that the comparison can display and resolve values from both sources.
  * @param {Object} node Schema-validated comparison subtree.
- * @param {Object | null} prediction Original saved prediction.
+ * @param {Object} entry Inspection document with the original prediction and reference.
  * @returns {boolean} Whether all leaf values are displayable and linked paths resolve to their values.
  */
-function comparisonMatchesPrediction(node, prediction) {
-  switch (node.kind) {
-    case "object":
-      return Object.values(node.fields).every((field) => comparisonMatchesPrediction(field, prediction));
-    case "array":
-      return node.items.every((item) => comparisonMatchesPrediction(item, prediction));
-    case "alternatives":
-      return comparisonMatchesPrediction(node.prediction, prediction) &&
-        comparisonMatchesPrediction(node.reference, prediction);
-    case "leaf":
-      return (typeof node.value !== "number" || Number.isFinite(node.value)) &&
-        (node.prediction_path === undefined || valueAtPath(prediction, node.prediction_path) === node.value);
+function comparisonMatchesSources(node, entry) {
+  for (const [source, path] of [["prediction", node.prediction_path], ["reference", node.reference_path]]) {
+    if (path !== undefined && (entry[source] === null || !matchesValue(node, valueAtPath(entry[source], path)))) {
+      return false;
+    }
   }
+  return (typeof node.value !== "number" || Number.isFinite(node.value)) &&
+    comparisonChildren(node).every((child) => comparisonMatchesSources(child, entry));
 }
 
 /**
@@ -72,7 +82,7 @@ export function readInspection(data) {
   }
 
   for (const entry of data.documents) {
-    if (entry.comparison !== null && !comparisonMatchesPrediction(entry.comparison, entry.prediction)) {
+    if (entry.comparison !== null && !comparisonMatchesSources(entry.comparison, entry)) {
       throw new Error(`Invalid comparison in ${entry.file_name}. Re-export the saved predictions.`);
     }
     const length = codePointLength(entry.text);

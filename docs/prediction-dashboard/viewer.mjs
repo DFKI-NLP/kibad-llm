@@ -1,5 +1,6 @@
 /** Load an inspection export and coordinate document and evidence selection. */
 
+import { createAssessment, inspectionFingerprint } from "./assessment.mjs";
 import { createComparisonPanel } from "./comparison-panel.mjs";
 import { evidenceButtons, renderEvidenceGroups } from "./details.mjs";
 import { documentEvidence, evidenceForValue, groupEvidenceByQuote } from "./document.mjs";
@@ -26,8 +27,11 @@ const source = byId("source");
 const sourceLegend = byId("source-legend");
 const detailPane = byId("detail-pane");
 const valueEvidence = byId("value-evidence");
+const assessmentSetting = byId("manual-assessment");
+const assessmentStatus = byId("assessment-status");
+const downloadRatings = byId("download-ratings");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
-const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence, refreshTooltip);
+const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence, refreshTooltip, showDraftStatus);
 const outlineSource = createSourceOutlines(source);
 let documents = [];
 let sourcePalette = new Map();
@@ -37,6 +41,19 @@ let highlights = [];
 let selectedHighlight;
 let selectedEvidence;
 let loadSequence = 0;
+let assessment;
+let ratingsFilename;
+
+/** Show a local draft error without interrupting assessment or download. */
+function showDraftStatus(saved) {
+  assessmentStatus.textContent = saved ? "" : "The browser could not save this draft. Download ratings to keep a copy.";
+}
+
+/** Show file-level assessment controls when manual assessment is enabled. */
+function showAssessmentOptions() {
+  downloadRatings.hidden = !assessmentSetting.checked || !assessment;
+  assessmentStatus.hidden = !assessmentSetting.checked;
+}
 
 /**
  * Show the documents the exporter skipped because source text was unavailable.
@@ -66,7 +83,7 @@ function showFieldColors() {
 /**
  * Open an inspection export and show validation or loading errors beside the file controls.
  * @param {string} label Uploaded filename or bundled example label.
- * @param {Function} read Asynchronous reader returning the parsed JSON.
+ * @param {Function} read Asynchronous reader returning the file bytes.
  */
 async function loadInspection(label, read) {
   const sequence = ++loadSequence;
@@ -74,19 +91,26 @@ async function loadInspection(label, read) {
   loadStatus.removeAttribute("data-error");
   loadStatus.textContent = `Loading ${label}…`;
   try {
-    const data = readInspection(await read());
+    const bytes = await read();
     if (sequence !== loadSequence) return;
+    const data = readInspection(JSON.parse(new TextDecoder().decode(bytes)));
     showSkipped(data.skipped);
     const count = data.documents.length;
     if (!count) {
       loadStatus.textContent = `${label} contains no reviewable documents.`;
       return;
     }
+    const fingerprint = await inspectionFingerprint(bytes);
+    if (sequence !== loadSequence) return;
     const palette = sourceFieldPalette(data.documents);
     for (const { property } of sourcePalette.values()) {
       workspace.style.removeProperty(property);
     }
     documents = data.documents;
+    assessment = fingerprint && createAssessment(documents, fingerprint);
+    ratingsFilename = `${label.replace(/\.json$/i, "")}-ratings.json`;
+    assessmentStatus.textContent = assessment ? "" : "Open the dashboard over HTTPS or localhost to use manual assessment.";
+    showAssessmentOptions();
     sourcePalette = palette;
     showFieldColors();
     documentSelect.replaceChildren(...documents.map((entry, index) => {
@@ -113,7 +137,8 @@ function showDocument() {
   const characters = Array.from(selectedDocument.text);
   valueEvidence.hidden = true;
   const evidenceItems = documentEvidence(selectedDocument);
-  comparison.render(selectedDocument, matchedEvidenceColors(evidenceItems, sourcePalette));
+  comparison.render(selectedDocument, matchedEvidenceColors(evidenceItems, sourcePalette),
+    assessmentSetting.checked ? assessment : undefined);
   evidence = evidenceItems.map((item) => ({
     ...item, comparisonStatus: comparison.statusForEvidence(item.key),
   }));
@@ -259,16 +284,31 @@ input.addEventListener("change", () => {
   const file = input.files[0];
   if (!file) return;
   input.value = "";
-  loadInspection(file.name, async () => JSON.parse(await file.text()));
+  loadInspection(file.name, () => file.arrayBuffer());
 });
 
 byId("load-example").addEventListener("click", () => {
   loadInspection("Example", async () => {
     const response = await fetch("./example.json");
     if (!response.ok) throw new Error(`The example returned HTTP ${response.status}.`);
-    return response.json();
+    return response.arrayBuffer();
   });
 });
 
 documentSelect.addEventListener("change", showDocument);
 fieldColorPicker.addEventListener("change", showFieldColors);
+
+assessmentSetting.addEventListener("change", () => {
+  showAssessmentOptions();
+  comparison.setAssessment(assessmentSetting.checked ? assessment : undefined);
+});
+
+downloadRatings.addEventListener("click", () => {
+  const json = JSON.stringify(assessment.toJSON(), null, 2);
+  const url = URL.createObjectURL(new Blob([`${json}\n`], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = ratingsFilename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+});

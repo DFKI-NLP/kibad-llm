@@ -129,12 +129,12 @@ test("rejects malformed optional request and evidence fields with a schema locat
 });
 
 test("accepts object records and distinguishes how missing records are represented", () => {
-  const document = { file_name: "source.pdf", text: "", prediction: null, has_reference: false, comparison: null, requests: [] };
+  const document = { file_name: "source.pdf", text: "", prediction: null, reference: null, comparison: null, requests: [] };
   const inspection = { version: 1, skipped: [], documents: [document] };
   assert.equal(readInspection(inspection), inspection);
 
   document.prediction = { habitat: ["forest"] };
-  document.has_reference = true;
+  document.reference = {};
   document.comparison = { kind: "object", fields: {} };
   assert.equal(readInspection(inspection), inspection);
 
@@ -143,20 +143,20 @@ test("accepts object records and distinguishes how missing records are represent
 
   document.prediction = null;
   document.comparison = null;
-  assert.throws(() => readInspection(inspection), /#\/documents\/0\/has_reference/);
-  document.has_reference = false;
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/reference/);
+  document.reference = null;
   assert.equal(readInspection(inspection), inspection);
 
-  for (const flag of [null, "true", 1]) {
-    document.has_reference = flag;
-    assert.throws(() => readInspection(inspection), /#\/documents\/0\/has_reference/);
+  for (const value of [true, [], "reference"]) {
+    document.reference = value;
+    assert.throws(() => readInspection(inspection), /#\/documents\/0\/reference/);
   }
-  delete document.has_reference;
-  assert.throws(() => readInspection(inspection), /#\/documents\/0\/has_reference.*Re-export/);
+  delete document.reference;
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/reference.*Re-export/);
 });
 
 test("accepts a source hash mismatch flag in version 1 inspection files", () => {
-  const document = { file_name: "source.pdf", text: "", prediction: null, has_reference: false, comparison: null, requests: [] };
+  const document = { file_name: "source.pdf", text: "", prediction: null, reference: null, comparison: null, requests: [] };
   const inspection = { version: 1, skipped: [], documents: [document] };
   assert.equal(readInspection(inspection), inspection);
   document.text_hash_mismatch = true;
@@ -165,11 +165,13 @@ test("accepts a source hash mismatch flag in version 1 inspection files", () => 
   assert.throws(() => readInspection(inspection), /#\/documents\/0\/text_hash_mismatch/);
 });
 
-test("requires a valid comparison and checks paths into the saved prediction", () => {
-  const leaf = { kind: "leaf", value: "pond", status: "correct", prediction_path: ["habitat", 1] };
+test("requires a valid comparison and checks paths into both sources", () => {
+  const leaf = {
+    kind: "leaf", value: "pond", status: "correct", prediction_path: ["habitat", 1], reference_path: ["habitat", 0],
+  };
   const document = {
     file_name: "source.pdf", text: "", prediction: { habitat: ["forest", "pond"] },
-    has_reference: true, requests: [],
+    reference: { habitat: ["pond"] }, requests: [],
   };
   const inspection = { version: 1, skipped: [], documents: [document] };
   assert.throws(() => readInspection(inspection), /#\/documents\/0\/comparison/);
@@ -180,6 +182,12 @@ test("requires a valid comparison and checks paths into the saved prediction", (
   leaf.prediction_path = ["habitat", 0];
   assert.throws(() => readInspection(inspection), /Invalid comparison/);
   leaf.prediction_path = ["habitat", 1];
+  leaf.reference_path = ["habitat", 1];
+  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+  leaf.reference_path = ["habitat", 0];
+  document.reference = null;
+  assert.throws(() => readInspection(inspection), /Invalid comparison/);
+  document.reference = { habitat: ["pond"] };
   leaf.status = "unknown";
   assert.throws(() => readInspection(inspection), /#\/documents\/0\/comparison/);
 });
@@ -189,7 +197,7 @@ test("validates request boundaries in code points rather than UTF-16 code units"
   const inspection = {
     version: 1,
     skipped: [],
-    documents: [{ file_name: "source.pdf", text: "🪲x", prediction: null, has_reference: false, comparison: null, requests: [request] }],
+    documents: [{ file_name: "source.pdf", text: "🪲x", prediction: null, reference: null, comparison: null, requests: [request] }],
   };
   assert.equal(readInspection(inspection), inspection);
   request.end = 3;
@@ -199,7 +207,7 @@ test("validates request boundaries in code points rather than UTF-16 code units"
 test("accepts optional request metadata and validates its object shape", () => {
   const request = { start: 0, end: 0, extraction: null, evidence: [] };
   const inspection = { version: 1, skipped: [], documents: [
-    { file_name: "empty.pdf", text: "", prediction: null, has_reference: false, comparison: null, requests: [request] },
+    { file_name: "empty.pdf", text: "", prediction: null, reference: null, comparison: null, requests: [request] },
   ] };
   assert.equal(readInspection(inspection), inspection);
   request.metadata = { future_field: [true, null] };

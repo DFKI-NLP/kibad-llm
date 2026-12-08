@@ -44,6 +44,13 @@ def test_pairs_reordered_values_once_and_preserves_prediction_indices():
         ["habitat", 3],
         None,
     ]
+    assert [item.get("reference_path") for item in items] == [
+        ["habitat", 2],
+        ["habitat", 0],
+        None,
+        None,
+        ["habitat", 1],
+    ]
 
 
 def test_distinguishes_unavailable_reference_empty_reference_and_absent_prediction():
@@ -129,7 +136,12 @@ def test_aligns_exact_and_differing_wald_trends():
             "status": "missing-reference",
             "prediction_path": ["organism_trends", 0, "Trend"],
         },
-        "reference": {"kind": "leaf", "value": "stable", "status": "missing-prediction"},
+        "reference": {
+            "kind": "leaf",
+            "value": "stable",
+            "status": "missing-prediction",
+            "reference_path": ["organism_trends", 1, "Trend"],
+        },
     }
     assert _leaves(items[1])[-1] == ("increase", "correct")
 
@@ -147,3 +159,24 @@ def test_aligns_ecosystem_terms_and_keeps_conflicting_json_types_separate():
         (True, "missing-reference"),
         (1, "missing-prediction"),
     ]
+
+
+def test_preserves_paths_for_displayed_nulls_and_empty_collections():
+    """Keep actual empty values addressable on the side where they are present."""
+    view = build_comparison(
+        {"empty": [], "no_value": None, "prediction_only": {}},
+        {"empty": [], "no_value": None, "reference_only": {}},
+    )["fields"]
+    assert view["empty"] == {
+        "kind": "array",
+        "items": [],
+        "prediction_path": ["empty"],
+        "reference_path": ["empty"],
+    }
+    assert (
+        view["no_value"]["prediction_path"] == view["no_value"]["reference_path"] == ["no_value"]
+    )
+    assert view["prediction_only"]["prediction_path"] == ["prediction_only"]
+    assert "reference_path" not in view["prediction_only"]
+    assert view["reference_only"]["reference_path"] == ["reference_only"]
+    assert "prediction_path" not in view["reference_only"]

@@ -1,5 +1,6 @@
 /** Render the combined prediction and reference view. */
 
+import { createAssessmentControls } from "./assessment-controls.mjs";
 import { comparisonStatuses, filterComparison } from "./comparison.mjs";
 import { evidenceValueKey } from "./document.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
@@ -11,7 +12,7 @@ import { revealJumpTarget } from "./navigation.mjs";
  * @returns {HTMLElement} The value with its comparison status and evidence link when available.
  */
 function renderLeaf(node, linkPrediction) {
-  const predicted = node.prediction_path !== undefined;
+  const predicted = node.prediction_path !== undefined && node.value !== null;
   const status = comparisonStatuses[node.status];
   const leaf = document.createElement(predicted ? "button" : "span");
   const type = node.value === null ? "null" : typeof node.value;
@@ -48,23 +49,28 @@ function renderLeaf(node, linkPrediction) {
  * @param {DocumentFragment} container Destination for the rendered nodes.
  * @param {Object} node Subtree to render.
  * @param {Function} linkPrediction Callback used to link prediction buttons to evidence.
+ * @param {Object | undefined} ratings Controls for the currently displayed tree.
+ * @param {string} [name] Field or entry name for rating labels.
  * @param {number} [depth=0] Current indentation level.
  */
-function appendComparison(container, node, linkPrediction, depth = 0) {
+function appendComparison(container, node, linkPrediction, ratings, name = "Prediction review", depth = 0) {
   if (node.kind === "leaf") {
     container.append(renderLeaf(node, linkPrediction));
+    ratings?.append(container, node, name);
     return;
   }
   if (node.kind === "alternatives") {
-    appendComparison(container, node.prediction, linkPrediction, depth);
+    appendComparison(container, node.prediction, linkPrediction, ratings, `${name} (prediction)`, depth);
     container.append(" | ");
-    appendComparison(container, node.reference, linkPrediction, depth);
+    appendComparison(container, node.reference, linkPrediction, ratings, `${name} (reference)`, depth);
     return;
   }
 
   const object = node.kind === "object";
   const values = object ? Object.entries(node.fields) : node.items.entries();
+  const empty = object ? values.length === 0 : node.items.length === 0;
   container.append(object ? "{" : "[");
+  if (!empty) ratings?.append(container, node, name);
   let separator = "";
   for (const [key, child] of values) {
     container.append(separator, "\n", "  ".repeat(depth + 1));
@@ -74,11 +80,13 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
       property.textContent = JSON.stringify(key);
       container.append(property, ": ");
     }
-    appendComparison(container, child, linkPrediction, depth + 1);
+    const childName = object ? key : `item ${key + 1} in ${name}`;
+    appendComparison(container, child, linkPrediction, ratings, childName, depth + 1);
     separator = ",";
   }
   if (separator) container.append("\n", "  ".repeat(depth));
   container.append(object ? "}" : "]");
+  if (empty) ratings?.append(container, node, name);
 }
 
 /**
@@ -86,9 +94,10 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
  * @param {HTMLElement} panel Comparison panel with its filters and result container.
  * @param {Function} onSelectValue Show the selected leaf's evidence or clear the evidence list.
  * @param {Function} refreshTooltip Reposition or dismiss the active tooltip after values are replaced.
+ * @param {Function} onSaveRating Report whether a rating change was saved locally.
  * @returns {Object} Functions for rendering, revealing, and checking the status of linked values.
  */
-export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
+export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSaveRating) {
   const filters = panel.querySelector(".comparison-filters");
   const filterButtons = filters.querySelectorAll("button");
   const unavailable = panel.querySelector("#comparison-unavailable");
@@ -100,6 +109,8 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
   let prediction;
   let comparison;
   let selected;
+  let assessment;
+  let activeFilter;
 
   /**
    * Update the selected value and its evidence list.
@@ -131,8 +142,12 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
   /**
    * Rebuild the displayed comparison and its jump targets for a filter.
    * @param {string} status A comparison status or `all`.
+   * @param {boolean} [resetScroll=true] Reset the comparison's scroll position.
    */
-  function showFilter(status) {
+  function showFilter(status, resetScroll = true) {
+    activeFilter = status;
+    const top = resetScroll ? 0 : output.scrollTop;
+    const left = resetScroll ? 0 : output.scrollLeft;
     for (const button of filterButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.comparisonFilter === status));
     }
@@ -141,6 +156,7 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
     const view = status === "all" || !comparison ? comparison : filterComparison(comparison, status);
     if (view) {
       const content = document.createDocumentFragment();
+      const ratingControls = assessment && createAssessmentControls(view, assessment, onSaveRating);
       appendComparison(content, view, (button, leaf) => {
         const key = evidenceValueKey(prediction, leaf.prediction_path, leaf.value);
         if (status === "all" && key !== undefined && !leavesByEvidenceKey.has(key)) {
@@ -154,15 +170,16 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
         }
         button.addEventListener("click", () => selectValue(target, true));
         return evidenceColors.get(key);
-      });
+      }, ratingControls);
       output.replaceChildren(content);
+      ratingControls?.refresh();
     } else {
       output.textContent = comparison ? "No values match this filter." : "No prediction was saved.";
     }
     hint.hidden = targets.size === 0;
     if (selected && !output.contains(selected.button)) selectValue(undefined, false);
-    output.scrollTop = 0;
-    output.scrollLeft = 0;
+    output.scrollTop = top;
+    output.scrollLeft = left;
     refreshTooltip();
   }
 
@@ -170,16 +187,24 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
    * Refresh the comparison and its jump targets for this document.
    * @param {Object} documentData Inspection document with the saved prediction and comparison.
    * @param {Map<string, string>} colorsByEvidenceKey Field color for each value linked to a source span.
+   * @param {Object | undefined} ratings Active assessment, if enabled.
    */
-  function render(documentData, colorsByEvidenceKey) {
+  function render(documentData, colorsByEvidenceKey, ratings) {
     prediction = documentData.prediction;
     comparison = documentData.comparison;
+    assessment = ratings;
     evidenceColors = colorsByEvidenceKey;
     selected = undefined;
-    const hasReference = documentData.has_reference;
+    const hasReference = documentData.reference !== null;
     filters.hidden = !hasReference;
     unavailable.hidden = hasReference;
     showFilter("all");
+  }
+
+  /** Show or hide rating controls while retaining the current comparison filter. */
+  function setAssessment(ratings) {
+    assessment = ratings;
+    showFilter(activeFilter, false);
   }
 
   for (const button of filterButtons) {
@@ -197,5 +222,5 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
     return leavesByEvidenceKey.get(key)?.status;
   }
 
-  return { render, reveal, statusForEvidence };
+  return { render, reveal, setAssessment, statusForEvidence };
 }

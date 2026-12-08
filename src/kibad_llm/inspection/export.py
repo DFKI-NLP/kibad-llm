@@ -235,7 +235,7 @@ def prepare_inspection(
             "file_name": filename,
             "text": text,
             "prediction": prediction,
-            "has_reference": reference is not None,
+            "reference": reference_fields,
             "requests": requests,
             "comparison": build_comparison(prediction, reference_fields),
         }

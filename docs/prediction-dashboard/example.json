@@ -25,7 +25,17 @@
           "genetic diversity"
         ]
       },
-      "has_reference": true,
+      "reference": {
+        "habitat": [
+          "open water",
+          "pond margin"
+        ],
+        "taxa": [
+          {
+            "german_name": "Wasserkäfer"
+          }
+        ]
+      },
       "requests": [
         {
           "start": 0,
@@ -147,12 +157,20 @@
                 "prediction_path": [
                   "habitat",
                   0
+                ],
+                "reference_path": [
+                  "habitat",
+                  1
                 ]
               },
               {
                 "kind": "leaf",
                 "value": "open water",
-                "status": "missing-prediction"
+                "status": "missing-prediction",
+                "reference_path": [
+                  "habitat",
+                  0
+                ]
               }
             ]
           },
@@ -197,6 +215,11 @@
                     "value": "Wasserkäfer",
                     "status": "correct",
                     "prediction_path": [
+                      "taxa",
+                      0,
+                      "german_name"
+                    ],
+                    "reference_path": [
                       "taxa",
                       0,
                       "german_name"
@@ -252,7 +275,7 @@
           }
         ]
       },
-      "has_reference": false,
+      "reference": null,
       "requests": [
         {
           "start": 0,
@@ -463,7 +486,7 @@
           }
         ]
       },
-      "has_reference": false,
+      "reference": null,
       "requests": [
         {
           "start": 0,

@@ -243,6 +243,39 @@ pre {
   color: var(--muted);
 }
 
+.rating-controls {
+  display: inline-flex;
+  gap: .1rem;
+  margin-inline-start: .35rem;
+  vertical-align: middle;
+}
+
+.rating-controls button {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0 .1rem;
+  border-color: transparent;
+  background: transparent;
+  filter: grayscale(1);
+}
+
+.rating-controls button:hover,
+.rating-controls button:focus-visible {
+  border-color: var(--focus);
+}
+
+.rating-controls:not([data-summarized]) button[aria-pressed="true"] {
+  border-color: var(--focus);
+  background: #dcebe6;
+  filter: none;
+}
+
+@media (hover: hover) {
+  .rating-controls[data-summarized]:not(:hover, :focus-within) {
+    opacity: 0;
+  }
+}
+
 .comparison-value {
   border: 2px solid;
   border-radius: .2em;

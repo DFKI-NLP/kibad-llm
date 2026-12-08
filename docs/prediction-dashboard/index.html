@@ -18,8 +18,10 @@
         <input type="file" id="inspection-file" accept=".json,application/json" hidden>
         <button id="upload-file" type="button">Upload file</button>
         <button id="load-example" type="button">Load example</button>
+        <button id="download-ratings" type="button" hidden>Download ratings</button>
       </div>
       <p id="load-status" role="status"></p>
+      <p id="assessment-status" role="status" hidden></p>
       <details id="skipped-summary" hidden>
         <summary id="skipped-count"></summary>
         <ul id="skipped-files"></ul>
@@ -47,6 +49,10 @@
         <label class="checkbox-setting">
           <input type="checkbox" id="show-tooltips" checked>
           Show tooltips
+        </label>
+        <label class="checkbox-setting">
+          <input type="checkbox" id="manual-assessment" autocomplete="off">
+          Manual assessment
         </label>
       </div>
 

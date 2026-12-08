@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Prediction dashboard inspection export",
-  "description": "Saved predictions, source Markdown, and evidence for the Prediction dashboard.",
+  "description": "Saved predictions, references, source Markdown, and evidence for the Prediction dashboard.",
   "type": "object",
   "required": ["version", "skipped", "documents"],
   "properties": {
@@ -16,16 +16,16 @@
   "$defs": {
     "document": {
       "type": "object",
-      "required": ["file_name", "text", "requests", "prediction", "has_reference", "comparison"],
+      "required": ["file_name", "text", "requests", "prediction", "reference", "comparison"],
       "properties": {
         "file_name": { "type": "string" },
         "text": { "type": "string" },
         "text_hash_mismatch": { "type": "boolean" },
         "requests": { "type": "array", "items": { "$ref": "#/$defs/request" } },
         "prediction": { "type": ["object", "null"] },
-        "has_reference": {
-          "description": "Whether a reference was available, including an empty reference.",
-          "type": "boolean"
+        "reference": {
+          "description": "Reference records, or null if unavailable.",
+          "type": ["object", "null"]
         },
         "comparison": {
           "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/comparison" }]
@@ -35,7 +35,7 @@
       "then": {
         "properties": {
           "prediction": { "type": "null" },
-          "has_reference": { "const": false }
+          "reference": { "type": "null" }
         }
       }
     },
@@ -84,6 +84,10 @@
     "comparison": {
       "type": "object",
       "required": ["kind"],
+      "properties": {
+        "prediction_path": { "$ref": "#/$defs/path" },
+        "reference_path": { "$ref": "#/$defs/path" }
+      },
       "oneOf": [
         {
           "required": ["fields"],
@@ -115,8 +119,7 @@
           "properties": {
             "kind": { "const": "leaf" },
             "value": { "type": ["string", "number", "boolean", "null"] },
-            "status": { "enum": ["correct", "missing-prediction", "missing-reference", "ungraded"] },
-            "prediction_path": { "$ref": "#/$defs/path" }
+            "status": { "enum": ["correct", "missing-prediction", "missing-reference", "ungraded"] }
           }
         }
       ]

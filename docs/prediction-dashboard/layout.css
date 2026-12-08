@@ -125,6 +125,7 @@ button:hover {
 }
 
 #load-status,
+#assessment-status,
 #source-status,
 #evidence-status {
   color: var(--muted);
@@ -138,7 +139,8 @@ button:hover {
   overflow-wrap: anywhere;
 }
 
-#load-status:empty {
+#load-status:empty,
+#assessment-status:empty {
   display: none;
 }
 

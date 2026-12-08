@@ -1,5 +1,5 @@
 // Generated from inspection.schema.json by scripts/build_inspection_validator.cjs.
-// Schema SHA-256: 1f208e99e71721239dab3696e607799db450a03cf048d465cd5cba12ea99e336
+// Schema SHA-256: 6273ab8fd87783a780ca2dd267bcd6d87f595a2bed7920e0d07f631a3b93eddb
 
 /*
 The MIT License (MIT)
@@ -223,6 +223,26 @@ const ref6 = function validate(data) {
     validate.errors = [{ keywordLocation: "#/required", instanceLocation: "#/kind" }]
     return false
   }
+  if ("prediction_path" in data && hasOwn(data, "prediction_path")) {
+    const err6 = validate.errors
+    const res6 = ref5(data.prediction_path)
+    const suberr6 = ref5.errors
+    validate.errors = err6
+    if (!res6) {
+      validate.errors = [errorMerge(suberr6[0], "#/properties/prediction_path/$ref", "#/prediction_path")]
+      return false
+    }
+  }
+  if ("reference_path" in data && hasOwn(data, "reference_path")) {
+    const err7 = validate.errors
+    const res7 = ref5(data.reference_path)
+    const suberr7 = ref5.errors
+    validate.errors = err7
+    if (!res7) {
+      validate.errors = [errorMerge(suberr7[0], "#/properties/reference_path/$ref", "#/reference_path")]
+      return false
+    }
+  }
   let passes0 = 0
   const sub2 = (() => {
     if (!("fields" in data && hasOwn(data, "fields"))) return false
@@ -230,11 +250,11 @@ const ref6 = function validate(data) {
     if (!(typeof data.fields === "object" && data.fields && !Array.isArray(data.fields))) return false
     for (const key0 of Object.keys(data.fields)) {
       if (data.fields[key0] !== undefined) {
-        const err6 = validate.errors
-        const res6 = validate(data.fields[key0])
-        const suberr6 = validate.errors
-        validate.errors = err6
-        if (!res6) return false
+        const err8 = validate.errors
+        const res8 = validate(data.fields[key0])
+        const suberr8 = validate.errors
+        validate.errors = err8
+        if (!res8) return false
       }
     }
     return true
@@ -246,11 +266,11 @@ const ref6 = function validate(data) {
     if (!Array.isArray(data.items)) return false
     for (let p = 0; p < data.items.length; p++) {
       if (p in data.items && hasOwn(data.items, p)) {
-        const err7 = validate.errors
-        const res7 = validate(data.items[p])
-        const suberr7 = validate.errors
-        validate.errors = err7
-        if (!res7) return false
+        const err9 = validate.errors
+        const res9 = validate(data.items[p])
+        const suberr9 = validate.errors
+        validate.errors = err9
+        if (!res9) return false
       }
     }
     return true
@@ -260,16 +280,16 @@ const ref6 = function validate(data) {
     if (!("prediction" in data && hasOwn(data, "prediction"))) return false
     if (!("reference" in data && hasOwn(data, "reference"))) return false
     if (!(data.kind === "alternatives")) return false
-    const err8 = validate.errors
-    const res8 = validate(data.prediction)
-    const suberr8 = validate.errors
-    validate.errors = err8
-    if (!res8) return false
-    const err9 = validate.errors
-    const res9 = validate(data.reference)
-    const suberr9 = validate.errors
-    validate.errors = err9
-    if (!res9) return false
+    const err10 = validate.errors
+    const res10 = validate(data.prediction)
+    const suberr10 = validate.errors
+    validate.errors = err10
+    if (!res10) return false
+    const err11 = validate.errors
+    const res11 = validate(data.reference)
+    const suberr11 = validate.errors
+    validate.errors = err11
+    if (!res11) return false
     return true
   })()
   if (sub4) passes0++
@@ -279,13 +299,6 @@ const ref6 = function validate(data) {
     if (!(data.kind === "leaf")) return false
     if (!(typeof data.value === "string" || typeof data.value === "number" || typeof data.value === "boolean" || data.value === null)) return false
     if (!(data.status === "correct" || data.status === "missing-prediction" || data.status === "missing-reference" || data.status === "ungraded")) return false
-    if ("prediction_path" in data && hasOwn(data, "prediction_path")) {
-      const err10 = validate.errors
-      const res10 = ref5(data.prediction_path)
-      const suberr10 = ref5.errors
-      validate.errors = err10
-      if (!res10) return false
-    }
     return true
   })()
   if (sub5) passes0++
@@ -317,8 +330,8 @@ const ref1 = function validate(data) {
     validate.errors = [{ keywordLocation: "#/required", instanceLocation: "#/prediction" }]
     return false
   }
-  if (!("has_reference" in data && hasOwn(data, "has_reference"))) {
-    validate.errors = [{ keywordLocation: "#/required", instanceLocation: "#/has_reference" }]
+  if (!("reference" in data && hasOwn(data, "reference"))) {
+    validate.errors = [{ keywordLocation: "#/required", instanceLocation: "#/reference" }]
     return false
   }
   if (!("comparison" in data && hasOwn(data, "comparison"))) {
@@ -359,8 +372,8 @@ const ref1 = function validate(data) {
     validate.errors = [{ keywordLocation: "#/properties/prediction/type", instanceLocation: "#/prediction" }]
     return false
   }
-  if (!(typeof data.has_reference === "boolean")) {
-    validate.errors = [{ keywordLocation: "#/properties/has_reference/type", instanceLocation: "#/has_reference" }]
+  if (!(typeof data.reference === "object" && data.reference && !Array.isArray(data.reference) || data.reference === null)) {
+    validate.errors = [{ keywordLocation: "#/properties/reference/type", instanceLocation: "#/reference" }]
     return false
   }
   const sub0 = (() => {
@@ -368,11 +381,11 @@ const ref1 = function validate(data) {
     return true
   })()
   const sub1 = (() => {
-    const err11 = validate.errors
-    const res11 = ref6(data.comparison)
-    const suberr11 = ref6.errors
-    validate.errors = err11
-    if (!res11) return false
+    const err12 = validate.errors
+    const res12 = ref6(data.comparison)
+    const suberr12 = ref6.errors
+    validate.errors = err12
+    if (!res12) return false
     return true
   })()
   if (!(sub0 || sub1)) {
@@ -388,8 +401,8 @@ const ref1 = function validate(data) {
       validate.errors = [{ keywordLocation: "#/then/properties/prediction/type", instanceLocation: "#/prediction" }]
       return false
     }
-    if (!(data.has_reference === false)) {
-      validate.errors = [{ keywordLocation: "#/then/properties/has_reference/const", instanceLocation: "#/has_reference" }]
+    if (!(data.reference === null)) {
+      validate.errors = [{ keywordLocation: "#/then/properties/reference/type", instanceLocation: "#/reference" }]
       return false
     }
   }
@@ -435,12 +448,12 @@ const ref0 = function validate(data) {
   }
   for (let j = 0; j < data.documents.length; j++) {
     if (j in data.documents && hasOwn(data.documents, j)) {
-      const err12 = validate.errors
-      const res12 = ref1(data.documents[j])
-      const suberr12 = ref1.errors
-      validate.errors = err12
-      if (!res12) {
-        validate.errors = [errorMerge(suberr12[0], "#/properties/documents/items/$ref", "#/documents/"+j)]
+      const err13 = validate.errors
+      const res13 = ref1(data.documents[j])
+      const suberr13 = ref1.errors
+      validate.errors = err13
+      if (!res13) {
+        validate.errors = [errorMerge(suberr13[0], "#/properties/documents/items/$ref", "#/documents/"+j)]
         return false
       }
     }

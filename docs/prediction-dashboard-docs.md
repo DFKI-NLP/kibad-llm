@@ -12,6 +12,14 @@ Under **Field colors**, choose **Light** for light fills with dark text, **Dark*
 
 With **Show tooltips** enabled, hover or focus a source highlight to preview its linked fields and any overlap. Comparison values with a border have a tooltip that names their status. Evidence entries show saved confidence, comparison status, and missing source matches directly in the list. **Request totals** and **Saved reasoning** show available usage, errors, and reasoning for the document.
 
+## Assess predictions and references
+
+Turn on **Manual assessment** next to **Show tooltips**. In **Prediction review**, use 👍 to accept a value or 👎 to mark it as needing correction. Judge it against the source document and the extraction task. Select the same thumb again to clear the rating. A value shared by the prediction and reference receives one rating for both. When the two values differ, rate each displayed alternative independently.
+
+The thumbs next to an opening bracket or brace rate all values shown inside it under the current comparison filter. A shared rating is shown at the highest object or list where every displayed value has that rating. Hover or focus the controls for a child to edit it directly.
+
+Choose **Download ratings** under **Open inspection JSON** to export ratings across all documents in the loaded file. The browser saves a draft for that exact inspection file, which you can reopen to continue. Keep the inspection JSON with the downloaded ratings to resolve the original values and paths.
+
 ## Export a prediction file
 
 From a `kibad-llm` checkout with its Python dependencies installed, run:

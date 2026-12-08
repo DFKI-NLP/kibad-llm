@@ -9,6 +9,7 @@ _RECORD_IDENTITIES = {
     "taxa": (("scientific_name",), ("german_name",)),
     "organism_trends": ((*_TREND_IDENTITY, "Trend"), _TREND_IDENTITY),
 }
+_Path = tuple[str | int, ...]
 
 
 def _record_key(value: Any, *, normalize: bool = True) -> Hashable:
@@ -80,7 +81,7 @@ def _positions_by_key(
 
 def _align_items(
     prediction: list[Any], reference: list[Any], field: str | int | None
-) -> list[tuple[Any, Any]]:
+) -> list[tuple[int | None, int | None]]:
     """Pair equal entries first, then use unambiguous record identities.
 
     Args:
@@ -89,11 +90,12 @@ def _align_items(
         field: The list's enclosing key or index, if present.
 
     Returns:
-        Pairs in prediction order followed by reference-only entries, with `None` for an absent side.
+        Pairs of original indices in prediction order, followed by reference-only entries.
+        An absent side has index `None`.
     """
     left = dict(enumerate(prediction))
     right = dict(enumerate(reference))
-    matched: dict[int, Any] = {}
+    matched: dict[int, int] = {}
 
     def match(key_for: Callable[[Any], Hashable | None], *, unique: bool) -> None:
         """Pair remaining entries with the same key and consume both matches.
@@ -110,7 +112,8 @@ def _align_items(
             if unique and (len(predicted) != 1 or len(expected) != 1):
                 continue
             for prediction_index, reference_index in zip(predicted, expected):
-                matched[prediction_index] = right.pop(reference_index)
+                matched[prediction_index] = reference_index
+                del right[reference_index]
                 del left[prediction_index]
 
     match(_record_key, unique=False)
@@ -118,14 +121,22 @@ def _align_items(
         for fields in _RECORD_IDENTITIES.get(field, ()):
             match(lambda value: _identity_key(value, fields), unique=True)
 
-    # Keep prediction indices and append reference-only entries.
-    return [(value, matched.get(index)) for index, value in enumerate(prediction)] + [
-        (None, value) for value in right.values()
+    return [(index, matched.get(index)) for index in range(len(prediction))] + [
+        (None, index) for index in right
     ]
 
 
+def _child_path(path: _Path | None, key: str | int | None) -> _Path | None:
+    """Extend the original path when both the parent and child are present."""
+    return (*path, key) if path is not None and key is not None else None
+
+
 def _compare(
-    prediction: Any, reference: Any, has_reference: bool, path: tuple[str | int, ...]
+    prediction: Any,
+    reference: Any,
+    has_reference: bool,
+    prediction_path: _Path | None,
+    reference_path: _Path | None,
 ) -> dict[str, Any]:
     """Align the children at one location or assign a status to its leaf.
 
@@ -133,33 +144,54 @@ def _compare(
         prediction: Saved value at this location, or `None` if absent.
         reference: Aligned reference value, or `None` if absent.
         has_reference: Whether a reference was available for the document.
-        path: Object keys and array indices from the root to this location.
+        prediction_path: Original path on the prediction side, or None if absent.
+        reference_path: Original path on the reference side, or None if absent.
 
     Returns:
         A comparison node with child nodes or a leaf value and status.
     """
     value = prediction if prediction is not None else reference
     missing_side = prediction is None or reference is None
+    paths = {
+        key: list(path)
+        for key, path, source in (
+            ("prediction_path", prediction_path, prediction),
+            ("reference_path", reference_path, reference),
+        )
+        if path is not None and (source is not None or value is None)
+    }
+
     if isinstance(value, list) and (missing_side or isinstance(reference, list)):
-        pairs = _align_items(prediction or [], reference or [], path[-1] if path else None)
-        return {
-            "kind": "array",
-            "items": [
-                _compare(left, right, has_reference, (*path, index))
-                for index, (left, right) in enumerate(pairs)
-            ],
-        }
+        left_items: list[Any] = prediction or []
+        right_items: list[Any] = reference or []
+        path = prediction_path or reference_path
+        pairs = _align_items(left_items, right_items, path[-1] if path else None)
+        items = [
+            _compare(
+                left_items[left_index] if left_index is not None else None,
+                right_items[right_index] if right_index is not None else None,
+                has_reference,
+                _child_path(prediction_path, left_index),
+                _child_path(reference_path, right_index),
+            )
+            for left_index, right_index in pairs
+        ]
+        return {"kind": "array", "items": items, **({} if items else paths)}
 
     if isinstance(value, dict) and (missing_side or isinstance(reference, dict)):
         left: dict[str, Any] = prediction or {}
         right: dict[str, Any] = reference or {}
-        return {
-            "kind": "object",
-            "fields": {
-                key: _compare(left.get(key), right.get(key), has_reference, (*path, key))
-                for key in dict.fromkeys((*left, *right))
-            },
+        fields = {
+            key: _compare(
+                left.get(key),
+                right.get(key),
+                has_reference,
+                _child_path(prediction_path, key if key in left else None),
+                _child_path(reference_path, key if key in right else None),
+            )
+            for key in dict.fromkeys((*left, *right))
         }
+        return {"kind": "object", "fields": fields, **({} if fields else paths)}
 
     if (
         prediction is not None
@@ -168,8 +200,8 @@ def _compare(
     ):
         return {
             "kind": "alternatives",
-            "prediction": _compare(prediction, None, has_reference, path),
-            "reference": _compare(None, reference, has_reference, path),
+            "prediction": _compare(prediction, None, has_reference, prediction_path, None),
+            "reference": _compare(None, reference, has_reference, None, reference_path),
         }
 
     status = "ungraded"
@@ -180,16 +212,13 @@ def _compare(
             status = "missing-reference"
         else:
             status = "correct"
-    leaf = {"kind": "leaf", "value": value, "status": status}
-    if prediction is not None:
-        leaf["prediction_path"] = list(path)
-    return leaf
+    return {"kind": "leaf", "value": value, "status": status, **paths}
 
 
 def build_comparison(
     prediction: dict[str, Any] | None, reference: dict[str, Any] | None
 ) -> dict[str, Any] | None:
-    """Build the review tree, preserving paths into the saved prediction.
+    """Build the review tree, preserving paths into both original sources.
 
     Args:
         prediction: Saved prediction, or None when no final prediction is available.
@@ -200,4 +229,10 @@ def build_comparison(
     """
     if prediction is None and reference is None:
         return None
-    return _compare(prediction, reference, reference is not None, ())
+    return _compare(
+        prediction,
+        reference,
+        reference is not None,
+        () if prediction is not None else None,
+        () if reference is not None else None,
+    )
