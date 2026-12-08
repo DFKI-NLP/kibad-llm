@@ -219,7 +219,7 @@ function showLinkedEvidence(items) {
   const section = byId("linked-evidence");
   section.hidden = !groups.size;
   byId("linked-evidence-heading").textContent = selectedHighlight
-    ? `Evidence at this highlight (${groups.size})` : "Selected evidence";
+    ? `Evidence at this selection (${groups.size})` : "Selected evidence";
   renderEvidenceGroups(byId("linked-evidence-options"), evidence, groups, selectEvidence);
 }
 
