@@ -20,10 +20,6 @@
   color: var(--ink);
 }
 
-#workspace[data-field-colors="none"] :is(.field-color, #source-legend:not(:has([data-many-quotes]))) {
-  display: none;
-}
-
 pre {
   margin: 0;
   padding: .8rem;
@@ -64,7 +60,7 @@ pre {
 }
 
 #source-legend li {
-  background: var(--highlight, transparent);
+  background: var(--source-field-fill, var(--highlight, transparent));
   border-radius: .2rem;
   padding: 0 .3em;
   overflow-wrap: anywhere;

@@ -87,7 +87,7 @@ function createHighlight({ text, items }, evidence, { overlap, striped, backgrou
 }
 
 /**
- * Show the field colors and the stripe label when the source uses it.
+ * List the source evidence fields and include a stripe label when needed.
  * @param {HTMLElement} legend Destination list.
  * @param {Set<string>} fields Keys for fields represented in this source.
  * @param {Map} palette Shared field labels and colors.
@@ -97,7 +97,6 @@ function renderLegend(legend, fields, palette, striped) {
   const entries = [...fields].sort().map((key) => {
     const { label, color } = palette.get(key);
     const item = document.createElement("li");
-    item.className = "field-color";
     item.textContent = label;
     item.style.setProperty("--highlight", color);
     return item;
