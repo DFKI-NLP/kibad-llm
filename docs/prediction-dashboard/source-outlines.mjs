@@ -6,8 +6,14 @@
  * @returns {Object[]} Combined viewport bounds for each line.
  */
 function lineRects(marks) {
-  const rectangles = marks.flatMap((mark) => [...mark.getClientRects()])
-    .sort((a, b) => a.top - b.top || a.left - b.left);
+  const rectangles = marks.flatMap((mark) => {
+    const { paddingBottom, borderBottomWidth } = getComputedStyle(mark);
+    const underlineSpace = parseFloat(paddingBottom) + parseFloat(borderBottomWidth);
+    // Measure the filled area so the outline has the same gap below as above.
+    return [...mark.getClientRects()].map(({ top, bottom, left, right }) => ({
+      top, bottom: bottom - underlineSpace, left, right,
+    }));
+  }).sort((a, b) => a.top - b.top || a.left - b.left);
   const lines = [];
   for (const { top, bottom, left, right } of rectangles) {
     if (left === right) continue;
@@ -23,7 +29,7 @@ function lineRects(marks) {
 }
 
 /**
- * Draw an outline for each occurrence, with a border on each wrapped line.
+ * Replace selected occurrences' underlines with an outline on each wrapped line.
  * @param {HTMLElement} source Scrollable source Markdown pane.
  * @returns {Function} Update the outlined groups of marks, or clear them with an empty list.
  */
@@ -51,7 +57,7 @@ export function createSourceOutlines(source) {
         outline.style.left = `${left - originX}px`;
         outline.style.width = `${right - left}px`;
         outline.style.height = `${bottom - top}px`;
-        outline.style.outlineOffset = `${Math.min(index, 2) * 2}px`;
+        outline.style.setProperty("--source-outline-offset", `${2 + Math.min(index, 2) * 2}px`);
         fragment.append(outline);
       }
     });
@@ -65,7 +71,9 @@ export function createSourceOutlines(source) {
    * @param {HTMLElement[][]} occurrences Groups of marks, one per occurrence.
    */
   return function showOutlines(occurrences) {
+    for (const mark of groups.flat()) mark.removeAttribute("data-outlined");
     groups = occurrences;
+    for (const mark of groups.flat()) mark.setAttribute("data-outlined", "");
     draw();
   };
 }

@@ -8,7 +8,7 @@
 1. Select a highlight and expand a quote to see its linked values. Select an entry to jump to its saved value in **Prediction review** when available. Select a prediction value to list its evidence and jump back to a source occurrence. **Evidence without a source match** lists unmatched quotes.
 1. With a reference, use **Correct**, **Missing prediction**, and **Missing reference** to filter the comparison. The value borders are solid, dashed, and dotted, respectively. Values are ungraded when the reference is unavailable.
 
-Under **Field colors**, choose **Light** for light fills with dark text, **Dark** for dark fills with white text, or **None** for neutral source highlights and underlined prediction values. Overlapping quotes in **Source Markdown** have a double underline, with stripes for four or more distinct quotes. Select `pond-margin-overlap.pdf` in the example to see the overlap.
+Under **Field colors**, choose **Light** for light fills with dark text, **Dark** for dark fills with white text, or **None** for neutral source highlights and underlined prediction values. Overlapping quotes in **Source Markdown** have a double underline, with stripes for four or more distinct quotes. When you select evidence, outlines replace the underlines across the selected quotes. Select `pond-margin-overlap.pdf` in the example to see the overlap.
 
 Use **Show tooltips** to control hints on hover and keyboard focus. **Request totals** and **Saved reasoning** show available usage, errors, and reasoning for the document.
 

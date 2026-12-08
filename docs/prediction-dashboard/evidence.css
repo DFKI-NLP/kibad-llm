@@ -40,8 +40,8 @@ pre {
   min-height: 8rem;
   contain: size;
   overflow: auto;
-  /* Leave room for underlines and selection outlines between lines. */
-  line-height: 2;
+  /* Leave room for staggered selection outlines between wrapped lines. */
+  line-height: 2.3;
 }
 
 #source:empty {
@@ -94,6 +94,7 @@ pre {
 .source-outlines {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   pointer-events: none;
 }
 
@@ -101,6 +102,17 @@ pre {
   position: absolute;
   border-radius: .13rem;
   outline: 1px solid var(--focus);
+  outline-offset: var(--source-outline-offset);
+}
+
+.source-outline::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  /* Paint the gap behind every outline so overlapping outlines stay visible. */
+  box-shadow: 0 0 0 var(--source-outline-offset) var(--page);
 }
 
 .evidence-highlight[data-jump-highlight] {
@@ -120,6 +132,10 @@ pre {
 
 .evidence-highlight:hover {
   border-bottom-color: var(--focus);
+}
+
+.evidence-highlight[data-outlined] {
+  border-bottom-color: transparent;
 }
 
 #evidence-status:empty {
