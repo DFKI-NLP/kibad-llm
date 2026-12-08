@@ -36,6 +36,8 @@ pre {
   min-height: 8rem;
   contain: size;
   overflow: auto;
+  /* Leave room for underlines and selection outlines between lines. */
+  line-height: 2;
 }
 
 #source:empty {
@@ -64,18 +66,25 @@ pre {
   overflow-wrap: anywhere;
 }
 
-#source-legend [data-many-quotes],
-.evidence-highlight[data-many-quotes] {
+#source-legend [data-many-quotes] {
   background: var(--many-quote-fill);
 }
 
 .evidence-highlight {
-  background: var(--source-field-fill, var(--highlight, #334e68));
+  --evidence-fill: var(--source-field-fill, var(--highlight, #334e68));
+  /* Keep the padding clear between the fill and the underline on each wrapped line. */
+  background: var(--evidence-fill) content-box;
   color: var(--ink);
   border-radius: .13rem;
-  text-decoration: underline var(--ink);
-  text-underline-offset: calc(.15em + 2px);
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   cursor: pointer;
+}
+
+.evidence-highlight[data-many-quotes] {
+  --evidence-fill: var(--many-quote-fill);
 }
 
 .source-outlines {
@@ -91,21 +100,22 @@ pre {
 }
 
 .evidence-highlight[data-jump-highlight] {
+  --evidence-fill: var(--focus);
   border-radius: 0;
+  color: var(--surface);
 }
 
-.evidence-highlight[data-jump-highlight],
 .predicted-value[data-jump-highlight] {
   background: var(--focus);
   color: var(--surface);
 }
 
 .evidence-highlight[data-overlap] {
-  text-decoration-style: double;
+  border-bottom: 3px double var(--ink);
 }
 
 .evidence-highlight:hover {
-  text-decoration-thickness: .14em;
+  border-bottom-color: var(--focus);
 }
 
 #evidence-status:empty {
