@@ -1,0 +1,90 @@
+"""Command-line entry point for exporting an inspection JSON file."""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+from tempfile import NamedTemporaryFile
+
+from kibad_llm.dataset.json import read_and_preprocess
+from kibad_llm.inspection.references import REFERENCE_FORMATS, load_references
+
+
+def _write_json(output: Path, inspection: dict) -> None:
+    """Replace the output file after serialization completes.
+
+    Args:
+        output: Destination file in an existing directory.
+        inspection: The exported document records and format metadata.
+
+    Raises:
+        OSError: If the temporary file cannot be written or moved into place.
+        TypeError: If a value cannot be serialized as JSON.
+        ValueError: If a value is nonfinite or a container has a circular reference.
+    """
+    temporary_path = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=output.parent, delete=False
+        ) as file:
+            temporary_path = Path(file.name)
+            json.dump(inspection, file, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            file.write("\n")
+        temporary_path.replace(output)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+def main() -> None:
+    """Load local artifacts and write the standalone viewer's input file.
+
+    Raises:
+        SystemExit: If argument parsing exits or an input or output error occurs.
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("predictions", type=Path, help="Prediction JSONL file from predict.py")
+    parser.add_argument(
+        "--texts", type=Path, help="Source JSONL file if text is stored separately"
+    )
+    parser.add_argument("--reference", type=Path, help="Optional evaluation reference file")
+    parser.add_argument("--reference-format", choices=REFERENCE_FORMATS)
+    parser.add_argument("--output", type=Path, required=True, help="Inspection JSON destination")
+    args = parser.parse_args()
+    if (args.reference is None) != (args.reference_format is None):
+        parser.error("--reference and --reference-format must be supplied together")
+    inputs = (args.predictions, args.texts, args.reference)
+    if any(path is not None and args.output.resolve() == path.resolve() for path in inputs):
+        parser.error("--output must be separate from the input files")
+
+    from kibad_llm.inspection.export import prepare_inspection
+
+    try:
+        predictions = read_and_preprocess(args.predictions, id_key="file_name")
+        texts = (
+            read_and_preprocess(args.texts, id_key="file_name") if args.texts is not None else None
+        )
+        references = (
+            load_references(args.reference, args.reference_format)
+            if args.reference is not None
+            else None
+        )
+        inspection = prepare_inspection(predictions, texts, references)
+        skipped = inspection["skipped"]
+        if skipped:
+            print(
+                f"Warning: skipped {len(skipped)} predictions without matching source text: "
+                + ", ".join(skipped),
+                file=sys.stderr,
+            )
+        if not inspection["documents"]:
+            parser.error(
+                "No inspectable predictions. Check the prediction file and source archive."
+            )
+        _write_json(args.output, inspection)
+    except (OSError, EOFError, ValueError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

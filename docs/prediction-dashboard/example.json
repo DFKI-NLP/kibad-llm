@@ -1,0 +1,642 @@
+{
+  "version": 1,
+  "skipped": [],
+  "documents": [
+    {
+      "file_name": "pond-survey.pdf",
+      "text": "🪲 Pond survey\n\nWe recorded water beetles along the pond margin in April. In June we found water beetles along the pond margin again. The open water was surveyed separately.\n",
+      "prediction": {
+        "habitat": [
+          "pond margin"
+        ],
+        "ecosystem_type": [
+          {
+            "term": "pond",
+            "category": "freshwater"
+          }
+        ],
+        "taxa": [
+          {
+            "german_name": "Wasserkäfer",
+            "species_group": "insects"
+          }
+        ],
+        "biodiversity_level": [
+          "genetic diversity"
+        ]
+      },
+      "reference": {
+        "habitat": [
+          "open water",
+          "pond margin"
+        ],
+        "taxa": [
+          {
+            "german_name": "Wasserkäfer"
+          }
+        ]
+      },
+      "requests": [
+        {
+          "start": 0,
+          "end": 173,
+          "reasoning": "Both surveys noted the same taxon and habitat.",
+          "metadata": {
+            "errors": [],
+            "backend_metadata": {
+              "usage": {
+                "input_tokens": 184,
+                "output_tokens": 64,
+                "cached_input_tokens": 16
+              }
+            }
+          },
+          "extraction": {
+            "habitat": [
+              "pond margin"
+            ],
+            "ecosystem_type": [
+              {
+                "term": "pond",
+                "category": "freshwater"
+              }
+            ],
+            "taxa": [
+              {
+                "german_name": "Wasserkäfer",
+                "species_group": "insects"
+              }
+            ],
+            "biodiversity_level": [
+              "genetic diversity"
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "habitat",
+                0
+              ],
+              "anchor": "pond margin",
+              "spans": [
+                [
+                  51,
+                  62
+                ],
+                [
+                  114,
+                  125
+                ]
+              ],
+              "confidence": 5,
+              "reference_match": true
+            },
+            {
+              "path": [
+                "ecosystem_type",
+                0,
+                "term"
+              ],
+              "anchor": "pond",
+              "spans": [
+                [
+                  51,
+                  55
+                ],
+                [
+                  114,
+                  118
+                ]
+              ],
+              "confidence": 4,
+              "reference_match": false
+            },
+            {
+              "path": [
+                "taxa",
+                0,
+                "german_name"
+              ],
+              "anchor": "water beetles",
+              "spans": [
+                [
+                  27,
+                  40
+                ],
+                [
+                  90,
+                  103
+                ]
+              ],
+              "confidence": 5,
+              "reference_match": true
+            },
+            {
+              "path": [
+                "biodiversity_level",
+                0
+              ],
+              "anchor": "genetic diversity",
+              "spans": [],
+              "confidence": 2,
+              "reference_match": false
+            }
+          ]
+        }
+      ],
+      "comparison": {
+        "kind": "object",
+        "fields": {
+          "habitat": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "leaf",
+                "value": "pond margin",
+                "status": "correct",
+                "prediction_path": [
+                  "habitat",
+                  0
+                ],
+                "reference_path": [
+                  "habitat",
+                  1
+                ]
+              },
+              {
+                "kind": "leaf",
+                "value": "open water",
+                "status": "missing-prediction",
+                "reference_path": [
+                  "habitat",
+                  0
+                ]
+              }
+            ]
+          },
+          "ecosystem_type": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "term": {
+                    "kind": "leaf",
+                    "value": "pond",
+                    "status": "missing-reference",
+                    "prediction_path": [
+                      "ecosystem_type",
+                      0,
+                      "term"
+                    ]
+                  },
+                  "category": {
+                    "kind": "leaf",
+                    "value": "freshwater",
+                    "status": "missing-reference",
+                    "prediction_path": [
+                      "ecosystem_type",
+                      0,
+                      "category"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "taxa": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "german_name": {
+                    "kind": "leaf",
+                    "value": "Wasserkäfer",
+                    "status": "correct",
+                    "prediction_path": [
+                      "taxa",
+                      0,
+                      "german_name"
+                    ],
+                    "reference_path": [
+                      "taxa",
+                      0,
+                      "german_name"
+                    ]
+                  },
+                  "species_group": {
+                    "kind": "leaf",
+                    "value": "insects",
+                    "status": "missing-reference",
+                    "prediction_path": [
+                      "taxa",
+                      0,
+                      "species_group"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "biodiversity_level": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "leaf",
+                "value": "genetic diversity",
+                "status": "missing-reference",
+                "prediction_path": [
+                  "biodiversity_level",
+                  0
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "file_name": "woodland-monitoring.pdf",
+      "text": "## Spring survey\n\nFerns declined at shaded sites after the dry spring.\n\n## Follow-up\n\nFerns recovered in the same plots after summer rain.\n",
+      "prediction": {
+        "organism_trends": [
+          {
+            "Hauptgruppe_RoteListen": "ferns",
+            "Lebensraum": "woodland",
+            "Antwortvariable": "abundance",
+            "Trend": "decline"
+          },
+          {
+            "Hauptgruppe_RoteListen": "ferns",
+            "Lebensraum": "woodland",
+            "Antwortvariable": "abundance",
+            "Trend": "increase"
+          }
+        ]
+      },
+      "reference": null,
+      "requests": [
+        {
+          "start": 0,
+          "end": 72,
+          "reasoning": "The spring survey reports a decline in fern abundance at shaded woodland sites.",
+          "metadata": {
+            "errors": [
+              "ParseError: the first response needed repair."
+            ],
+            "backend_metadata": {
+              "usage": {
+                "input_tokens": 96,
+                "output_tokens": 40,
+                "input_tokens_details": {
+                  "cached_tokens": 0
+                }
+              }
+            }
+          },
+          "extraction": {
+            "organism_trends": [
+              {
+                "Hauptgruppe_RoteListen": "ferns",
+                "Lebensraum": "woodland",
+                "Antwortvariable": "abundance",
+                "Trend": "decline"
+              }
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "organism_trends",
+                0,
+                "Trend"
+              ],
+              "anchor": "declined",
+              "spans": [
+                [
+                  24,
+                  32
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "start": 72,
+          "end": 139,
+          "reasoning": "The follow-up reports a recovery in fern abundance in the same plots.",
+          "metadata": {
+            "errors": [],
+            "backend_metadata": {
+              "usage": {
+                "input_tokens": 102,
+                "output_tokens": 36,
+                "input_tokens_details": {
+                  "cached_tokens": 64
+                }
+              }
+            }
+          },
+          "extraction": {
+            "organism_trends": [
+              {
+                "Hauptgruppe_RoteListen": "ferns",
+                "Lebensraum": "woodland",
+                "Antwortvariable": "abundance",
+                "Trend": "increase"
+              }
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "organism_trends",
+                0,
+                "Trend"
+              ],
+              "anchor": "recovered",
+              "spans": [
+                [
+                  20,
+                  29
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "comparison": {
+        "kind": "object",
+        "fields": {
+          "organism_trends": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "Hauptgruppe_RoteListen": {
+                    "kind": "leaf",
+                    "value": "ferns",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Hauptgruppe_RoteListen"
+                    ]
+                  },
+                  "Lebensraum": {
+                    "kind": "leaf",
+                    "value": "woodland",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Lebensraum"
+                    ]
+                  },
+                  "Antwortvariable": {
+                    "kind": "leaf",
+                    "value": "abundance",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Antwortvariable"
+                    ]
+                  },
+                  "Trend": {
+                    "kind": "leaf",
+                    "value": "decline",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      0,
+                      "Trend"
+                    ]
+                  }
+                }
+              },
+              {
+                "kind": "object",
+                "fields": {
+                  "Hauptgruppe_RoteListen": {
+                    "kind": "leaf",
+                    "value": "ferns",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Hauptgruppe_RoteListen"
+                    ]
+                  },
+                  "Lebensraum": {
+                    "kind": "leaf",
+                    "value": "woodland",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Lebensraum"
+                    ]
+                  },
+                  "Antwortvariable": {
+                    "kind": "leaf",
+                    "value": "abundance",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Antwortvariable"
+                    ]
+                  },
+                  "Trend": {
+                    "kind": "leaf",
+                    "value": "increase",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "organism_trends",
+                      1,
+                      "Trend"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "file_name": "pond-margin-overlap.pdf",
+      "text": "Water beetles colonized the shallow pond margin.\n",
+      "prediction": {
+        "ecosystem_type": [
+          {
+            "category": "freshwater"
+          }
+        ],
+        "habitat": [
+          "pond margin",
+          "pond"
+        ],
+        "taxa": [
+          {
+            "german_name": "Wasserkäfer"
+          }
+        ]
+      },
+      "reference": null,
+      "requests": [
+        {
+          "start": 0,
+          "end": 49,
+          "extraction": {
+            "ecosystem_type": [
+              {
+                "category": "freshwater"
+              }
+            ],
+            "habitat": [
+              "pond margin",
+              "pond"
+            ],
+            "taxa": [
+              {
+                "german_name": "Wasserkäfer"
+              }
+            ]
+          },
+          "evidence": [
+            {
+              "path": [
+                "habitat",
+                1
+              ],
+              "anchor": "pond",
+              "spans": [
+                [
+                  36,
+                  40
+                ]
+              ],
+              "confidence": 5
+            },
+            {
+              "path": [
+                "habitat",
+                0
+              ],
+              "anchor": "pond margin",
+              "spans": [
+                [
+                  36,
+                  47
+                ]
+              ],
+              "confidence": 5
+            },
+            {
+              "path": [
+                "ecosystem_type",
+                0,
+                "category"
+              ],
+              "anchor": "shallow pond margin",
+              "spans": [
+                [
+                  28,
+                  47
+                ]
+              ],
+              "confidence": 4
+            },
+            {
+              "path": [
+                "taxa",
+                0,
+                "german_name"
+              ],
+              "anchor": "Water beetles colonized the shallow pond margin.",
+              "spans": [
+                [
+                  0,
+                  48
+                ]
+              ],
+              "confidence": 4
+            }
+          ]
+        }
+      ],
+      "comparison": {
+        "kind": "object",
+        "fields": {
+          "ecosystem_type": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "category": {
+                    "kind": "leaf",
+                    "value": "freshwater",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "ecosystem_type",
+                      0,
+                      "category"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "habitat": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "leaf",
+                "value": "pond margin",
+                "status": "ungraded",
+                "prediction_path": [
+                  "habitat",
+                  0
+                ]
+              },
+              {
+                "kind": "leaf",
+                "value": "pond",
+                "status": "ungraded",
+                "prediction_path": [
+                  "habitat",
+                  1
+                ]
+              }
+            ]
+          },
+          "taxa": {
+            "kind": "array",
+            "items": [
+              {
+                "kind": "object",
+                "fields": {
+                  "german_name": {
+                    "kind": "leaf",
+                    "value": "Wasserkäfer",
+                    "status": "ungraded",
+                    "prediction_path": [
+                      "taxa",
+                      0,
+                      "german_name"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

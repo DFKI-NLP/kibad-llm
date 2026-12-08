@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- Prediction dashboard shell. The viewer populates the review panes from an inspection file. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prediction dashboard · kibad llm</title>
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="evidence.css">
+  <script type="module" src="viewer.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Prediction dashboard</h1>
+      <div class="file-actions">
+        <div class="file-controls" role="group" aria-labelledby="file-controls-label">
+          <p id="file-controls-label" class="file-controls-caption">Open inspection JSON</p>
+          <input type="file" id="inspection-file" accept=".json,application/json" hidden>
+          <button id="upload-file" type="button">Upload file</button>
+          <button id="load-example" type="button">Load example</button>
+        </div>
+        <div id="ratings-file-controls" class="file-controls" role="group" aria-labelledby="ratings-file-controls-label" hidden>
+          <p id="ratings-file-controls-label" class="file-controls-caption">Manual assessment JSON</p>
+          <input type="file" id="ratings-file" accept=".json,application/json" hidden>
+          <button id="upload-ratings" type="button">Upload ratings</button>
+          <button id="download-ratings" type="button">Download ratings</button>
+        </div>
+      </div>
+      <p id="load-status" role="status"></p>
+      <p id="assessment-status" role="status" hidden></p>
+      <details id="skipped-summary" hidden>
+        <summary id="skipped-count"></summary>
+        <ul id="skipped-files"></ul>
+      </details>
+      <noscript><p>JavaScript is required to open inspection files.</p></noscript>
+    </header>
+
+    <section id="workspace" aria-label="Inspect documents" hidden>
+      <div class="navigation">
+        <div class="document-picker">
+          <div class="document-caption">
+            <label for="document-select">Document</label>
+            <span id="inspection-summary"></span>
+          </div>
+          <select id="document-select" aria-describedby="inspection-summary"></select>
+        </div>
+        <div id="field-colors" class="field-color-picker" role="radiogroup" aria-labelledby="field-colors-label">
+          <span id="field-colors-label">Field colors</span>
+          <div class="field-color-options">
+            <label><input type="radio" name="field-colors" value="light"><span>Light</span></label>
+            <label><input type="radio" name="field-colors" value="dark" checked><span>Dark</span></label>
+            <label><input type="radio" name="field-colors" value="none"><span>None</span></label>
+          </div>
+        </div>
+        <label class="checkbox-setting">
+          <input type="checkbox" id="show-tooltips" checked>
+          Show tooltips
+        </label>
+        <label class="checkbox-setting">
+          <input type="checkbox" id="manual-assessment" autocomplete="off">
+          Manual assessment
+        </label>
+      </div>
+
+      <div class="review">
+        <section class="pane source-pane" aria-labelledby="source-heading">
+          <h2 id="source-heading">Source Markdown <span id="source-hash-warning" hidden>(text hash mismatch)</span></h2>
+          <p id="source-status" hidden>This document has no source text.</p>
+          <ul id="source-legend" aria-label="Source evidence legend" hidden></ul>
+          <pre id="source" tabindex="0" aria-labelledby="source-heading"></pre>
+        </section>
+
+        <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
+          <h2 id="detail-heading">Extraction</h2>
+          <section id="linked-evidence" aria-labelledby="linked-evidence-heading" hidden>
+            <h3 id="linked-evidence-heading" tabindex="-1">Evidence at this selection</h3>
+            <p class="review-hint">Expand a quote, then select an entry to jump to its predicted value when available.</p>
+            <div class="evidence-choices evidence-groups" id="linked-evidence-options"></div>
+          </section>
+          <p id="evidence-status" role="status"></p>
+          <section id="comparison-panel" aria-labelledby="comparison-heading">
+            <h3 id="comparison-heading">Prediction review</h3>
+            <p id="comparison-hint" class="review-hint">Select a predicted value to see its evidence.</p>
+            <div class="comparison-filters" role="group" aria-label="Filter values by comparison status" hidden>
+              <button type="button" class="comparison-value" data-comparison-filter="all"
+                      aria-controls="comparison-result" aria-pressed="true">All</button>
+              <button type="button" class="comparison-value" data-comparison-filter="correct" data-comparison-status="correct"
+                      aria-controls="comparison-result" aria-pressed="false">Correct</button>
+              <button type="button" class="comparison-value" data-comparison-filter="missing-prediction" data-comparison-status="missing-prediction"
+                      aria-controls="comparison-result" aria-pressed="false">Missing prediction</button>
+              <button type="button" class="comparison-value" data-comparison-filter="missing-reference" data-comparison-status="missing-reference"
+                      aria-controls="comparison-result" aria-pressed="false">Missing reference</button>
+            </div>
+            <p id="comparison-unavailable" hidden>No reference is available for this document.</p>
+            <pre id="comparison-result" tabindex="0"></pre>
+          </section>
+          <section id="value-evidence" aria-labelledby="value-evidence-heading" hidden>
+            <h3 id="value-evidence-heading" tabindex="-1"></h3>
+            <p>No evidence was saved for this predicted value.</p>
+            <ol class="evidence-choices" role="list" aria-label="Evidence occurrences"></ol>
+          </section>
+          <details id="unmatched-evidence" hidden>
+            <summary></summary>
+            <div class="evidence-choices" id="unmatched-evidence-options"></div>
+          </details>
+        </section>
+      </div>
+
+      <details class="document-details" id="request-reasoning" hidden>
+        <summary id="request-reasoning-heading">Saved reasoning</summary>
+        <div id="request-reasoning-content"></div>
+      </details>
+
+      <details class="document-details" id="request-totals" hidden>
+        <summary>Request totals</summary>
+        <div class="request-statistics">
+          <section aria-labelledby="request-errors-heading">
+            <h2 id="request-errors-heading">Errors</h2>
+            <p id="request-error-status"></p>
+            <ul></ul>
+          </section>
+          <section aria-labelledby="request-usage-heading">
+            <h2 id="request-usage-heading">Backend usage</h2>
+            <p id="request-usage-status">No usage was reported.</p>
+            <table aria-labelledby="request-usage-heading" hidden>
+              <thead>
+                <tr><th scope="col">Counter</th><th scope="col">Total</th><th scope="col">Requests reporting</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </section>
+        </div>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

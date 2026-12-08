@@ -1,0 +1,182 @@
+"""Verify the comparison rules and paths exported for prediction review."""
+
+from kibad_llm.inspection.comparison import build_comparison
+
+
+def _leaves(node):
+    """Collect leaf values and statuses for assertions.
+
+    Args:
+        node: Root of the comparison subtree to inspect.
+
+    Returns:
+        Value and status pairs in display order.
+    """
+    if node["kind"] == "leaf":
+        return [(node["value"], node["status"])]
+    if node["kind"] == "object":
+        children = node["fields"].values()
+    elif node["kind"] == "alternatives":
+        children = [node["prediction"], node["reference"]]
+    else:
+        children = node["items"]
+    return [leaf for child in children for leaf in _leaves(child)]
+
+
+def test_pairs_reordered_values_once_and_preserves_prediction_indices():
+    """Pair repeated values one-to-one and keep their original prediction paths."""
+    view = build_comparison(
+        {"habitat": ["forest", "pond", "forest", "meadow"]},
+        {"habitat": ["pond", "river", "forest"]},
+    )
+    assert _leaves(view) == [
+        ("forest", "correct"),
+        ("pond", "correct"),
+        ("forest", "missing-reference"),
+        ("meadow", "missing-reference"),
+        ("river", "missing-prediction"),
+    ]
+    items = view["fields"]["habitat"]["items"]
+    assert [item.get("prediction_path") for item in items] == [
+        ["habitat", 0],
+        ["habitat", 1],
+        ["habitat", 2],
+        ["habitat", 3],
+        None,
+    ]
+    assert [item.get("reference_path") for item in items] == [
+        ["habitat", 2],
+        ["habitat", 0],
+        None,
+        None,
+        ["habitat", 1],
+    ]
+
+
+def test_distinguishes_unavailable_reference_empty_reference_and_absent_prediction():
+    """Show the statuses for unavailable, empty, and populated references."""
+    prediction = {"habitat": ["forest"], "species_group": None}
+    assert _leaves(build_comparison(prediction, None)) == [
+        ("forest", "ungraded"),
+        (None, "ungraded"),
+    ]
+    assert _leaves(build_comparison(prediction, {})) == [
+        ("forest", "missing-reference"),
+        (None, "ungraded"),
+    ]
+    assert _leaves(build_comparison(None, prediction)) == [
+        ("forest", "missing-prediction"),
+        (None, "ungraded"),
+    ]
+    assert build_comparison(None, None) is None
+
+
+def test_pairs_equal_records_despite_object_key_order_and_null_fields():
+    """Treat reordered fields and omitted nulls as equivalent during alignment."""
+    view = build_comparison(
+        {"records": [{"group": "plants", "rank": "family", "name": None}]},
+        {"records": [{"rank": "family", "group": "plants"}]},
+    )
+    assert _leaves(view) == [("plants", "correct"), ("family", "correct"), (None, "ungraded")]
+
+
+def test_prefers_scientific_name_and_uses_unique_german_name_as_fallback():
+    """Pair taxa by scientific name first, then use an unambiguous German name."""
+    view = build_comparison(
+        {"taxa": [{"scientific_name": "A", "german_name": "fern"}, {"german_name": "pine"}]},
+        {
+            "taxa": [
+                {"scientific_name": "A", "german_name": "oak"},
+                {"german_name": "fern"},
+                {"german_name": "pine", "group": "plants"},
+            ]
+        },
+    )
+    items = view["fields"]["taxa"]["items"]
+    assert [_leaves(item) for item in items] == [
+        [("A", "correct"), ("fern", "missing-reference"), ("oak", "missing-prediction")],
+        [("pine", "correct"), ("plants", "missing-prediction")],
+        [("fern", "missing-prediction")],
+    ]
+
+
+def test_does_not_guess_at_an_ambiguous_compound_pairing():
+    """Keep ambiguous records on their original sides of the comparison."""
+    view = build_comparison(
+        {"taxa": [{"german_name": "fern", "scientific_name": name} for name in ("A", "B")]},
+        {"taxa": [{"german_name": "fern", "scientific_name": "C"}]},
+    )
+    items = view["fields"]["taxa"]["items"]
+    assert [_leaves(item)[0] for item in items] == [
+        ("fern", "missing-reference"),
+        ("fern", "missing-reference"),
+        ("fern", "missing-prediction"),
+    ]
+
+
+def test_aligns_exact_and_differing_wald_trends():
+    """Pair exact trends before aligning conflicting trends for the same relation."""
+    fern = {
+        "Hauptgruppe_RoteListen": "fern",
+        "Lebensraum": "woodland",
+        "Antwortvariable": "abundance",
+    }
+    shared = {**fern, "Trend": "increase"}
+    view = build_comparison(
+        {"organism_trends": [{**fern, "Trend": "decline"}, shared]},
+        {"organism_trends": [shared, {**fern, "Trend": "stable"}]},
+    )
+    items = view["fields"]["organism_trends"]["items"]
+    conflict = items[0]["fields"]["Trend"]
+    assert conflict == {
+        "kind": "alternatives",
+        "prediction": {
+            "kind": "leaf",
+            "value": "decline",
+            "status": "missing-reference",
+            "prediction_path": ["organism_trends", 0, "Trend"],
+        },
+        "reference": {
+            "kind": "leaf",
+            "value": "stable",
+            "status": "missing-prediction",
+            "reference_path": ["organism_trends", 1, "Trend"],
+        },
+    }
+    assert _leaves(items[1])[-1] == ("increase", "correct")
+
+
+def test_aligns_ecosystem_terms_and_keeps_conflicting_json_types_separate():
+    """Pair ecosystem terms and show conflicts between different JSON types."""
+    view = build_comparison(
+        {"ecosystem_type": [{"term": "pond", "category": ["water"]}], "flag": True},
+        {"ecosystem_type": [{"term": "pond", "category": "water"}], "flag": 1},
+    )
+    assert _leaves(view) == [
+        ("pond", "correct"),
+        ("water", "missing-reference"),
+        ("water", "missing-prediction"),
+        (True, "missing-reference"),
+        (1, "missing-prediction"),
+    ]
+
+
+def test_preserves_paths_for_displayed_nulls_and_empty_collections():
+    """Keep actual empty values addressable on the side where they are present."""
+    view = build_comparison(
+        {"empty": [], "no_value": None, "prediction_only": {}},
+        {"empty": [], "no_value": None, "reference_only": {}},
+    )["fields"]
+    assert view["empty"] == {
+        "kind": "array",
+        "items": [],
+        "prediction_path": ["empty"],
+        "reference_path": ["empty"],
+    }
+    assert (
+        view["no_value"]["prediction_path"] == view["no_value"]["reference_path"] == ["no_value"]
+    )
+    assert view["prediction_only"]["prediction_path"] == ["prediction_only"]
+    assert "reference_path" not in view["prediction_only"]
+    assert view["reference_only"]["reference_path"] == ["reference_only"]
+    assert "prediction_path" not in view["reference_only"]
