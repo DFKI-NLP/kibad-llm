@@ -45,6 +45,7 @@ nav:
 - Contribution guidelines:
   - Overview: CONTRIBUTING.md
   - Source Code: CONTRIBUTING-CODE.md
+  - Prediction dashboard: CONTRIBUTING-PREDICTION-DASHBOARD.md
 # defer to gen-files + literate-nav
 - KIBA-D code Reference: reference/kibad_llm/
 

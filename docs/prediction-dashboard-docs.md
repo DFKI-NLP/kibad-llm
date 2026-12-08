@@ -24,4 +24,4 @@ Use the saved `predict.py` output. Omit `--texts` if it already contains the sou
 
 To compare with a reference, add `--reference PATH --reference-format faktencheck` for the Faktencheck Core JSONL or `--reference PATH --reference-format organism-trends` for the Wald CSV.
 
-The viewer validates version 1 files against the [inspection JSON Schema](prediction-dashboard/inspection.schema.json). Re-export from the original predictions and source text to update a preview file.
+The viewer validates version 1 files against the [inspection JSON Schema](prediction-dashboard/inspection.schema.json). Re-export from the original predictions and source text to update a preview file. For the file structure and field meanings, see [Inspection JSON format](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format).
