@@ -145,6 +145,11 @@ pre {
   font-weight: bold;
 }
 
+.review-hint {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
 #comparison-panel {
   min-width: 0;
 }
@@ -225,10 +230,6 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.evidence-indicators {
-  white-space: nowrap;
-}
-
 .comparison-filters {
   display: flex;
   flex-wrap: wrap;
@@ -247,6 +248,15 @@ pre {
   border-radius: .2em;
   padding: 0 .2em;
   box-decoration-break: clone;
+}
+
+.comparison-status-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  user-select: none;
 }
 
 .comparison-filters button {

@@ -17,9 +17,8 @@ export function renderValueEvidence(panel, { path, value, status, matches, evide
   list.replaceChildren(...matches.map(({ index, anchor, span }) => {
     const item = document.createElement("li");
     const button = createEvidenceEntry(
-      span ? anchor : `${anchor} · No source match`,
-      { confidence: evidence[index].confidence, comparisonStatus: status },
-      span ? "Jump to this evidence occurrence in the source Markdown." : "This evidence anchor has no source match.",
+      anchor,
+      { confidence: evidence[index].confidence, comparisonStatus: status, hasSourceMatch: Boolean(span) },
       () => {
         list.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
         button.setAttribute("aria-pressed", "true");

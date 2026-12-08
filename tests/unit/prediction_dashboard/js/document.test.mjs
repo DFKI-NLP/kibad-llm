@@ -3,10 +3,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { evidenceButtons } from "../../../../docs/prediction-dashboard/details.mjs";
 import {
   documentEvidence, evidenceForValue, evidenceValueKey, groupEvidenceByQuote,
 } from "../../../../docs/prediction-dashboard/document.mjs";
-import { evidenceSegments } from "../../../../docs/prediction-dashboard/source.mjs";
+import { sourceFieldPalette } from "../../../../docs/prediction-dashboard/source-colors.mjs";
+import { evidenceSegments, renderSource } from "../../../../docs/prediction-dashboard/source.mjs";
 
 test("projects all request spans into the full Unicode source", () => {
   const text = "🪲 pine\nfern";
@@ -23,6 +25,52 @@ test("projects all request spans into the full Unicode source", () => {
   assert.deepEqual(evidenceSegments(Array.from(text), evidence).map((part) => part.text), [
     "🪲 ", "pine", "\n", "fern",
   ]);
+});
+
+test("previews distinct linked fields and shows confidence and status on evidence entries", (t) => {
+  /** Stub only the element operations used during evidence rendering. */
+  const element = () => ({
+    dataset: {},
+    attributes: new Map(),
+    style: { setProperty() {} },
+    setAttribute(name, value) { this.attributes.set(name, value); },
+    toggleAttribute() {},
+    addEventListener() {},
+    append() {},
+    replaceChildren() {},
+  });
+  globalThis.document = { createElement: element, createDocumentFragment: element };
+  t.after(() => { delete globalThis.document; });
+
+  const input = { requests: [{
+    start: 0,
+    extraction: { habitat: ["pond margin", "pond"], taxa: "beetles" },
+    evidence: [
+      { path: ["habitat", 0], anchor: "pond margin", spans: [[0, 11]], confidence: 4 },
+      { path: ["habitat", 1], anchor: "pond", spans: [[0, 4]], confidence: 5 },
+      { path: ["taxa"], anchor: "pond", spans: [[0, 4]] },
+      { path: ["taxa"], anchor: "water beetles", spans: [], confidence: 0.6 },
+    ],
+  }] };
+  const evidence = documentEvidence(input);
+  evidence[1].comparisonStatus = "correct";
+  const [{ mark }, { mark: margin }] = renderSource({
+    container: element(),
+    legend: element(),
+    characters: Array.from("pond margin"),
+    evidence,
+    palette: sourceFieldPalette([input]),
+    selectHighlight() {},
+  });
+  assert.equal(mark.dataset.tooltip, "2 overlapping quotes · habitat, taxa");
+  assert.equal(mark.attributes.get("aria-description"), mark.dataset.tooltip);
+  assert.equal(margin.dataset.tooltip, "habitat");
+
+  const [matched, unmatched] = evidenceButtons(evidence, [1, 3], () => {});
+  assert.equal(matched.textContent, "habitat · pond · Confidence 5/5 · Correct");
+  assert.equal(unmatched.textContent, "taxa · beetles · No source match · Confidence 0.6");
+  assert.equal(matched.dataset.tooltip, undefined);
+  assert.equal(unmatched.dataset.tooltip, undefined);
 });
 
 test("keeps evidence for a request value that is absent from the final prediction", () => {

@@ -12,13 +12,11 @@ import { formatPath } from "./inspection.mjs";
  */
 export function evidenceButtons(evidence, indices, onSelect) {
   return indices.map((index) => {
-    const item = evidence[index];
-    const { path, value } = item;
+    const { path, value, spans, confidence, comparisonStatus } = evidence[index];
     const label = formatPath(path);
     const button = createEvidenceEntry(
       value === undefined ? label : `${label} · ${value}`,
-      item,
-      "Jump to this evidence item's predicted value when available.",
+      { confidence, comparisonStatus, hasSourceMatch: spans.length > 0 },
       () => onSelect(index),
     );
     button.dataset.evidence = index;
@@ -41,7 +39,6 @@ export function renderEvidenceGroups(container, evidence, groups, onSelect) {
     const quote = document.createElement("summary");
     quote.className = "evidence-quote";
     quote.textContent = anchor;
-    quote.setAttribute("aria-description", "Evidence text supplied by the model. Open to see the associated fields and values.");
     const entries = document.createElement("div");
     entries.className = "evidence-group-entries";
     entries.append(...evidenceButtons(evidence, indices, onSelect));

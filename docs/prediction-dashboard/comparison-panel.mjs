@@ -1,14 +1,8 @@
 /** Render the combined prediction and reference view. */
 
-import { filterComparison } from "./comparison.mjs";
+import { comparisonStatuses, filterComparison } from "./comparison.mjs";
 import { evidenceValueKey } from "./document.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
-
-const statusDescriptions = {
-  correct: "Correct. This value appears in both the prediction and the reference.",
-  "missing-prediction": "Missing prediction. This value appears only in the reference.",
-  "missing-reference": "Missing reference. This value appears only in the prediction.",
-};
 
 /**
  * Render a leaf as a button when it belongs to the saved prediction.
@@ -18,14 +12,23 @@ const statusDescriptions = {
  */
 function renderLeaf(node, linkPrediction) {
   const predicted = node.prediction_path !== undefined;
-  const statusDescription = statusDescriptions[node.status];
+  const status = comparisonStatuses[node.status];
   const leaf = document.createElement(predicted ? "button" : "span");
   const type = node.value === null ? "null" : typeof node.value;
   leaf.classList.add(`json-${type}`);
   leaf.textContent = JSON.stringify(node.value);
-  if (statusDescription) {
+  if (status) {
     leaf.classList.add("comparison-value");
     leaf.dataset.comparisonStatus = node.status;
+    leaf.dataset.tooltip = `${status.label} · ${status.detail}`;
+    if (predicted) {
+      leaf.setAttribute("aria-description", leaf.dataset.tooltip);
+    } else {
+      const statusText = document.createElement("span");
+      statusText.className = "comparison-status-text";
+      statusText.textContent = ` · ${status.label}`;
+      leaf.append(statusText);
+    }
   }
   if (predicted) {
     leaf.type = "button";
@@ -37,8 +40,6 @@ function renderLeaf(node, linkPrediction) {
       leaf.style.setProperty("--field-color", color);
     }
   }
-  const description = [statusDescription, predicted && "Show evidence for this predicted value."];
-  if (statusDescription || predicted) leaf.setAttribute("aria-description", description.filter(Boolean).join(" "));
   return leaf;
 }
 
@@ -84,12 +85,14 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
  * Connect the comparison filters, value selection, and evidence jumps.
  * @param {HTMLElement} panel Comparison panel with its filters and result container.
  * @param {Function} onSelectValue Show the selected leaf's evidence or clear the evidence list.
+ * @param {Function} refreshTooltip Reposition or dismiss the active tooltip after values are replaced.
  * @returns {Object} Functions for rendering, revealing, and checking the status of linked values.
  */
-export function createComparisonPanel(panel, onSelectValue) {
+export function createComparisonPanel(panel, onSelectValue, refreshTooltip) {
   const filters = panel.querySelector(".comparison-filters");
   const filterButtons = filters.querySelectorAll("button");
   const unavailable = panel.querySelector("#comparison-unavailable");
+  const hint = panel.querySelector("#comparison-hint");
   const output = panel.querySelector("#comparison-result");
   const targets = new Map();
   const leavesByEvidenceKey = new Map();
@@ -156,9 +159,11 @@ export function createComparisonPanel(panel, onSelectValue) {
     } else {
       output.textContent = comparison ? "No values match this filter." : "No prediction was saved.";
     }
+    hint.hidden = targets.size === 0;
     if (selected && !output.contains(selected.button)) selectValue(undefined, false);
     output.scrollTop = 0;
     output.scrollLeft = 0;
+    refreshTooltip();
   }
 
   /**

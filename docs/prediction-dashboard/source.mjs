@@ -1,7 +1,6 @@
 /** Split source text at evidence boundaries and render every clickable match. */
 
 import { groupEvidenceByQuote } from "./document.mjs";
-import { formatPath } from "./inspection.mjs";
 import { evidenceFieldKey, fieldBands } from "./source-colors.mjs";
 
 const STRIPED_QUOTE_COUNT = 4;
@@ -61,25 +60,23 @@ export function evidenceSpansAt({ start, end, items }, evidence) {
 
 /**
  * Create a focusable source highlight with a description of its linked fields.
- * @param {Object} segment Visible segment text and evidence indices.
- * @param {Object[]} evidence Evidence for the whole document.
+ * @param {Object} segment Visible segment text and its distinct quote count.
+ * @param {string[]} fieldLabels Distinct linked fields as named in the source legend.
  * @param {Object} style Fill and overlap indicators for this segment.
  * @returns {HTMLElement} The unmounted highlight.
  */
-function createHighlight({ text, items }, evidence, { overlap, striped, background }) {
+function createHighlight({ text, quoteCount }, fieldLabels, { striped, background }) {
   const mark = document.createElement("mark");
   mark.className = "evidence-highlight";
   mark.setAttribute("role", "button");
   mark.setAttribute("aria-pressed", "false");
   mark.tabIndex = 0;
   mark.textContent = text;
-  const description = items.map((index) => {
-    const item = evidence[index];
-    const label = formatPath(item.path);
-    return item.confidence == null ? label : `${label} · Confidence ${item.confidence}`;
-  });
-  if (overlap) description.unshift("Overlapping evidence quotes.");
-  mark.setAttribute("aria-description", description.join("\n"));
+  const overlap = quoteCount > 1;
+  const fields = fieldLabels.join(", ");
+  const description = overlap ? `${quoteCount} overlapping quotes · ${fields}` : fields;
+  mark.dataset.tooltip = description;
+  mark.setAttribute("aria-description", description);
   if (background) mark.style.setProperty("--highlight", background);
   mark.toggleAttribute("data-many-quotes", striped);
   mark.toggleAttribute("data-overlap", overlap);
@@ -130,10 +127,10 @@ export function renderSource({ container, legend, characters, evidence, palette,
       const fields = [...new Set(items.map((index) => fieldsByItem[index]))].sort();
       for (const key of fields) seenFields.add(key);
       const striped = quoteCount >= STRIPED_QUOTE_COUNT;
-      const overlap = quoteCount > 1;
       hasStripedHighlight ||= striped;
-      const background = striped ? undefined : fieldBands(fields.map((key) => palette.get(key).color));
-      const mark = createHighlight(segment, evidence, { overlap, striped, background });
+      const fieldStyles = fields.map((key) => palette.get(key));
+      const background = striped ? undefined : fieldBands(fieldStyles.map(({ color }) => color));
+      const mark = createHighlight(segment, fieldStyles.map(({ label }) => label), { striped, background });
       const highlight = { mark, items, start, end };
       mark.addEventListener("click", () => selectHighlight(highlight));
       mark.addEventListener("keydown", (event) => {

@@ -1,40 +1,27 @@
 /** Render an evidence entry with its saved confidence and prediction review status. */
 
+import { comparisonStatuses } from "./comparison.mjs";
+
 /**
- * Add visual indicators and include their meaning in the entry's description.
+ * Show metadata beside the field or quote so it can be read directly in the list.
  * @param {string} label Visible field, value, or anchor.
- * @param {Object} review Optional saved confidence and linked comparison status.
- * @param {string} description Help text for the entry's action.
+ * @param {Object} review Source match, optional saved confidence, and linked comparison status.
  * @param {Function} onSelect Handler for activating the button.
- * @returns {HTMLButtonElement} Evidence entry with accessible descriptions of its indicators.
+ * @returns {HTMLButtonElement} Evidence entry with visible metadata.
  */
-export function createEvidenceEntry(label, { confidence, comparisonStatus }, description, onSelect) {
+export function createEvidenceEntry(label, { confidence, comparisonStatus, hasSourceMatch }, onSelect) {
   const entry = document.createElement("button");
   entry.type = "button";
   entry.setAttribute("aria-pressed", "false");
   entry.addEventListener("click", onSelect);
-  entry.textContent = label;
-
-  const symbols = [];
-  const descriptions = [description];
-  if (Number.isInteger(confidence) && confidence >= 1 && confidence <= 5) {
-    symbols.push("⭐".repeat(confidence));
-    descriptions.push(`Confidence ${confidence} of 5.`);
+  const text = [label];
+  if (!hasSourceMatch) text.push("No source match");
+  if (confidence !== undefined) {
+    const scale = Number.isInteger(confidence) && confidence >= 1 && confidence <= 5 ? "/5" : "";
+    text.push(`Confidence ${confidence}${scale}`);
   }
-  if (comparisonStatus === "correct") {
-    symbols.push("✅");
-    descriptions.push("Correct in Prediction review.");
-  } else if (comparisonStatus === "missing-reference") {
-    symbols.push("❌");
-    descriptions.push("Missing reference in Prediction review.");
-  }
-  if (symbols.length) {
-    const indicators = document.createElement("span");
-    indicators.className = "evidence-indicators";
-    indicators.setAttribute("aria-hidden", "true");
-    indicators.textContent = symbols.join(" ");
-    entry.append(" ", indicators);
-  }
-  entry.setAttribute("aria-description", descriptions.join(" "));
+  const status = comparisonStatuses[comparisonStatus];
+  if (status) text.push(status.label);
+  entry.textContent = text.join(" · ");
   return entry;
 }

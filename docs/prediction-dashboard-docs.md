@@ -6,11 +6,11 @@
 
 1. Choose a file under **Document**. **Source Markdown** shows the full text with matched evidence highlighted. **(text mismatch)** means the source differs from the text used to make the prediction, so some highlights may be incomplete.
 1. Select a highlight and expand a quote to see its linked values. Select an entry to jump to its saved value in **Prediction review** when available. Select a prediction value to list its evidence and jump back to a source occurrence. **Evidence without a source match** lists unmatched quotes.
-1. With a reference, use **Correct**, **Missing prediction**, and **Missing reference** to filter the comparison. The value borders are solid, dashed, and dotted, respectively. Values are ungraded when the reference is unavailable.
+1. With a reference, use **Correct**, **Missing prediction**, and **Missing reference** to filter the comparison. The filter buttons and their values share solid, dashed, and dotted borders, respectively. Values are ungraded when the reference is unavailable.
 
 Under **Field colors**, choose **Light** for light fills with dark text, **Dark** (the default) for dark fills with white text, or **None** for neutral source highlights and underlined prediction values. The **Source Markdown** legend lists every field with matched evidence in all three modes. Overlapping quotes in **Source Markdown** have a double underline, with stripes for four or more distinct quotes. When you select evidence, outlines replace the underlines across the selected quotes. Select `pond-margin-overlap.pdf` in the example to see the overlap.
 
-Use **Show tooltips** to control hints on hover and keyboard focus. **Request totals** and **Saved reasoning** show available usage, errors, and reasoning for the document.
+With **Show tooltips** enabled, hover or focus a source highlight to preview its linked fields and any overlap. Comparison values with a border have a tooltip that names their status. Evidence entries show saved confidence, comparison status, and missing source matches directly in the list. **Request totals** and **Saved reasoning** show available usage, errors, and reasoning for the document.
 
 ## Export a prediction file
 

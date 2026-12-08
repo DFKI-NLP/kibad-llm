@@ -1,4 +1,4 @@
-/** Show contextual help for the described elements in the inspection workspace. */
+/** Show optional previews for elements that provide tooltip text. */
 
 const VIEWPORT_MARGIN = 8;
 
@@ -19,14 +19,14 @@ export function tooltipPosition(anchor, tooltip, viewport) {
 
 /**
  * Show description tooltips for keyboard focus and mouse hover in the workspace.
- * @param {HTMLElement} workspace Workspace containing described elements.
+ * @param {HTMLElement} workspace Workspace containing the tooltip triggers.
  * @param {HTMLInputElement} setting Checkbox controlling whether tooltips appear.
  * @returns {Function} Reposition or dismiss the active tooltip after the workspace updates.
  */
 export function installTooltips(workspace, setting) {
   const tooltip = document.createElement("div");
   tooltip.className = "inspection-tooltip";
-  // The target provides the description to assistive technology.
+  // The workspace already exposes this information to assistive technology.
   tooltip.setAttribute("aria-hidden", "true");
   tooltip.hidden = true;
   document.body.append(tooltip);
@@ -35,10 +35,10 @@ export function installTooltips(workspace, setting) {
   let focused = null;
   let active = null;
 
-  /** Find the closest described workspace element when tooltips are enabled. */
+  /** Find the closest explicit tooltip trigger when tooltips are enabled. */
   function targetFor(node) {
     if (!setting.checked || !(node instanceof Element)) return null;
-    const target = node.closest("[aria-description]");
+    const target = node.closest("[data-tooltip]");
     return target && workspace.contains(target) ? target : null;
   }
 
@@ -61,12 +61,12 @@ export function installTooltips(workspace, setting) {
     tooltip.style.top = `${position.top}px`;
   }
 
-  /** Show the target's description or hide the tooltip when there is no target. */
+  /** Show the target's tooltip text or hide the popup when there is no target. */
   function show(target) {
     active = target;
     tooltip.hidden = !target;
     if (target) {
-      tooltip.textContent = target.getAttribute("aria-description");
+      tooltip.textContent = target.dataset.tooltip;
       refresh();
     }
   }

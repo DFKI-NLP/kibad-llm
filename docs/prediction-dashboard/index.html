@@ -59,57 +59,48 @@
         </section>
 
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
-          <h2 id="detail-heading" tabindex="0"
-              aria-description="Review evidence, the final prediction, and reference records for the selected document.">Extraction</h2>
+          <h2 id="detail-heading">Extraction</h2>
           <section id="linked-evidence" aria-labelledby="linked-evidence-heading" hidden>
-            <h3 id="linked-evidence-heading" tabindex="0"
-                aria-description="Select an entry under a quote to jump to its predicted value when available.">Evidence at this selection</h3>
+            <h3 id="linked-evidence-heading" tabindex="-1">Evidence at this selection</h3>
+            <p class="review-hint">Expand a quote, then select an entry to jump to its predicted value when available.</p>
             <div class="evidence-choices evidence-groups" id="linked-evidence-options"></div>
           </section>
-          <p id="evidence-status" role="status" tabindex="0"
-             aria-description="Shows when the current selection has no evidence, no source match, or no matching predicted value."></p>
+          <p id="evidence-status" role="status"></p>
           <section id="comparison-panel" aria-labelledby="comparison-heading">
-            <h3 id="comparison-heading" tabindex="0"
-                aria-description="Review the saved prediction and compare it with the reference when available.">Prediction review</h3>
+            <h3 id="comparison-heading">Prediction review</h3>
+            <p id="comparison-hint" class="review-hint">Select a predicted value to see its evidence.</p>
             <div class="comparison-filters" role="group" aria-label="Filter values by comparison status" hidden>
               <button type="button" class="comparison-value" data-comparison-filter="all"
-                      aria-controls="comparison-result" aria-pressed="true"
-                      aria-description="Show all values in the comparison.">All</button>
+                      aria-controls="comparison-result" aria-pressed="true">All</button>
               <button type="button" class="comparison-value" data-comparison-filter="correct" data-comparison-status="correct"
-                      aria-controls="comparison-result" aria-pressed="false"
-                      aria-description="Show values that appear in both the prediction and the reference.">Correct</button>
+                      aria-controls="comparison-result" aria-pressed="false">Correct</button>
               <button type="button" class="comparison-value" data-comparison-filter="missing-prediction" data-comparison-status="missing-prediction"
-                      aria-controls="comparison-result" aria-pressed="false"
-                      aria-description="Show values that appear only in the reference.">Missing prediction</button>
+                      aria-controls="comparison-result" aria-pressed="false">Missing prediction</button>
               <button type="button" class="comparison-value" data-comparison-filter="missing-reference" data-comparison-status="missing-reference"
-                      aria-controls="comparison-result" aria-pressed="false"
-                      aria-description="Show values that appear only in the prediction.">Missing reference</button>
+                      aria-controls="comparison-result" aria-pressed="false">Missing reference</button>
             </div>
-            <p id="comparison-unavailable" tabindex="0" hidden
-               aria-description="Values have no comparison status when a reference is unavailable.">No reference is available for this document.</p>
-            <pre id="comparison-result" tabindex="0"
-                 aria-description="Select a predicted value to show its evidence. Value borders show comparison status when a reference is available."></pre>
+            <p id="comparison-unavailable" hidden>No reference is available for this document.</p>
+            <pre id="comparison-result" tabindex="0"></pre>
           </section>
           <section id="value-evidence" aria-labelledby="value-evidence-heading" hidden>
-            <h3 id="value-evidence-heading" tabindex="-1"
-                aria-description="Evidence from all requests for the selected predicted value."></h3>
+            <h3 id="value-evidence-heading" tabindex="-1"></h3>
             <p>No evidence was saved for this predicted value.</p>
             <ol class="evidence-choices" role="list" aria-label="Evidence occurrences"></ol>
           </section>
           <details id="unmatched-evidence" hidden>
-            <summary aria-description="Review evidence anchors that the exporter could not find in the source Markdown."></summary>
+            <summary></summary>
             <div class="evidence-choices" id="unmatched-evidence-options"></div>
           </details>
         </section>
       </div>
 
       <details class="document-details" id="request-reasoning" hidden>
-        <summary id="request-reasoning-heading" aria-description="Reasoning text saved with the extraction requests for this document.">Saved reasoning</summary>
+        <summary id="request-reasoning-heading">Saved reasoning</summary>
         <div id="request-reasoning-content"></div>
       </details>
 
       <details class="document-details" id="request-totals" hidden>
-        <summary aria-description="Errors and backend usage totaled across the selected document's requests.">Request totals</summary>
+        <summary>Request totals</summary>
         <div class="request-statistics">
           <section aria-labelledby="request-errors-heading">
             <h2 id="request-errors-heading">Errors</h2>

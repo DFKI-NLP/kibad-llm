@@ -1,4 +1,10 @@
-/** Filter the exporter's comparison tree for the dashboard's status controls. */
+/** Label comparison statuses and filter the exporter's comparison tree. */
+
+export const comparisonStatuses = {
+  correct: { label: "Correct", detail: "In both the prediction and the reference" },
+  "missing-prediction": { label: "Missing prediction", detail: "Only in the reference" },
+  "missing-reference": { label: "Missing reference", detail: "Only in the prediction" },
+};
 
 /**
  * Keep matching leaves and their enclosing fields, with the original prediction paths.
