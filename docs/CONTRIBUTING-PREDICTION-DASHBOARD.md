@@ -35,7 +35,7 @@ ExtractionRequest = {
   extraction: JSONValue       // Structured output with metadata wrappers removed
   evidence: Evidence[]
   reasoning?: string
-  metadata?: JSONObject       // Extra saved fields for this request
+  metadata?: RequestMetadata
 }
 
 Evidence = {
@@ -81,7 +81,26 @@ A scalar value or an empty list or object can carry `prediction_path`, `referenc
 
 `reasoning` stores the saved request reasoning when available. `metadata` preserves extra saved fields and allows additional keys. For multi-request rows, the exporter reads aligned `*_list` columns at the request’s index and removes the `_list` suffix from the field name.
 
-The **Request totals** panel reads the optional `errors`, legacy `error`, and `backend_metadata.usage` fields documented in the schema. The panel interprets those values when computing totals, and the schema accepts them even when their values are unusable for totals.
+The pseudocode below shows the forms used by **Request totals**. The schema also accepts other JSON values at these optional keys.
+
+```typescript
+RequestMetadata = {
+  errors?: JSONValue[]         // Each nonblank string counts as an error
+  error?: string | null        // Legacy single error report
+  backend_metadata?: {
+    usage?: {
+      total_tokens?: number
+      input_tokens?: number
+      output_tokens?: number
+      prompt_tokens?: number
+      completion_tokens?: number
+      [name: string]: JSONValue // Backend-specific counters
+    }
+    [name: string]: JSONValue
+  } | null
+  [name: string]: JSONValue
+}
+```
 
 ## Ratings JSON format
 
