@@ -1,6 +1,10 @@
 /** Render the reasoning text saved with a document's extraction requests. */
 
-/** Show only nonblank reasoning, labeled by the original request when needed. */
+/**
+ * Show only nonblank reasoning, labeled by the original request when needed.
+ * @param {HTMLDetailsElement} panel Saved reasoning disclosure.
+ * @param {Object[]} requests Saved requests in their original order.
+ */
 export function renderReasoning(panel, requests) {
   const content = panel.querySelector("#request-reasoning-content");
   const fragment = document.createDocumentFragment();

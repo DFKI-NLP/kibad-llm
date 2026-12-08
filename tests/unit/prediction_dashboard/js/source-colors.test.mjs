@@ -9,6 +9,7 @@ import {
 } from "../../../../docs/prediction-dashboard/source-colors.mjs";
 
 test("assigns distinct field colors consistently across documents and array indices", () => {
+  /** Wrap test evidence in a single saved request. */
   const document = (evidence) => ({ requests: [{ evidence }] });
   const first = document([
     { path: ["taxa", 0, "name"], spans: [[0, 1]] },

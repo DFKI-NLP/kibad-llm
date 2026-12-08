@@ -6,6 +6,12 @@ import { evidenceFieldKey, fieldBands } from "./source-colors.mjs";
 
 const STRIPED_QUOTE_COUNT = 4;
 
+/**
+ * Split the source wherever an evidence occurrence starts or ends.
+ * @param {string[]} characters Source Markdown split into Unicode code points.
+ * @param {Object[]} evidence Evidence with document-relative spans.
+ * @returns {Object[]} Adjacent source segments with covering evidence indices and quote counts.
+ */
 export function evidenceSegments(characters, evidence) {
   const events = new Map([[0, []], [characters.length, []]]);
   evidence.forEach((item, index) => {
@@ -37,7 +43,12 @@ export function evidenceSegments(characters, evidence) {
   });
 }
 
-/** Find the distinct full spans covering this part of the source. */
+/**
+ * Find the distinct full spans covering a highlighted segment.
+ * @param {Object} segment Source offsets and covering evidence indices.
+ * @param {Object[]} evidence Evidence with document-relative spans.
+ * @returns {number[][]} Covering spans ordered from shortest to longest.
+ */
 export function evidenceSpansAt({ start, end, items }, evidence) {
   const spans = new Map();
   for (const index of items) {
@@ -48,6 +59,13 @@ export function evidenceSpansAt({ start, end, items }, evidence) {
   return [...spans.values()].sort(([aStart, aEnd], [bStart, bEnd]) => (aEnd - aStart) - (bEnd - bStart));
 }
 
+/**
+ * Create a focusable source highlight with a description of its linked fields.
+ * @param {Object} segment Visible segment text and evidence indices.
+ * @param {Object[]} evidence Evidence for the whole document.
+ * @param {Object} style Fill and overlap indicators for this segment.
+ * @returns {HTMLElement} The unmounted highlight.
+ */
 function createHighlight({ text, items }, evidence, { overlap, striped, background }) {
   const mark = document.createElement("mark");
   mark.className = "evidence-highlight";
@@ -68,6 +86,13 @@ function createHighlight({ text, items }, evidence, { overlap, striped, backgrou
   return mark;
 }
 
+/**
+ * Show the field colors and the stripe label when the source uses it.
+ * @param {HTMLElement} legend Destination list.
+ * @param {Set<string>} fields Keys for fields represented in this source.
+ * @param {Map} palette Shared field labels and colors.
+ * @param {boolean} striped Whether any segment uses the overlap stripe fill.
+ */
 function renderLegend(legend, fields, palette, striped) {
   const entries = [...fields].sort().map((key) => {
     const { label, color } = palette.get(key);
@@ -87,6 +112,11 @@ function renderLegend(legend, fields, palette, striped) {
   legend.hidden = !entries.length;
 }
 
+/**
+ * Render source text and its focusable evidence highlights.
+ * @param {Object} options Source and legend elements, code points, evidence, palette, and selection handler.
+ * @returns {Object[]} Highlight elements with document offsets and evidence indices.
+ */
 export function renderSource({ container, legend, characters, evidence, palette, selectHighlight }) {
   const fragment = document.createDocumentFragment();
   const highlights = [];

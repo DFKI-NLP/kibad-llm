@@ -2,14 +2,23 @@
 
 import { formatPath, isRecord } from "./inspection.mjs";
 
-/** Read the current error list or the legacy single-error field. */
+/**
+ * Read the current error list or the legacy single-error field.
+ * @param {Object | undefined} metadata Saved request metadata.
+ * @returns {Array<string | null> | undefined} Reported entries if error reporting was available.
+ */
 function reportedErrors(metadata) {
   if (Array.isArray(metadata?.errors)) return metadata.errors;
   const legacy = metadata?.error;
   return legacy === null || typeof legacy === "string" ? [legacy] : undefined;
 }
 
-/** Walk backend-native usage without assuming any counter names. */
+/**
+ * Walk backend-native usage without assuming any counter names.
+ * @param {*} value Counter or container at the current path.
+ * @param {Array<string | number>} [path] Path from the usage root.
+ * @yields {[Array<string | number>, number]} Counter path and its finite numeric value.
+ */
 function* numericCounters(value, path = []) {
   if (Number.isFinite(value)) {
     yield [path, value];
@@ -20,7 +29,11 @@ function* numericCounters(value, path = []) {
   }
 }
 
-/** Use the backend total or a complete input/output pair from the same request. */
+/**
+ * Use the backend total or a complete input/output pair from the same request.
+ * @param {Object} usage Backend usage metadata for one request.
+ * @returns {number | undefined} Total tokens when a total can be determined.
+ */
 function reportedTokens(usage) {
   if (Number.isFinite(usage.total_tokens)) return usage.total_tokens;
   for (const [input, output] of [
@@ -32,7 +45,11 @@ function reportedTokens(usage) {
   return undefined;
 }
 
-/** Count error messages and sum numeric usage by path, retaining reporting coverage. */
+/**
+ * Count error messages and sum numeric usage by path, retaining reporting coverage.
+ * @param {Object[]} requests Saved extraction requests.
+ * @returns {Object} Error and token totals, message counts, and per-counter usage totals.
+ */
 export function requestTotals(requests) {
   let errorCount = 0;
   let errorReports = 0;
@@ -71,7 +88,11 @@ export function requestTotals(requests) {
 
 const formatNumber = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 16 });
 
-/** Render document totals when any requests report errors or numeric usage. */
+/**
+ * Render document totals when any requests report errors or numeric usage.
+ * @param {HTMLDetailsElement} panel Request totals disclosure.
+ * @param {Object[]} requests Saved extraction requests for the open document.
+ */
 export function renderRequestTotals(panel, requests) {
   const { errorCount, errorReports, errors, tokenCount, tokenReports, usage } = requestTotals(requests);
   const count = requests.length;

@@ -1,6 +1,13 @@
 /** Render an evidence entry with its saved confidence and prediction review status. */
 
-/** Add visual indicators and include their meaning in the entry's description. */
+/**
+ * Add visual indicators and include their meaning in the entry's description.
+ * @param {string} label Visible field, value, or anchor.
+ * @param {Object} review Optional saved confidence and linked comparison status.
+ * @param {string} description Help text for the entry's action.
+ * @param {Function} onSelect Handler for activating the button.
+ * @returns {HTMLButtonElement} Evidence entry with accessible descriptions of its indicators.
+ */
 export function createEvidenceEntry(label, { confidence, comparisonStatus }, description, onSelect) {
   const entry = document.createElement("button");
   entry.type = "button";

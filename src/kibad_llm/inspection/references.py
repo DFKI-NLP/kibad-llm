@@ -63,17 +63,39 @@ class References:
     missing: DocumentReference | None = None
 
     def for_document(self, filename: str) -> DocumentReference | None:
-        """Return the document reference after stripping the prediction filename extension."""
+        """Look up a reference by the filename stem used in evaluation.
+
+        Args:
+            filename: Saved prediction filename, including its extension.
+
+        Returns:
+            The document reference, the dataset's fallback for missing IDs, or `None`.
+        """
         return self.documents.get(strip_filename_extension(filename), self.missing)
 
 
 def _faktencheck_reference(fields: dict[str, Any]) -> DocumentReference:
-    """Index the flattened fields used by the Faktencheck Core evaluation."""
+    """Index the flattened fields used by the Faktencheck Core evaluation.
+
+    Args:
+        fields: One document's nested Faktencheck reference fields.
+
+    Returns:
+        The supported fields and a matcher for individual extracted values.
+    """
     fields = {name: value for name, value in fields.items() if name in _FAKTENCHECK_ROOTS}
     values = flatten_to_value_lists(fields, remove_empty_values=True)
 
     def matches(extraction: Any, path: _EvidencePath) -> bool | None:
-        """Compare a selected value to the reference values at its flattened field."""
+        """Check which reference values occur at the selected field.
+
+        Args:
+            extraction: Request extraction with metadata removed.
+            path: Object keys and indices locating the evidence value.
+
+        Returns:
+            Whether the extracted value is present, or `None` for fields outside the evaluation.
+        """
         name = ".".join(part for part in path if isinstance(part, str))
         if name not in _FAKTENCHECK_FIELDS:
             return None
@@ -87,14 +109,29 @@ def _faktencheck_reference(fields: dict[str, Any]) -> DocumentReference:
 
 
 def _trend_reference(fields: dict[str, Any]) -> DocumentReference:
-    """Index full Organism Trends compounds with the evaluation's ignored subgroup."""
+    """Index Organism Trends records using the evaluation's relation comparison.
+
+    Args:
+        fields: One document's trend records, keyed by extraction field.
+
+    Returns:
+        The original records and a matcher that ignores the subgroup field.
+    """
     ignored = [_TREND_SUBGROUP]
     compounds = {
         _convert_dict_to_tuple(record, ignored) for record in fields.get(_TREND_FIELD, [])
     }
 
     def matches(extraction: Any, path: _EvidencePath) -> bool | None:
-        """Compare the enclosing relation for each evidence leaf of an organism trend."""
+        """Check the enclosing trend relation against the reference.
+
+        Args:
+            extraction: Request extraction with metadata removed.
+            path: Object keys and indices locating a value in the extraction.
+
+        Returns:
+            Whether the enclosing relation is present, or `None` for evidence outside a trend record.
+        """
         if len(path) < 2 or path[0] != _TREND_FIELD or not isinstance(path[1], int):
             return None
 

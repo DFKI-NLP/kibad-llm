@@ -129,7 +129,14 @@ def test_export_preserves_every_aligned_request_column() -> None:
 def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     tmp_path, monkeypatch, capsys, final_prediction
 ):
-    """Keep filename matches and skip filenames missing from the archive."""
+    """Keep filename matches and skip filenames missing from the archive.
+
+    Args:
+        tmp_path: Temporary directory for the prediction, archive, and output files.
+        monkeypatch: Fixture for setting the CLI arguments.
+        capsys: Fixture for reading the skipped-file warning.
+        final_prediction: Saved result to round-trip, including an absent prediction.
+    """
     predictions = tmp_path / "predictions.jsonl"
     sources = tmp_path / "texts.jsonl.gz"
     output = tmp_path / "inspection.json"
@@ -264,7 +271,11 @@ def test_export_keeps_embedded_text_on_hash_mismatch() -> None:
 
 @pytest.mark.parametrize("final_prediction", [[], "forest"])
 def test_export_rejects_non_object_predictions(final_prediction):
-    """Report the document whose saved result falls outside the inspection contract."""
+    """Report the document whose saved result falls outside the inspection contract.
+
+    Args:
+        final_prediction: Non-object saved result that the exporter must reject.
+    """
     with pytest.raises(ValueError, match=r"sample\.pdf: structured prediction must be"):
         prepare_inspection(
             {
@@ -285,7 +296,11 @@ def test_source_archive_required_for_external_only_predictions():
 
 @pytest.mark.parametrize("column", ["character_end_list", "future_field_list"])
 def test_misaligned_call_metadata_names_the_document(column: str):
-    """Misaligned lists should never produce highlights on a different request."""
+    """Report the document and column when saved request lists are misaligned.
+
+    Args:
+        column: Saved request column to supply with the wrong length.
+    """
     with pytest.raises(ValueError, match=rf"sample\.pdf: {column}"):
         prepare_inspection(
             {

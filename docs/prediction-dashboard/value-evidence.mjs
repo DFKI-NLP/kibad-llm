@@ -3,7 +3,12 @@
 import { createEvidenceEntry } from "./evidence-entry.mjs";
 import { formatPath } from "./inspection.mjs";
 
-/** Show selectable occurrences and label anchors that have no source span. */
+/**
+ * Show selectable occurrences and label anchors that have no source span.
+ * @param {HTMLElement} panel Evidence panel for the selected value.
+ * @param {Object} review Selected value, comparison status, occurrences, and document evidence.
+ * @param {Function} onSelect Receives an evidence index and its source span when available.
+ */
 export function renderValueEvidence(panel, { path, value, status, matches, evidence }, onSelect) {
   const heading = panel.querySelector("h3");
   const empty = panel.querySelector("p");

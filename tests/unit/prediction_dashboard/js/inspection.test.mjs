@@ -59,6 +59,7 @@ test("selects full spans at the clicked position and groups identical occurrence
 test("keeps the latest jump highlighted across source and prediction targets", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const active = new Set();
+  /** Supply only the DOM geometry and listeners used by the jump helper. */
   const element = (name) => ({
     focus() {},
     scrollIntoView() {},

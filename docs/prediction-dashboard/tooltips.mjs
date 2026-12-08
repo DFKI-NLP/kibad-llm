@@ -2,6 +2,13 @@
 
 const VIEWPORT_MARGIN = 8;
 
+/**
+ * Place a tooltip below its target if it fits and keep it within the viewport.
+ * @param {Object} anchor Target bounds in viewport coordinates.
+ * @param {Object} tooltip Tooltip width and height.
+ * @param {Object} viewport Available width and height.
+ * @returns {{left: number, top: number}} Position in viewport coordinates.
+ */
 export function tooltipPosition(anchor, tooltip, viewport) {
   const belowFits = anchor.bottom + tooltip.height + VIEWPORT_MARGIN <= viewport.height;
   return {
@@ -10,6 +17,12 @@ export function tooltipPosition(anchor, tooltip, viewport) {
   };
 }
 
+/**
+ * Show description tooltips for keyboard focus and mouse hover in the workspace.
+ * @param {HTMLElement} workspace Workspace containing described elements.
+ * @param {HTMLInputElement} setting Checkbox controlling whether tooltips appear.
+ * @returns {Function} Reposition or dismiss the active tooltip after the workspace updates.
+ */
 export function installTooltips(workspace, setting) {
   const tooltip = document.createElement("div");
   tooltip.className = "inspection-tooltip";
@@ -22,12 +35,14 @@ export function installTooltips(workspace, setting) {
   let focused = null;
   let active = null;
 
+  /** Find the closest described workspace element when tooltips are enabled. */
   function targetFor(node) {
     if (!setting.checked || !(node instanceof Element)) return null;
     const target = node.closest("[aria-description]");
     return target && workspace.contains(target) ? target : null;
   }
 
+  /** Reposition the tooltip or close it if the active target left the viewport. */
   function refresh() {
     if (!active) return;
     const anchor = active.getBoundingClientRect();
@@ -46,6 +61,7 @@ export function installTooltips(workspace, setting) {
     tooltip.style.top = `${position.top}px`;
   }
 
+  /** Show the target's description or hide the tooltip when there is no target. */
   function show(target) {
     active = target;
     tooltip.hidden = !target;
@@ -55,6 +71,7 @@ export function installTooltips(workspace, setting) {
     }
   }
 
+  /** Track pointer changes and restore the focused target when the pointer leaves. */
   function setHovered(target) {
     if (target === hovered) return;
     const previous = hovered;

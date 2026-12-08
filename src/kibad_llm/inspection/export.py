@@ -27,7 +27,19 @@ _REQUEST_FIELDS = {
 def _text_for_prediction(
     filename: str, row: dict[str, Any], source_texts: Rows | None
 ) -> str | None:
-    """Return embedded text or look up the source text by filename."""
+    """Prefer embedded source text, then look up the filename in the archive.
+
+    Args:
+        filename: Filename used as the prediction and source record ID.
+        row: Raw prediction row.
+        source_texts: Optional source rows indexed by filename.
+
+    Returns:
+        Source Markdown, or `None` if an archive was supplied without usable text for this file.
+
+    Raises:
+        ValueError: If embedded text is invalid or neither text nor an archive was supplied.
+    """
     embedded = row.get("text")
     if embedded is not None:
         if not isinstance(embedded, str):
@@ -46,7 +58,15 @@ def _text_for_prediction(
 def _evidence_nodes(
     node: Any, path: tuple[str | int, ...] = ()
 ) -> Iterator[tuple[tuple[str | int, ...], dict[str, Any]]]:
-    """Find anchored metadata wrappers and their paths in the unwrapped extraction."""
+    """Find saved metadata wrappers with a nonblank evidence anchor.
+
+    Args:
+        node: Current value in the extraction with metadata.
+        path: Location that the value will occupy after metadata is removed.
+
+    Yields:
+        The unwrapped extraction path and original metadata wrapper for each anchor.
+    """
     if isinstance(node, dict):
         if _is_wrapper_dict(node, WRAPPED_CONTENT_KEY):
             anchor = node.get("evidence_anchor")
@@ -67,7 +87,23 @@ def _request(
     *,
     text_hash_mismatch: bool,
 ) -> dict[str, Any]:
-    """Match evidence in the saved request range, clipping it if the source changed."""
+    """Match request evidence within its portion of the source Markdown.
+
+    Args:
+        text: Full document source.
+        row: Saved columns for one extraction request.
+        reference: Document reference to check against, if available.
+
+    Keyword Args:
+        text_hash_mismatch: Allow clipping the saved range to a shorter source.
+
+    Returns:
+        Request offsets, the unwrapped extraction, evidence, and any saved reasoning and metadata.
+
+    Raises:
+        ValueError: If the saved range is invalid for the selected text.
+        KeyError: If the request lacks its structured extraction with metadata.
+    """
     start = row.get("character_start", 0)
     end = row.get("character_end", len(text))
     if (
@@ -108,7 +144,17 @@ def _request(
 
 
 def _request_rows(row: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    """Split saved request columns into per-call rows without dropping extra fields."""
+    """Split the saved columns into per-request records.
+
+    Args:
+        row: Saved prediction in single- or multi-request form.
+
+    Yields:
+        Request rows in saved order, including extra request columns.
+
+    Raises:
+        ValueError: If the extraction column is missing or the request columns are misaligned.
+    """
     if "structured_with_metadata_list" not in row:
         if "structured_with_metadata" not in row:
             raise ValueError("expected structured_with_metadata or structured_with_metadata_list")
@@ -155,6 +201,7 @@ def prepare_inspection(
 
     Raises:
         ValueError: If a prediction needs a source archive or contains invalid data.
+        KeyError: If a request lacks its structured extraction with metadata.
     """
     documents: list[dict[str, Any]] = []
     skipped = []

@@ -4,10 +4,20 @@ import { formatPath } from "./inspection.mjs";
 
 const colors = ["#58beba", "#7db8f2", "#b59ade", "#93d1a5", "#f1aa71", "#f7de6a", "#e48ba7", "#a9a9a2"];
 
+/**
+ * Identify an evidence field across occurrences in different array positions.
+ * @param {Array<string | number>} path Path within an extraction.
+ * @returns {string} Serialized list of the path's object keys.
+ */
 export function evidenceFieldKey(path) {
   return JSON.stringify(path.filter((part) => typeof part === "string"));
 }
 
+/**
+ * Assign consistent field colors across the documents in one export.
+ * @param {Object[]} documents Inspection documents with their request evidence.
+ * @returns {Map<string, {label: string, color: string}>} Labels and colors for fields with source spans.
+ */
 export function sourceFieldPalette(documents) {
   const keys = new Set();
   for (const { requests } of documents) {
@@ -23,7 +33,12 @@ export function sourceFieldPalette(documents) {
   }]));
 }
 
-/** Look up field colors by prediction evidence key for anchors with a source match. */
+/**
+ * Look up field colors by prediction evidence key for anchors with a source match.
+ * @param {Object[]} evidence Evidence with document offsets and value match keys.
+ * @param {Map} palette Shared field labels and colors.
+ * @returns {Map<string, string>} Colors keyed by the matching prediction value.
+ */
 export function matchedEvidenceColors(evidence, palette) {
   const colorsByKey = new Map();
   for (const { key, path, spans } of evidence) {
@@ -34,7 +49,11 @@ export function matchedEvidenceColors(evidence, palette) {
   return colorsByKey;
 }
 
-/** Give each field an equally sized band in a consistent order. */
+/**
+ * Give each field an equally sized band in a consistent order.
+ * @param {string[]} fieldColors Colors ordered by their field keys.
+ * @returns {string | undefined} A solid fill or a gradient with one band per field.
+ */
 export function fieldBands(fieldColors) {
   if (fieldColors.length <= 1) return fieldColors[0];
   const stops = fieldColors.map((color, index) => {

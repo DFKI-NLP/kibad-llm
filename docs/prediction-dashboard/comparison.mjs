@@ -1,4 +1,11 @@
-/** Keep matching leaves and their enclosing fields, with the original prediction paths. */
+/** Filter the exporter's comparison tree for the dashboard's status controls. */
+
+/**
+ * Keep matching leaves and their enclosing fields, with the original prediction paths.
+ * @param {Object} node Comparison subtree from the export.
+ * @param {string} status Leaf status to show.
+ * @returns {Object | undefined} Filtered subtree, if it contains a matching leaf.
+ */
 export function filterComparison(node, status) {
   if (node.kind === "leaf") return node.status === status ? node : undefined;
   if (node.kind === "object") {

@@ -13,6 +13,7 @@ import { evidenceSpansAt, renderSource } from "./source.mjs";
 import { installTooltips } from "./tooltips.mjs";
 import { renderValueEvidence } from "./value-evidence.mjs";
 
+/** Look up a fixed element in the dashboard shell. */
 const byId = (id) => document.getElementById(id);
 const input = byId("inspection-file");
 const loadStatus = byId("load-status");
@@ -36,6 +37,10 @@ let selectedHighlight;
 let selectedEvidence;
 let loadSequence = 0;
 
+/**
+ * Show the documents the exporter skipped because source text was unavailable.
+ * @param {string[]} filenames Skipped document filenames.
+ */
 function showSkipped(filenames) {
   byId("skipped-summary").hidden = !filenames.length;
   byId("skipped-summary").open = false;
@@ -48,6 +53,11 @@ function showSkipped(filenames) {
   }));
 }
 
+/**
+ * Open an inspection export and show validation or loading errors beside the file controls.
+ * @param {string} label Uploaded filename or bundled example label.
+ * @param {Function} read Asynchronous reader returning the parsed JSON.
+ */
 async function loadInspection(label, read) {
   const sequence = ++loadSequence;
   showSkipped([]);
@@ -80,6 +90,7 @@ async function loadInspection(label, read) {
   }
 }
 
+/** Render the selected document and reset its evidence navigation. */
 function showDocument() {
   selectedDocument = documents[Number(documentSelect.value)];
   renderRequestTotals(byId("request-totals"), selectedDocument.requests);
@@ -121,7 +132,11 @@ function showDocument() {
   showEvidence();
 }
 
-/** Show the saved evidence for a selected predicted leaf. */
+/**
+ * Show the saved evidence for a selected predicted leaf.
+ * @param {Object | undefined} leaf The selected comparison leaf, if any.
+ * @param {boolean} focusList Whether the evidence heading should receive focus.
+ */
 function showValueEvidence(leaf, focusList) {
   if (!leaf) {
     valueEvidence.hidden = true;
@@ -133,17 +148,30 @@ function showValueEvidence(leaf, focusList) {
   if (focusList) byId("value-evidence-heading").focus();
 }
 
+/**
+ * Collect the highlight segments within a complete evidence occurrence.
+ * @param {number[]} span Start and end offsets in document code points.
+ * @returns {HTMLElement[]} Rendered marks covered by the occurrence.
+ */
 function marksInSpan([start, end]) {
   return highlights.filter((highlight) => highlight.start >= start && highlight.end <= end)
     .map(({ mark }) => mark);
 }
 
+/**
+ * Set the selected source segment and outline every occurrence covering it.
+ * @param {Object | undefined} highlight Source segment to select, if any.
+ */
 function selectHighlight(highlight) {
   selectedHighlight = highlight;
   outlineSource(highlight ? evidenceSpansAt(highlight, evidence).map(marksInSpan) : []);
 }
 
-/** Select an occurrence and reveal its full span when available. */
+/**
+ * Select an occurrence and reveal its full span when available.
+ * @param {number} index Evidence index in the open document.
+ * @param {number[] | undefined} span Document offsets if the anchor matched the source.
+ */
 function selectOccurrence(index, span) {
   const marks = span ? marksInSpan(span) : [];
   selectedHighlight = span ? highlights.find(({ start }) => start === span[0]) : undefined;
@@ -154,7 +182,10 @@ function selectOccurrence(index, span) {
   if (marks.length) revealJumpTarget(marks);
 }
 
-/** Select an evidence entry and jump to its saved prediction when available. */
+/**
+ * Select an evidence entry and jump to its saved prediction when available.
+ * @param {number} index Evidence index in the open document.
+ */
 function selectEvidence(index) {
   selectedEvidence = index;
   showEvidence();
@@ -164,6 +195,10 @@ function selectEvidence(index) {
   }
 }
 
+/**
+ * Show evidence for the selected source location, grouped by saved quote.
+ * @param {number[]} items Evidence indices to display.
+ */
 function showLinkedEvidence(items) {
   const groups = groupEvidenceByQuote(evidence, items);
   const section = byId("linked-evidence");
@@ -173,6 +208,7 @@ function showLinkedEvidence(items) {
   renderEvidenceGroups(byId("linked-evidence-options"), evidence, groups, selectEvidence);
 }
 
+/** Update the evidence status and pressed state of source and detail controls. */
 function showEvidence() {
   const item = evidence[selectedEvidence];
   evidenceStatus.textContent = item?.spans.length === 0
@@ -187,6 +223,10 @@ function showEvidence() {
   refreshTooltip();
 }
 
+/**
+ * Handle source highlight activation and move focus to its linked evidence.
+ * @param {Object} highlight Activated source segment with evidence indices.
+ */
 function selectFromHighlight(highlight) {
   const changed = selectedHighlight !== highlight;
   selectHighlight(highlight);

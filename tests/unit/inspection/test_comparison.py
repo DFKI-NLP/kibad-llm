@@ -4,6 +4,14 @@ from kibad_llm.inspection.comparison import build_comparison
 
 
 def _leaves(node):
+    """Collect leaf values and statuses for assertions.
+
+    Args:
+        node: Root of the comparison subtree to inspect.
+
+    Returns:
+        Value and status pairs in display order.
+    """
     if node["kind"] == "leaf":
         return [(node["value"], node["status"])]
     if node["kind"] == "object":
@@ -16,6 +24,7 @@ def _leaves(node):
 
 
 def test_pairs_reordered_values_once_and_preserves_prediction_indices():
+    """Pair repeated values one-to-one and keep their original prediction paths."""
     view = build_comparison(
         {"habitat": ["forest", "pond", "forest", "meadow"]},
         {"habitat": ["pond", "river", "forest"]},
@@ -38,6 +47,7 @@ def test_pairs_reordered_values_once_and_preserves_prediction_indices():
 
 
 def test_distinguishes_unavailable_reference_empty_reference_and_absent_prediction():
+    """Show the statuses for unavailable, empty, and populated references."""
     prediction = {"habitat": ["forest"], "species_group": None}
     assert _leaves(build_comparison(prediction, None)) == [
         ("forest", "ungraded"),
@@ -55,6 +65,7 @@ def test_distinguishes_unavailable_reference_empty_reference_and_absent_predicti
 
 
 def test_pairs_equal_records_despite_object_key_order_and_null_fields():
+    """Treat reordered fields and omitted nulls as equivalent during alignment."""
     view = build_comparison(
         {"records": [{"group": "plants", "rank": "family", "name": None}]},
         {"records": [{"rank": "family", "group": "plants"}]},
@@ -63,6 +74,7 @@ def test_pairs_equal_records_despite_object_key_order_and_null_fields():
 
 
 def test_prefers_scientific_name_and_uses_unique_german_name_as_fallback():
+    """Pair taxa by scientific name first, then use an unambiguous German name."""
     view = build_comparison(
         {"taxa": [{"scientific_name": "A", "german_name": "fern"}, {"german_name": "pine"}]},
         {
@@ -82,6 +94,7 @@ def test_prefers_scientific_name_and_uses_unique_german_name_as_fallback():
 
 
 def test_does_not_guess_at_an_ambiguous_compound_pairing():
+    """Keep ambiguous records on their original sides of the comparison."""
     view = build_comparison(
         {"taxa": [{"german_name": "fern", "scientific_name": name} for name in ("A", "B")]},
         {"taxa": [{"german_name": "fern", "scientific_name": "C"}]},
@@ -95,6 +108,7 @@ def test_does_not_guess_at_an_ambiguous_compound_pairing():
 
 
 def test_aligns_exact_and_differing_wald_trends():
+    """Pair exact trends before aligning conflicting trends for the same relation."""
     fern = {
         "Hauptgruppe_RoteListen": "fern",
         "Lebensraum": "woodland",
@@ -121,6 +135,7 @@ def test_aligns_exact_and_differing_wald_trends():
 
 
 def test_aligns_ecosystem_terms_and_keeps_conflicting_json_types_separate():
+    """Pair ecosystem terms and show conflicts between different JSON types."""
     view = build_comparison(
         {"ecosystem_type": [{"term": "pond", "category": ["water"]}], "flag": True},
         {"ecosystem_type": [{"term": "pond", "category": "water"}], "flag": 1},

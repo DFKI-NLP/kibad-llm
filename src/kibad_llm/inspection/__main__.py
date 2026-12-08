@@ -11,7 +11,17 @@ from kibad_llm.inspection.references import REFERENCE_FORMATS, load_references
 
 
 def _write_json(output: Path, inspection: dict) -> None:
-    """Replace the output file after serialization completes."""
+    """Replace the output file after serialization completes.
+
+    Args:
+        output: Destination file in an existing directory.
+        inspection: The exported document records and format metadata.
+
+    Raises:
+        OSError: If the temporary file cannot be written or moved into place.
+        TypeError: If a value cannot be serialized as JSON.
+        ValueError: If a value is nonfinite or a container has a circular reference.
+    """
     temporary_path = None
     try:
         with NamedTemporaryFile(
@@ -27,7 +37,11 @@ def _write_json(output: Path, inspection: dict) -> None:
 
 
 def main() -> None:
-    """Load local artifacts and write the standalone viewer's input file."""
+    """Load local artifacts and write the standalone viewer's input file.
+
+    Raises:
+        SystemExit: If argument parsing exits or an input or output error occurs.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("predictions", type=Path, help="Prediction JSONL file from predict.py")
     parser.add_argument(

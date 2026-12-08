@@ -10,7 +10,12 @@ const statusDescriptions = {
   "missing-reference": "Missing reference. This value appears only in the prediction.",
 };
 
-/** Render a leaf as a button when it belongs to the saved prediction. */
+/**
+ * Render a leaf as a button when it belongs to the saved prediction.
+ * @param {Object} node Leaf from the comparison tree.
+ * @param {Function} linkPrediction Callback that registers the button and returns its evidence color.
+ * @returns {HTMLElement} The value with its comparison status and evidence link when available.
+ */
 function renderLeaf(node, linkPrediction) {
   const predicted = node.prediction_path !== undefined;
   const statusDescription = statusDescriptions[node.status];
@@ -34,6 +39,13 @@ function renderLeaf(node, linkPrediction) {
   return leaf;
 }
 
+/**
+ * Append a comparison subtree with JSON punctuation and indentation.
+ * @param {DocumentFragment} container Destination for the rendered nodes.
+ * @param {Object} node Subtree to render.
+ * @param {Function} linkPrediction Callback used to link prediction buttons to evidence.
+ * @param {number} [depth=0] Current indentation level.
+ */
 function appendComparison(container, node, linkPrediction, depth = 0) {
   if (node.kind === "leaf") {
     container.append(renderLeaf(node, linkPrediction));
@@ -65,7 +77,12 @@ function appendComparison(container, node, linkPrediction, depth = 0) {
   container.append(object ? "}" : "]");
 }
 
-/** Render and navigate to predicted leaves in the document comparison. */
+/**
+ * Connect the comparison filters, value selection, and evidence jumps.
+ * @param {HTMLElement} panel Comparison panel with its filters and result container.
+ * @param {Function} onSelectValue Show the selected leaf's evidence or clear the evidence list.
+ * @returns {Object} Functions for rendering, revealing, and checking the status of linked values.
+ */
 export function createComparisonPanel(panel, onSelectValue) {
   const filters = panel.querySelector(".comparison-filters");
   const filterButtons = filters.querySelectorAll("button");
@@ -78,7 +95,11 @@ export function createComparisonPanel(panel, onSelectValue) {
   let comparison;
   let selected;
 
-  /** Update the selected value and its evidence list. */
+  /**
+   * Update the selected value and its evidence list.
+   * @param {Object | undefined} target Registered value button and leaf, if selected.
+   * @param {boolean} focusList Whether the evidence list should receive keyboard focus.
+   */
   function selectValue(target, focusList) {
     selected?.button.removeAttribute("aria-current");
     selected = target;
@@ -86,7 +107,11 @@ export function createComparisonPanel(panel, onSelectValue) {
     onSelectValue(target?.leaf, focusList);
   }
 
-  /** Jump to the first saved leaf with the given evidence key. */
+  /**
+   * Reveal the first matching leaf, restoring the full comparison if a filter hides it.
+   * @param {string | undefined} key Evidence key built from the field, value, and enclosing records.
+   * @returns {boolean} Whether a prediction value was revealed.
+   */
   function reveal(key) {
     const leaf = leavesByEvidenceKey.get(key);
     if (leaf && !targets.has(leaf)) showFilter("all");
@@ -97,6 +122,10 @@ export function createComparisonPanel(panel, onSelectValue) {
     return true;
   }
 
+  /**
+   * Rebuild the displayed comparison and its jump targets for a filter.
+   * @param {string} status A comparison status or `all`.
+   */
   function showFilter(status) {
     for (const button of filterButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.comparisonFilter === status));
@@ -129,7 +158,11 @@ export function createComparisonPanel(panel, onSelectValue) {
     output.scrollLeft = 0;
   }
 
-  /** Refresh the comparison and its jump targets for this document. */
+  /**
+   * Refresh the comparison and its jump targets for this document.
+   * @param {Object} documentData Inspection document with the saved prediction and comparison.
+   * @param {Map<string, string>} colorsByEvidenceKey Field color for each value linked to a source span.
+   */
   function render(documentData, colorsByEvidenceKey) {
     prediction = documentData.prediction;
     comparison = documentData.comparison;
@@ -147,6 +180,11 @@ export function createComparisonPanel(panel, onSelectValue) {
     });
   }
 
+  /**
+   * Look up the status of the same leaf that an evidence jump would reveal.
+   * @param {string | undefined} key Evidence key for the value.
+   * @returns {string | undefined} Leaf status if the value is linked to a saved prediction.
+   */
   function statusForEvidence(key) {
     return leavesByEvidenceKey.get(key)?.status;
   }

@@ -12,6 +12,17 @@ _RECORD_IDENTITIES = {
 
 
 def _record_key(value: Any, *, normalize: bool = True) -> Hashable:
+    """Build a hashable key for comparing structured JSON values.
+
+    Args:
+        value: JSON value from a prediction or reference.
+
+    Keyword Args:
+        normalize: Sort object keys and omit null-valued fields when enabled.
+
+    Returns:
+        A recursive key that preserves array order and distinguishes booleans from numbers.
+    """
     if isinstance(value, dict):
         fields = (
             sorted(key for key, child in value.items() if child is not None)
@@ -28,6 +39,15 @@ def _record_key(value: Any, *, normalize: bool = True) -> Hashable:
 
 
 def _identity_key(value: Any, fields: tuple[str, ...]) -> Hashable | None:
+    """Read the fields that identify a record for list alignment.
+
+    Args:
+        value: Candidate list entry.
+        fields: Ordered field names that form the identity.
+
+    Returns:
+        The combined identity, or `None` if the entry lacks a nonempty value for any field.
+    """
     if not isinstance(value, dict):
         return None
     parts = [value.get(field) for field in fields]
@@ -41,6 +61,15 @@ def _identity_key(value: Any, fields: tuple[str, ...]) -> Hashable | None:
 def _positions_by_key(
     items: dict[int, Any], key_for: Callable[[Any], Hashable | None]
 ) -> dict[Hashable, list[int]]:
+    """Index the candidates by their match keys.
+
+    Args:
+        items: Candidate values keyed by their original list indices.
+        key_for: Function returning a match key or `None` to skip an entry.
+
+    Returns:
+        Original indices grouped by key in encounter order.
+    """
     positions: dict[Hashable, list[int]] = {}
     for index, value in items.items():
         key = key_for(value)
@@ -52,11 +81,29 @@ def _positions_by_key(
 def _align_items(
     prediction: list[Any], reference: list[Any], field: str | int | None
 ) -> list[tuple[Any, Any]]:
+    """Pair equal entries first, then use unambiguous record identities.
+
+    Args:
+        prediction: List entries from the saved prediction.
+        reference: List entries from the available reference.
+        field: The list's enclosing key or index, if present.
+
+    Returns:
+        Pairs in prediction order followed by reference-only entries, with `None` for an absent side.
+    """
     left = dict(enumerate(prediction))
     right = dict(enumerate(reference))
     matched: dict[int, Any] = {}
 
     def match(key_for: Callable[[Any], Hashable | None], *, unique: bool) -> None:
+        """Pair remaining entries with the same key and consume both matches.
+
+        Args:
+            key_for: Function returning a match key or `None` to skip an entry.
+
+        Keyword Args:
+            unique: Require each matched key to occur once on each side.
+        """
         references = _positions_by_key(right, key_for)
         for key, predicted in _positions_by_key(left, key_for).items():
             expected = references.get(key, [])
@@ -80,6 +127,17 @@ def _align_items(
 def _compare(
     prediction: Any, reference: Any, has_reference: bool, path: tuple[str | int, ...]
 ) -> dict[str, Any]:
+    """Align the children at one location or assign a status to its leaf.
+
+    Args:
+        prediction: Saved value at this location, or `None` if absent.
+        reference: Aligned reference value, or `None` if absent.
+        has_reference: Whether a reference was available for the document.
+        path: Object keys and array indices from the root to this location.
+
+    Returns:
+        A comparison node with child nodes or a leaf value and status.
+    """
     value = prediction if prediction is not None else reference
     missing_side = prediction is None or reference is None
     if isinstance(value, list) and (missing_side or isinstance(reference, list)):

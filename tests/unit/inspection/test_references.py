@@ -8,7 +8,11 @@ from kibad_llm.inspection.references import load_references
 
 
 def test_faktencheck_matches_value_in_its_flattened_field(tmp_path: Path) -> None:
-    """Compare nested leaves in their original field and distinguish missing gold."""
+    """Compare nested leaves in their original field and detect absent references.
+
+    Args:
+        tmp_path: Temporary directory for the Faktencheck JSONL reference.
+    """
     path = tmp_path / "core.jsonl.gz"
     with gzip.open(path, "wt", encoding="utf-8") as file:
         file.write(
@@ -42,7 +46,11 @@ def test_faktencheck_matches_value_in_its_flattened_field(tmp_path: Path) -> Non
 
 
 def test_organism_trends_matches_the_full_relation(tmp_path: Path) -> None:
-    """Check that matching uses the whole relation and follows the positive-only dataset."""
+    """Check that matching uses the whole relation and follows the positive-only dataset.
+
+    Args:
+        tmp_path: Temporary directory for the Wald CSV reference.
+    """
     path = tmp_path / "wald.csv"
     path.write_text(
         "Key,Hauptgruppe_RoteListen,Untergruppe_RoteListen,Lebensraum,Antwortvariable,Trend\n"

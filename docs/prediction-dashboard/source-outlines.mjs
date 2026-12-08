@@ -1,5 +1,10 @@
 /** Draw the full extent of selected evidence over the clickable source segments. */
 
+/**
+ * Merge adjacent rectangles on each wrapped line of the occurrence.
+ * @param {HTMLElement[]} marks Highlight segments belonging to one occurrence.
+ * @returns {Object[]} Combined viewport bounds for each line.
+ */
 function lineRects(marks) {
   const rectangles = marks.flatMap((mark) => [...mark.getClientRects()])
     .sort((a, b) => a.top - b.top || a.left - b.left);
@@ -17,13 +22,18 @@ function lineRects(marks) {
   return lines;
 }
 
-/** Outline each group of marks as one occurrence, with a border on each wrapped line. */
+/**
+ * Draw an outline for each occurrence, with a border on each wrapped line.
+ * @param {HTMLElement} source Scrollable source Markdown pane.
+ * @returns {Function} Update the outlined groups of marks, or clear them with an empty list.
+ */
 export function createSourceOutlines(source) {
   const layer = document.createElement("span");
   layer.className = "source-outlines";
   layer.setAttribute("aria-hidden", "true");
   let groups = [];
 
+  /** Position the outlines within the scrollable source using the marks' current bounds. */
   function draw() {
     if (!groups.length || !source.getClientRects().length) {
       layer.remove();
@@ -50,6 +60,10 @@ export function createSourceOutlines(source) {
   }
 
   new ResizeObserver(draw).observe(source);
+  /**
+   * Replace the set of outlined evidence occurrences.
+   * @param {HTMLElement[][]} occurrences Groups of marks, one per occurrence.
+   */
   return function showOutlines(occurrences) {
     groups = occurrences;
     draw();
