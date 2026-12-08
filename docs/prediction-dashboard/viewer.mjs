@@ -29,6 +29,7 @@ const detailPane = byId("detail-pane");
 const valueEvidence = byId("value-evidence");
 const assessmentSetting = byId("manual-assessment");
 const assessmentStatus = byId("assessment-status");
+const assessmentExport = byId("assessment-export");
 const downloadRatings = byId("download-ratings");
 const refreshTooltip = installTooltips(workspace, byId("show-tooltips"));
 const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvidence, refreshTooltip, showDraftStatus);
@@ -51,7 +52,7 @@ function showDraftStatus(saved) {
 
 /** Show file-level assessment controls when manual assessment is enabled. */
 function showAssessmentOptions() {
-  downloadRatings.hidden = !assessmentSetting.checked || !assessment;
+  assessmentExport.hidden = !assessmentSetting.checked || !assessment;
   assessmentStatus.hidden = !assessmentSetting.checked;
 }
 

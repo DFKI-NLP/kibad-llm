@@ -20,7 +20,7 @@ The thumbs next to an opening bracket or brace rate the displayed scalar values 
 
 Manual assessment currently covers the values shown. Completeness, such as whether a collection should contain additional items or fields, is outside its scope.
 
-Choose **Download ratings** under **Open inspection JSON** to export ratings across all documents in the loaded file. The browser saves a draft for that exact inspection file, which you can reopen to continue. Keep the inspection JSON with the downloaded ratings to resolve the original values and paths.
+Choose **Download ratings** under **Assessment export** to export ratings across all documents in the loaded file. The browser saves a draft for that exact inspection file, which you can reopen to continue. Keep the inspection JSON with the downloaded ratings to resolve the original values and paths.
 
 ## Export a prediction file
 
