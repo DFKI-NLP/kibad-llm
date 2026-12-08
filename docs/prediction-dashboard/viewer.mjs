@@ -19,7 +19,7 @@ const input = byId("inspection-file");
 const loadStatus = byId("load-status");
 const workspace = byId("workspace");
 const documentSelect = byId("document-select");
-const fieldColorSelect = byId("field-colors");
+const fieldColorPicker = byId("field-colors");
 const inspectionSummary = byId("inspection-summary");
 const evidenceStatus = byId("evidence-status");
 const source = byId("source");
@@ -56,7 +56,7 @@ function showSkipped(filenames) {
 
 /** Apply the chosen colors to the shared field variables. */
 function showFieldColors() {
-  const mode = fieldColorSelect.value;
+  const mode = fieldColorPicker.querySelector("input:checked").value;
   workspace.dataset.fieldColors = mode;
   for (const { property, light, dark } of sourcePalette.values()) {
     workspace.style.setProperty(property, mode === "light" ? light : dark);
@@ -271,4 +271,4 @@ byId("load-example").addEventListener("click", () => {
 });
 
 documentSelect.addEventListener("change", showDocument);
-fieldColorSelect.addEventListener("change", showFieldColors);
+fieldColorPicker.addEventListener("change", showFieldColors);

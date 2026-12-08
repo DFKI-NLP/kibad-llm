@@ -36,13 +36,13 @@
           </div>
           <select id="document-select" aria-describedby="inspection-summary"></select>
         </div>
-        <div class="field-color-picker">
-          <label for="field-colors">Field colors</label>
-          <select id="field-colors">
-            <option value="light">Light</option>
-            <option value="dark" selected>Dark</option>
-            <option value="none">None</option>
-          </select>
+        <div id="field-colors" class="field-color-picker" role="radiogroup" aria-labelledby="field-colors-label">
+          <span id="field-colors-label">Field colors</span>
+          <div class="field-color-options">
+            <label><input type="radio" name="field-colors" value="light"><span>Light</span></label>
+            <label><input type="radio" name="field-colors" value="dark" checked><span>Dark</span></label>
+            <label><input type="radio" name="field-colors" value="none"><span>None</span></label>
+          </div>
         </div>
         <label class="checkbox-setting">
           <input type="checkbox" id="show-tooltips" checked>
