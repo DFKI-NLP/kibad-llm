@@ -433,25 +433,7 @@ class ESGroupEnum(str, Enum):
 
 
 class EcosystemType(CompoundFeature):
-    """Ökosystemtyp mit Kategorie, Name und Beschreibung."""
-
-    category: EcosystemTypeCategoryEnum = Field(
-        ..., alias="Kategorie", description="Kategorie des Ökosystemtyps"
-    )
-    # Note (JuliaEllerbrok): Eine Zuordnung von Term sollte eigentlich immer möglich sein,
-    # aber sicherheitshalber würde ich "optional" setzen.
-    term: EcosystemTypeTermEnum | None = Field(
-        default=None, alias="Term", description="Name des Ökosystemtyps"
-    )
-    description: str | None = Field(
-        default=None,
-        alias="Beschreibung",
-        description="Beschreibung des Ökosystemtyps",
-    )
-
-
-class EcosystemTypeSimple(CompoundFeature):
-    """Ökosystemtyp mit Kategorie und (wenn möglich) mit Name.
+    """Ökosystemtyp mit Kategorie und (wenn möglich) mit Name und Beschreibung.
     Wenn es im Text um die Ökosystemtyp-Kategorien Meere oder Küsten geht, sind nur die Ökosystemtypen (Namen)
     möglich: Benthal der Nordsee; Benthal der Ostsee; Fels- und Steilküsten; Küstendünen; Pelagial
     der Nordsee; Pelagial der Ostsee; Saisonales Meereis der Nordsee; Saisonales Meereis der
@@ -485,8 +467,15 @@ class EcosystemTypeSimple(CompoundFeature):
     category: EcosystemTypeCategoryEnum = Field(
         ..., alias="Kategorie", description="Kategorie des Ökosystemtyps"
     )
+    # Note (JuliaEllerbrok): Eine Zuordnung von Term sollte eigentlich immer möglich sein,
+    # aber sicherheitshalber würde ich "optional" setzen.
     term: EcosystemTypeTermEnum | None = Field(
         default=None, alias="Term", description="Name des Ökosystemtyps"
+    )
+    description: str | None = Field(
+        default=None,
+        alias="Beschreibung",
+        description="Beschreibung des Ökosystemtyps",
     )
 
 
@@ -611,8 +600,7 @@ class SuccessEnum(str, Enum):
 class ConservationArea(CompoundFeature):
     """Schutzgebiet mit Name, Beschreibung und Erfolg."""
 
-    name: str | None = Field(
-        default=None,
+    name: str = Field(
         alias="Name",
         description="Name des Schutzgebiets",
     )
@@ -1039,7 +1027,7 @@ class EcosystemStudyFeaturesEcosystemType(BaseEcosystemStudyFeatures):
     Ökosystemtypen.
     """
 
-    ecosystem_type: list[EcosystemTypeSimple] = Field(
+    ecosystem_type: list[EcosystemType] = Field(
         default_factory=list,
         alias="Ökosystemtyp",
         description="Welche Ökosystemtypen werden betrachtet?",

@@ -2,10 +2,12 @@
     "file_name": "7T8NZA5Q.pdf",
     "character_start": 0,
     "character_end": 55803,
-    "response_content": "{\n  \"habitat\": [\n    {\n      \"content\": \"Küsten und Küstengewässer\",\n      \"evidence_anchor\": \"monitoring the environmental suitability of coastal waters for Vibrio spp.\"\n    }\n  ],\n  \"taxa\": [\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio cholerae\",\n        \"evidence_anchor\": \"Vibrio cholerae (serogroups O1 and O139) is the causative agent of cholera epidemics\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio cholerae\",\n        \"evidence_anchor\": \"Vibrio cholerae (serogroups O1 und O139) ist der Erreger von Cholera-Epidemien\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio cholerae (serogroups O1 und O139) is the causative agent of cholera epidemics\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio parahaemolyticus\",\n        \"evidence_anchor\": \"V. parahaemolyticus is one of the most common bacterial causes of gastroenteritis\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio parahaemolyticus\",\n        \"evidence_anchor\": \"V. parahaemolyticus ist einer der häufigsten bakteriellen Ursachen von Magen-Darm-Erkrankungen\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio parahaemolyticus is one of the most common bacterial causes of gastroenteritis\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio vulnificus\",\n        \"evidence_anchor\": \"V. vulnificus is associated with wound infections\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio vulnificus\",\n        \"evidence_anchor\": \"V. vulnificus ist mit Wundinfektionen verbunden\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"V. vulnificus is associated with wound infections\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio alginolyticus\",\n        \"evidence_anchor\": \"V. alginolyticus was listed among species investigated in Sweden\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio alginolyticus\",\n        \"evidence_anchor\": \"V. alginolyticus wurde in den Studien erfasst\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"V. alginolyticus was listed among species investigated in Sweden\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio spp.\",\n        \"evidence_anchor\": \"platform (the ECDC Vibrio Map Viewer) to monitor environmental suitability of coastal waters for Vibrio spp.\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"platform (the ECDC Vibrio Map Viewer) to monitor environmental suitability of coastal waters for Vibrio spp.\"\n      }\n    }\n  ],\n  \"biodiversity_level\": [],\n  \"ecosystem_type\": []\n}",
+    "response_content": "{\n  \"habitat\": [\n    {\n      \"content\": \"Küsten und Küstengewässer\",\n      \"evidence_anchor\": \"Vibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters\"\n    }\n  ],\n  \"taxa\": [\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio cholerae\",\n        \"evidence_anchor\": \"Vibrio cholerae (serogroups O1 and O139)\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio cholerae\",\n        \"evidence_anchor\": \"Vibrio cholerae (serogroups O1 and O139)\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio parahaemolyticus\",\n        \"evidence_anchor\": \"V. parahaemolyticus\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio parahaemolyticus\",\n        \"evidence_anchor\": \"V. parahaemolyticus\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio vulnificus\",\n        \"evidence_anchor\": \"V. vulnificus\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio vulnificus\",\n        \"evidence_anchor\": \"V. vulnificus\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio alginolyticus\",\n        \"evidence_anchor\": \"V. alginolyticus\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio alginolyticus\",\n        \"evidence_anchor\": \"V. alginolyticus\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    }\n  ],\n  \"biodiversity_level\": [\n    {\n      \"content\": \"Zusammensetzung der Artengemeinschaft\",\n      \"evidence_anchor\": \"Vibrio infections other than Vibrio cholera, ... species, including V. alginolyticus, V. parahaemolyticus, V. vulnificus\"\n    }\n  ]\n}",
     "structured": {
-        "biodiversity_level": [],
-        "ecosystem_type": [],
+        "biodiversity_level": [
+            "Zusammensetzung der Artengemeinschaft"
+        ],
+        "ecosystem_type": null,
         "habitat": [
             "Küsten und Küstengewässer"
         ],
@@ -29,145 +31,143 @@
                 "german_name": "Vibrio alginolyticus",
                 "scientific_name": "Vibrio alginolyticus",
                 "species_group": "Bakterien"
-            },
-            {
-                "german_name": null,
-                "scientific_name": "Vibrio spp.",
-                "species_group": "Bakterien"
             }
         ]
     },
     "structured_with_metadata": {
-        "biodiversity_level": [],
-        "ecosystem_type": [],
-        "habitat": [
+        "biodiversity_level": [
             {
-                "content": "Küsten und Küstengewässer",
-                "evidence_anchor": "monitoring the environmental suitability of coastal waters for Vibrio spp.",
+                "content": "Zusammensetzung der Artengemeinschaft",
+                "evidence_anchor": "Vibrio infections other than Vibrio cholera, ... species, including V. alginolyticus, V. parahaemolyticus, V. vulnificus",
                 "evidence_num_matches": 0,
                 "first_evidence_end": null,
                 "first_evidence_snippet": null,
                 "first_evidence_start": null
             }
         ],
+        "ecosystem_type": null,
+        "habitat": [
+            {
+                "content": "Küsten und Küstengewässer",
+                "evidence_anchor": "Vibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters",
+                "evidence_num_matches": 1,
+                "first_evidence_end": 3366,
+                "first_evidence_snippet": "in the 21st century due to climate\n[change. https://doi.org/10.1289/EHP2198](https://doi.org/10.1289/EHP2198)\n\n\n\nIntroduction\nVibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio",
+                "first_evidence_start": 3277
+            }
+        ],
         "taxa": [
             {
                 "german_name": {
                     "content": "Vibrio cholerae",
-                    "evidence_anchor": "Vibrio cholerae (serogroups O1 und O139) ist der Erreger von Cholera-Epidemien",
-                    "evidence_num_matches": 0
+                    "evidence_anchor": "Vibrio cholerae (serogroups O1 and O139)",
+                    "evidence_num_matches": 1,
+                    "first_evidence_end": 3461,
+                    "first_evidence_snippet": "waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio cholerae (serogroups O1 and O139) is the\ncausative agent of cholera epidemics, including the outbreak",
+                    "first_evidence_start": 3421
                 },
                 "scientific_name": {
                     "content": "Vibrio cholerae",
-                    "evidence_anchor": "Vibrio cholerae (serogroups O1 and O139) is the causative agent of cholera epidemics",
+                    "evidence_anchor": "Vibrio cholerae (serogroups O1 and O139)",
                     "evidence_num_matches": 1,
-                    "first_evidence_end": 3505.0,
-                    "first_evidence_snippet": "waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio cholerae (serogroups O1 and O139) is the\ncausative agent of cholera epidemics, including the outbreak in\nHaiti (CDC 2010; Chin et al.",
-                    "first_evidence_start": 3421.0
+                    "first_evidence_end": 3461,
+                    "first_evidence_snippet": "waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio cholerae (serogroups O1 and O139) is the\ncausative agent of cholera epidemics, including the outbreak",
+                    "first_evidence_start": 3421
                 },
                 "species_group": {
                     "content": "Bakterien",
-                    "evidence_anchor": "Vibrio cholerae (serogroups O1 und O139) is the causative agent of cholera epidemics",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
+                    "evidence_anchor": "Vibrio spp.",
+                    "evidence_num_matches": 13,
+                    "first_evidence_end": 1586,
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
+                    "first_evidence_start": 1575
                 }
             },
             {
                 "german_name": {
                     "content": "Vibrio parahaemolyticus",
-                    "evidence_anchor": "V. parahaemolyticus ist einer der häufigsten bakteriellen Ursachen von Magen-Darm-Erkrankungen",
-                    "evidence_num_matches": 0
+                    "evidence_anchor": "V. parahaemolyticus",
+                    "evidence_num_matches": 11,
+                    "first_evidence_end": 3650,
+                    "first_evidence_snippet": "2011). Other Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are",
+                    "first_evidence_start": 3631
                 },
                 "scientific_name": {
                     "content": "Vibrio parahaemolyticus",
-                    "evidence_anchor": "V. parahaemolyticus is one of the most common bacterial causes of gastroenteritis",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 4039.0,
-                    "first_evidence_snippet": "sporadic cases of gastroenteritis, wound\ninfections, ear infections, and septicemia. V. parahaemolyticus is\none of the most common bacterial causes of gastroenteritis due to\ncontaminated seafood (Odeyemi 2016) and also causes wound",
-                    "first_evidence_start": 3958.0
+                    "evidence_anchor": "V. parahaemolyticus",
+                    "evidence_num_matches": 11,
+                    "first_evidence_end": 3650,
+                    "first_evidence_snippet": "2011). Other Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are",
+                    "first_evidence_start": 3631
                 },
                 "species_group": {
                     "content": "Bakterien",
-                    "evidence_anchor": "Vibrio parahaemolyticus is one of the most common bacterial causes of gastroenteritis",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
+                    "evidence_anchor": "Vibrio spp.",
+                    "evidence_num_matches": 13,
+                    "first_evidence_end": 1586,
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
+                    "first_evidence_start": 1575
                 }
             },
             {
                 "german_name": {
                     "content": "Vibrio vulnificus",
-                    "evidence_anchor": "V. vulnificus ist mit Wundinfektionen verbunden",
-                    "evidence_num_matches": 0
+                    "evidence_anchor": "V. vulnificus",
+                    "evidence_num_matches": 5,
+                    "first_evidence_end": 3665,
+                    "first_evidence_snippet": "Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are not responsible",
+                    "first_evidence_start": 3652
                 },
                 "scientific_name": {
                     "content": "Vibrio vulnificus",
-                    "evidence_anchor": "V. vulnificus is associated with wound infections",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
+                    "evidence_anchor": "V. vulnificus",
+                    "evidence_num_matches": 5,
+                    "first_evidence_end": 3665,
+                    "first_evidence_snippet": "Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are not responsible",
+                    "first_evidence_start": 3652
                 },
                 "species_group": {
                     "content": "Bakterien",
-                    "evidence_anchor": "V. vulnificus is associated with wound infections",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
+                    "evidence_anchor": "Vibrio spp.",
+                    "evidence_num_matches": 13,
+                    "first_evidence_end": 1586,
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
+                    "first_evidence_start": 1575
                 }
             },
             {
                 "german_name": {
                     "content": "Vibrio alginolyticus",
-                    "evidence_anchor": "V. alginolyticus wurde in den Studien erfasst",
-                    "evidence_num_matches": 0
+                    "evidence_anchor": "V. alginolyticus",
+                    "evidence_num_matches": 2,
+                    "first_evidence_end": 13401,
+                    "first_evidence_snippet": "of Statutes 2004) and include V.\nparahaemolyticus, V. vulnificus, and V. alginolyticus. Cases are\nreported to the mandatory notification system at the",
+                    "first_evidence_start": 13385
                 },
                 "scientific_name": {
                     "content": "Vibrio alginolyticus",
-                    "evidence_anchor": "V. alginolyticus was listed among species investigated in Sweden",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
+                    "evidence_anchor": "V. alginolyticus",
+                    "evidence_num_matches": 2,
+                    "first_evidence_end": 13401,
+                    "first_evidence_snippet": "of Statutes 2004) and include V.\nparahaemolyticus, V. vulnificus, and V. alginolyticus. Cases are\nreported to the mandatory notification system at the",
+                    "first_evidence_start": 13385
                 },
                 "species_group": {
                     "content": "Bakterien",
-                    "evidence_anchor": "V. alginolyticus was listed among species investigated in Sweden",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
-                }
-            },
-            {
-                "german_name": null,
-                "scientific_name": {
-                    "content": "Vibrio spp.",
-                    "evidence_anchor": "platform (the ECDC Vibrio Map Viewer) to monitor environmental suitability of coastal waters for Vibrio spp.",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
-                },
-                "species_group": {
-                    "content": "Bakterien",
-                    "evidence_anchor": "platform (the ECDC Vibrio Map Viewer) to monitor environmental suitability of coastal waters for Vibrio spp.",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
+                    "evidence_anchor": "Vibrio spp.",
+                    "evidence_num_matches": 13,
+                    "first_evidence_end": 1586,
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
+                    "first_evidence_start": 1575
                 }
             }
         ]
     },
-    "reasoning_content": "We need to extract info per schema: habitats, taxa, biodiversity_level, ecosystem_type. The text describes marine environment, Baltic Sea, coastal waters, brackish waters, etc. Habitats: \"marine waters\", \"coastal waters\", \"Baltic Sea\", \"Baltic Sea coast\", \"estuaries\". Accepted values are a set: \"Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald\". Habitat: \"Küsten und Küstengewässer\" fits. Also \"Binnengewässer und Auen\" maybe for estuaries? But the study focuses on coastal waters, Baltic Sea, which is a marginal sea, not inland. Use \"Küsten und Küstengewässer\". Also \"Binnengewässer und Auen\" maybe, but uncertain. The study monitors environmental suitability of marine conditions; refers to \"brackish water\" as suitable. \"Küsten und Küstengewässer\" covers.\n\nAlso \"Baltic Sea\" might be a region but habitat we choose from allowed list. Use \"Küsten und Küstengewässer\".\n\nNow taxa: species: Vibrio cholerae, V. parahaemolyticus, V. vulnificus, V. alginolyticus, \"Vibrio spp.\" and \"Vibrio cholerae (not CTX producing)\" etc. We must extract taxon objects: each with scientific name, German name, species_group. German name: \"Vibrio cholerae\" same. For generic: \"Vibrio spp.\" maybe category. Species group \"Andere\". Allowed species_group values: Amphibien und Reptilien; Andere; Andere Pflanzen; Andere Wirbellose; Archaeen; Bakterien; Fische; Flechten; Gefäßpflanzen; Insekten; Moose; Pilze; Protisten; Protozoen; Säugetiere; Vögel. So Bakterien fits.\n\nThus list taxa: Vibrio cholerae; Vibrio parahaemolyticus; Vibrio vulnificus; Vibrio alginolyticus; Vibrio spp. (as group). Each with evidence anchor quotes.\n\nNeed to pick evidence anchor: quote lines referencing species. Use sentences.\n\nExample: \"Vibrio cholerae (serogroups O1 and O139) is the causative agent of cholera epidemics\" quote. \"V. parahaemolyticus is one of the most common bacterial causes of gastroenteritis\" etc. \"V. vulnificus\" , \"V. alginolyticus\" .\n\nAlso mention \"Vibrio spp.\" : \"This platform can serve as an early warning system as the risk of further Vibrio infections increases\" but might not be a specific quote. Use earlier in article: \"The European Centre for Disease Prevention and Control (ECDC) developed a platform (the ECDC Vibrio Map Viewer) to monitor environmental suitability of coastal waters for Vibrio spp. using ...\"\n\nBetter use that.\n\nNow biodiversity_level: study measures \"Artenvielfalt\"? They discuss species-level. They observe relative risk, but they monitor presence of Vibrio infections. It's measuring \"Artenvielfalt\" not; they talk about genotypic? They have \"Friedrich's\"? They mention \"biodiversity\"? They not focusing on biodiversity levels. However, they measure the presence of Vibrio species that are pathogens. Could call \"Artenvielfalt\"? Not really. Maybe no biodiversity_level? Likely none. But we can still fill with \"Artenvielfalt\" or \"Zusammensetzung der Artengemeinschaft\" = community composition. But the study monitors environmental suitability for Vibrio spp. So biodiversity level not explicitly measured. The schema allows 0..* for biodiversity_level. So we can leave empty array. But must still provide field; but according to schema, it is required? It says Kardinalität: 0..* so can be empty array. But JSON must include field? It says only fields defined. Should we omit field? In JSON schema, it might require field existence but still 0..*; but safer to provide empty array. Usually we include empty array. We'll include empty array.\n\nEcosystem_type: mention \"Baltic Sea\" which is a \"Binnengewässer\"? But its list has more specific options: For marine: but only certain nouns. For coastal: maybe \"Küstenland\" but not. But our allowed categories: I Biotoptypengruppen der Meere und Küsten, II … etc. Terms list includes \"Küsten\". But the specific types list includes \"Benthal der Nordsee\", etc. The Baltic Sea is different. Not on list. So category \"VI Weitere\" with term \"Baltischer See\"? Actually \"Baltische See\" a name. But allowed term list does not include it. The \"term\" field must pick from list. Since none match, maybe use category \"VI Weitere\" and term maybe \"Baltisches Meer\"? But likely disallowed. Could omit ecosystem_type. According to cardinality 0..*, allowed empty array.\n\nThus output JSON with habitat, taxa, biodiversity_level empty, ecosystem_type empty.\n\nMake sure evidence anchors.\n\nLet's craft JSON.",
+    "reasoning_content": "We need to extract info per schema: habitats, taxa, biodiversity_level, ecosystem_type. The text describes marine environment, Baltic Sea, coastal waters, brackish waters, etc. Habitats: \"marine waters\", \"coastal waters\", \"Baltic Sea\", \"Baltic Sea\", \"coastal waters\". Accepted values are: Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald. So habitat: Küsten und Küstengewässer. Evidence anchor: phrase \"coastal waters\" or \"Baltic Sea\". Provide JSON with habitat array. No taxa? It mentions Vibrio spp.; species: Vibrio cholerae, V. parahaemolyticus, V. vulnificus, V. alginolyticus. Provide taxa entries with scientific_name, german_name? German names are likely same or \"Vibrio cholerae\" is same. German for V. parahaemolyticus maybe \"Vibrio parahaemolyticus\". Provide species group: Fische? Actually Vibrio spp. are bacteria, so taxonomic group: Bakterien. Allowed values: Bakterien. Provide evidence anchors from text: e.g., \"Vibrio spp.\" anchor. Biodiversity level: The study measures \"Artenvielfalt\"? They assess exposure-response between SST and infection frequency. They don't measure species diversity but isolate number of Vibrio infections count; but they also mention \"species\" counts. They assess incidence of infections per species. Could consider \"Artenvielfalt\" (species diversity) or \"Zusammensetzung der Artengemeinschaft\" (community composition). Also \"Funktionelle Diversität\" maybe not. They measure number of Vibrio species incidence: \"Vibrio infections other than V. cholera\" etc. So maybe they evaluate \"Zusammensetzung der Artengemeinschaft\" (composition). Also \"Artenvielfalt\" maybe measured via species counts. We could include one biodiversity_level: \"Zusammensetzung der Artengemeinschaft\" with evidence anchor: the distribution by species in Table 1 (\"Vibrio species\" counts). Provide evidence anchor phrase: \"Vibrio infections other than Vibrio cholera, ... species, including V. alginolyticus, V. parahaemolyticus, V. vulnificus, V. cholerae\". Also \"Artenvielfalt\" maybe? They didn't measure alpha diversity. So choose one. Might include \"Zusammensetzung der Artengemeinschaft\". Provide evidence anchor: the data showing species groups and counts.\n\nEcosystem_type: The categories include marine: coastline. Options: \"Küsten und Küstengewässer\". Ecosystem types: \"Küsten\" maybe \"Küsten\". But in list of types, only within \"Küsten und Küstengewässer\" is category. We must choose from allowed values for term: e.g., \"Küsten\". But listed terms include many specific names like \"Benthal der Nordsee\", none of those. So we might choose \"Küsten\" as term? It is not in allowed list. Let's check ecosystem_type allowed categories: It lists categories: I Biotoptypengruppen der Meere und Küsten; II Biotoptypengruppen der Binnengewässer; ... and under term allowed values: list not include \"Küsten\", but includes \"Küsten\"? Wait, the big list: \"Felsen, Block-...\"; \"Sande...\" etc. I don't see \"Küsten\" singular. There's \"Küsten\"? Actually \"Küsten\"? No. Example does not show \"Küsten\". So maybe we can not specify ecosystem_type if none match. So omit ecosystem_type.\n\nThus produce JSON with habitat, taxa, biodiversity_level, no ecosystem_type.\n\nMake sure each field is array of objects. Provide evidence_anchor for each item.\n\nLet's craft:\n\n{\n  \"habitat\": [\n    {\n      \"content\": \"Küsten und Küstengewässer\",\n      \"evidence_anchor\": \"coastal waters\"\n    }\n  ],\n  \"taxa\": [...],\n  \"biodiversity_level\": [\n    {\n      \"content\": \"Zusammensetzung der Artengemeinschaft\",\n      \"evidence_anchor\": \"Vibrio infections other than Vibrio cholera, ... species, ... V. alginolyticus, V. parahaemolyticus, V. vulnificus\"\n    }\n  ]\n}\n\nNow taxa entries: list each species individually. Provide scientific_name and optionally german_name same. Species group: Bakterien.\n\nWe need evidence anchor for scientific_name and german_name. Use same anchor: \"Vibrio cholerae\". Provide for each.\n\nLet's list: Vibrio cholerae, Vibrio parahaemolyticus, Vibrio vulnificus, Vibrio alginolyticus. These are in species group Bakterien.\n\nWe'll provide for each:\n\n{\n  \"scientific_name\": {\"content\":\"Vibrio cholerae\",\"evidence_anchor\":\"Vibrio cholerae\"},\n  \"german_name\": {\"content\":\"Vibrio cholerae\",\"evidence_anchor\":\"Vibrio cholerae\"},\n  \"species_group\": {\"content\":\"Bakterien\",\"evidence_anchor\":\"Bakterien\"}\n}\n\nSimilarly for others.\n\nNow terrain: Provide evidence anchors from text: \"Vibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters\". Use that phrase.\n\nLet's craft JSON accordingly.",
     "messages": null,
     "messages_formatted": null,
     "errors": [],
     "errors_long": [],
-    "backend_metadata": null
+    "backend_metadata": null,
+    "text_hash": "08bb18d6ff98afea89e2ca465c0811b4e5e62d062f2b69fbb26079ee68142c38"
 }
