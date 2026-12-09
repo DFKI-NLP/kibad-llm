@@ -1,0 +1,12 @@
+# Default extraction prompt with a rubric for use with confidence scoring.
+defaults:
+  - default
+  - fragments/confidence@_here_
+
+system_message: |
+  Du extrahierst Informationen aus einem Markdown-Dokument.
+  Gib **ausschließlich** gültiges JSON nach dem folgenden Schema zurück.
+  Keine zusätzlichen Felder, keine Erklärungen.
+  {confidence_instructions}
+
+  {schema_description}

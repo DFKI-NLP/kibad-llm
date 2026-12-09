@@ -13,9 +13,14 @@
     - [Scientific-name normalization](#scientific-name-normalization)
     - [Syncing Nextcloud PDFs with the cluster storage](#syncing-nextcloud-pdfs-with-the-cluster-storage)
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
-    - [Prerequisite: LLM Hosting](#prerequisite-llm-hosting)
+    - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
-    - [Schema descriptions in prompts](#schema-descriptions-in-prompts)
+        - [Codex extraction backend](#codex-extraction-backend)
+    - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
+        - [Codex file inputs](#codex-file-inputs)
+    - [Prediction confidence](#prediction-confidence)
+    - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
+    - [Token usage in prediction results](#token-usage-in-prediction-results)
     - [Evaluation](#evaluation)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
@@ -140,9 +145,11 @@ uv run -m kibad_llm.data_integration.synch_nextcloud_with_cluster
 
 ## Information Extraction from PDFs
 
-### Prerequisite: LLM Hosting
+<a id="prerequisite-llm-hosting"></a>
 
-Follow the instructions [here for a quickstart](/models/README.md#quickstart), [here for an all-in-one script](/models/README.md#all-in-one-run-script) or [here for general instructions on uv and the cluster](/models/README.md#the-two-ways-to-use-uv-on-pegasus).
+### Prerequisite: choose an LLM backend
+
+Choose a backend through the extractor configuration under [configs/extractor/llm](/configs/extractor/llm). For vLLM, follow the instructions [here for a quickstart](/models/README.md#quickstart), [here for an all-in-one script](/models/README.md#all-in-one-run-script) or [here for general instructions on uv and the cluster](/models/README.md#the-two-ways-to-use-uv-on-pegasus). OpenAI-hosted models use `OPENAI_API_KEY`; the [Codex backend](#codex-extraction-backend) uses a separately installed CLI.
 
 ### Inference
 
@@ -154,6 +161,8 @@ pdf_directory=path/to/pdf/files
 ```
 
 This will process all PDF files in `pdf_directory` and save the result in a JSON line file. See [data/readme.md](/data/readme.md) for a description of the various PDF datasets available, and their storage locations.
+
+Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
 
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
@@ -187,9 +196,66 @@ Use this to send more than one simultaneous request to vLLM.
 
 </details>
 
-### Schema descriptions in prompts
+#### Codex extraction backend
 
-Prompt templates containing `{schema_description}` use `build_schema_description` from [schema/description.py](/src/kibad_llm/schema/description.py).
+Install Codex CLI on a Linux host that supports its restricted filesystem sandbox. The backend checks `CODEX_API_KEY` first, then `OPENAI_API_KEY`, including a project key loaded from `.env`. The first available key selects the API project for the run, even if the host also has a saved Codex login.
+
+With both keys unset, the backend uses the file-backed login from `$CODEX_HOME/auth.json`, which defaults to `~/.codex/auth.json`. For ChatGPT sign-in, use a dedicated, writable `CODEX_HOME` for both `codex login` and extraction. The backend writes refreshed credentials back to that file and serializes extraction calls that share it. Reserve that login for extraction to avoid concurrent refreshes by other Codex processes.
+
+Choose an explicit model available to the selected credential with `extractor.llm.model=MODEL`. The default model is an alias. Hosted inference and agent execution can vary across reruns.
+
+```bash
+uv run -m kibad_llm.predict \
+  name=codex_fixture \
+  experiment/predict=faktencheck_core_fields_schema_with_evidence_codex \
+  pdf_directory=tests/fixtures/pdfs
+```
+
+Select [`experiment/predict=faktencheck_core_fields_schema_with_evidence_and_confidence_codex`](/configs/experiment/predict/faktencheck_core_fields_schema_with_evidence_and_confidence_codex.yaml) to enable confidence scoring for Faktencheck Core.
+
+For Organism Trends V1, set `experiment/predict=organism_trends_with_evidence_codex` to apply the Wald evidence instructions in one Codex invocation per PDF. Use [`experiment/predict=organism_trends_with_evidence_and_confidence_codex`](/configs/experiment/predict/organism_trends_with_evidence_and_confidence_codex.yaml) to enable confidence scoring.
+
+The confidence presets ask Codex for an integer score from 1 to 5 for each extracted value. Predictions store the score alongside the evidence in `structured_with_metadata`.
+
+These presets stage the source Markdown and the wrapped JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
+
+These presets set `extractor.use_guided_decoding=false` and validate the response after inference by default (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
+
+Set `extractor.llm.reasoning_summary` to choose the summary detail Codex requests. It defaults to `concise`. With `extractor.return_reasoning=true`, completed summaries are saved in `reasoning_content` in the order the CLI emits them. If the CLI emits no summary, `reasoning_content` is `null`.
+
+Each call launches a fresh ephemeral Codex process in a document workspace. Shell commands have a restricted filesystem profile and no network access. Web search, apps, and plugins are disabled. The backend checks workspace access before inference. If sandboxing is unavailable, the extraction records an error. Use a job-local Hydra run directory on shared filesystems to keep temporary runtime state off shared storage.
+
+The Hydra run directory contains prompts, final responses, execution events, and errors. Keep it with the predictions to retain the execution diagnostics. See [Token usage in prediction results](#token-usage-in-prediction-results) for the usage data recorded in the predictions.
+
+<a id="schema-descriptions-in-prompts"></a>
+
+### Prompt templates and schema descriptions
+
+Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message.
+
+Define reusable fragments as keys alongside the message templates and reference them by name in either message. A derived Hydra config can override each fragment individually.
+
+```yaml
+extractor:
+  prompt_template:
+    persona_preamble: You extract findings from biodiversity studies.
+    output_format: Return JSON that follows this schema description.
+    system_message: |
+      {persona_preamble}
+      {output_format}
+      {schema_description}
+    user_message: "{document}"
+```
+
+The backend fills placeholders in the message templates in one pass. Braces inside inserted fragments remain literal. Reference each fragment directly in a message template. An unused fragment key raises `TypeError`.
+
+OpenAI and vLLM reserve `document`, `schema`, and `schema_description`. Codex reserves `document_filename`, `schema_filename`, `schema`, and `schema_description`. Defining a fragment for a referenced built-in placeholder raises `ValueError`.
+
+OpenAI and vLLM prompts must reference `{document}` for inline source text on the first turn. Follow-ups with history can omit it. See [Codex file inputs](#codex-file-inputs) for how to attach the source document in Codex prompts.
+
+Schema fields are optional even when the extractor uses a schema for guided decoding or output validation. Referencing a schema field requires a schema. When the schema is missing, the backend reports which field requested it. An unknown field raises `MissingBindingError` during rendering.
+
+The readable description is generated by [build_schema_description](/src/kibad_llm/schema/description.py).
 
 Descriptions are assigned a role before formatting:
 
@@ -197,11 +263,113 @@ Descriptions are assigned a role before formatting:
 - Root and nested type descriptions appear on `Beschreibung:` lines. Array item descriptions and non-null branch descriptions belong to their respective types.
 - Enum type descriptions, such as those in referenced `$defs`, appear under `Hinweise zu den Werten:`.
 
+`anyOf`/`oneOf` unions whose non-null branches are all objects are rendered as numbered variants (the label before the number is set by the `variant_prefix` argument of `build_schema_description`), also at the root and when nested. Fields that render identically in all variants are listed once; the remaining fields are listed per variant together with the variant's description. A `const` (e.g. a `Literal` discriminator) is shown as a single allowed value. Unions that mix objects with other types still show only the first typed non-null branch, and `allOf` combined with an object union is not supported.
+
 The same annotation is rendered once per field occurrence. Independent annotations with identical wording are preserved, and each use of a shared type retains its documentation. Evidence wrapping keeps field instructions on the wrapper; entering its `content` and `evidence_anchor` properties does not repeat those instructions.
 
-Pass formatting options through `schema_description_kwargs` when building messages. `include_field_descriptions=False` hides property documentation completely; `type_description_prefix=None` hides root/type documentation; `choices_description_prefix=None` hides enum documentation. These options work at every nesting level. `choices_prefix=None` hides enum values independently of their documentation. The deprecated `include_type_descriptions=False` remains supported.
+The `include_evidence` option wraps extracted values with an evidence anchor. The bundled evidence config sets `use_wrapped_schema_in_prompt: true` so the model sees the wrapped schema in its prompt.
+
+When migrating an extractor config, Hydra override, or Python call, rename `adjust_schema_for_evidence_detection` to `include_evidence` and `adjust_schema_description_for_evidence_detection` to `use_wrapped_schema_in_prompt`. Keep the same boolean values. Use the recorded code revision to replay older experiments verbatim.
+
+Set `schema_description_kwargs` inside `extractor.prompt_template` to configure the readable description. `include_field_descriptions=False` hides property documentation completely; `type_description_prefix=None` hides root/type documentation; `choices_description_prefix=None` hides enum documentation. These options work at every nesting level. `choices_prefix=None` hides enum values independently of their documentation. The deprecated `include_type_descriptions=False` remains supported.
 
 This is a prompt summary, not a complete JSON Schema validator. Local references, inline objects, arrays, nullable unions, and enum compositions are supported. Enum unions combine choices and enum intersections retain their common choices. General structural unions display a representative non-null branch. Unresolved or recursive references, list-valued `type`, and multi-branch structural `allOf` raise `ValueError` instead of producing an incomplete or infinitely recursive description. Cardinality retains the existing convention: arrays use `0..*`; other fields use `0..1` if a default is present, otherwise `1`.
+
+This template includes the full JSON Schema.
+
+```yaml
+prompt_template:
+  system_message: |
+    Extract the requested information and return JSON matching this schema.
+    {schema}
+  user_message: "{document}"
+```
+
+`use_wrapped_schema_in_prompt` selects the schema for `{schema}`, `{schema_description}`, and Codex's `{schema_filename}` independently of guided decoding. Set it to `false` to use the original schema in templates that explain the wrappers themselves.
+
+#### Codex file inputs
+
+With Codex, use `{document_filename}` to stage the source Markdown as `input.md` and `{schema_filename}` to stage the prompt schema as `schema.json`. Both filename fields are optional on every turn, including the first. Each call starts with a fresh workspace, so reference a filename field again in any follow-up that needs the file. Only replacement fields request files. Literal filenames and escaped braces are treated as text.
+
+```yaml
+extractor:
+  prompt_template:
+    user_message: |
+      Lies das Markdown-Dokument aus `{document_filename}`.
+      Verwende das JSON-Schema aus `{schema_filename}`.
+```
+
+### Prediction confidence
+
+Add `_with_confidence` to an extractor config's Hydra defaults to request an integer score from 1 to 5 for each non-null extracted value. The score expresses how sure the model is that its extracted value is correct. With a bundled extractor, pass `+extractor.include_confidence=true` on the command line. For organism trends, select `extractor/schema=organism_trends`. Set `extractor.include_evidence=false` for scores alone.
+
+Select `extractor/prompt_template=default_with_confidence` to include the full five-level rubric once per turn. Customize the short field description by setting `confidence_description` in the helper. With a bundled extractor, add custom wording using `+extractor.confidence_description`.
+
+For example, a model may return `{"content": "negative", "confidence": 4}` for a trend direction. The JSONL stores these estimates in `structured_with_metadata` for the simple extractor and in `structured_with_metadata_list` for multi-call extractors using the default `return_as_list`. Each score belongs to its individual model response. The `structured` field contains the extraction values used for evaluation.
+
+### CPU smoke test with a micro LLM
+
+Use [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) for local pipeline testing. The [model config](/configs/extractor/llm/smollm2_135m_in_process.yaml) uses `kibad_llm.llms.VllmInProcess`, so no model server or API key is needed. The public weights require no Hugging Face token. This 135-million-parameter model is intended for smoke tests; its predictions are not suitable for evaluating extraction quality.
+
+The standard PyPI vLLM package targets GPUs. Install a **CPU build of vLLM 0.12.0** into the project environment instead. For Linux ARM64, the official package index provides a prebuilt CPU wheel, so no compiler or source build is needed:
+
+```bash
+uv pip install --torch-backend cpu 'vllm==0.12.0+cpu' \
+  --extra-index-url https://wheels.vllm.ai/0.12.0/cpu/
+```
+
+The wheel command above is specific to Linux ARM64. For AMD64, vLLM provides the [prebuilt CPU container](https://gallery.ecr.aws/q9t5s3a7/vllm-cpu-release-repo) `public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:v0.12.0`; the 0.12.0 CPU wheel index currently lists only an ARM64 wheel. Follow the [vLLM CPU installation instructions](https://docs.vllm.ai/en/v0.12.0/getting_started/installation/cpu/) for platform requirements and native CPU builds. Choose a runtime compatible with the project's vLLM version range. Use `uv run --no-sync` afterwards to retain the CPU-specific installation. Plain `uv run` or `uv sync` can restore the GPU package pinned in `uv.lock`.
+
+If vLLM reports `Device string must not be empty`, it has detected no usable device backend. On a CPU-only machine, check that the active environment contains a CPU build of vLLM. The `VLLM_CPU_*` settings below tune that backend; they do not install or select it. `--no-sync` preserves the current installation, so reinstall the CPU runtime first if an earlier sync replaced it.
+
+From the repository root, run:
+
+```bash
+export VLLM_CPU_KVCACHE_SPACE=1
+export VLLM_CPU_OMP_THREADS_BIND=nobind
+export OMP_NUM_THREADS=4
+uv run --no-sync -m kibad_llm.predict experiment/predict=micro_llm
+```
+
+The [smoke-test preset](/configs/experiment/predict/micro_llm.yaml) processes all four complete PDFs in `tests/fixtures/pdfs`, splits their text into 6,000-character chunks, and predicts the main language (`de`, `en`, or `other`) of each chunk using a small, bounded JSON schema. Chunk predictions are combined by majority vote. Evidence wrappers are disabled. It uses an 8,192-token context, compact JSON decoding, and a 64-token response limit. Results and run metadata are written to the usual `predictions/micro_llm` and `logs/micro_llm` directories. These environment settings limit the KV cache to 1 GiB and use four CPU threads. Override `pdf_directory` to test another directory.
+
+### Token usage in prediction results
+
+Each LLM call records its token usage in `SingleExtractionResult.backend_metadata.usage`.
+The simple extractor writes this to `backend_metadata` in the prediction JSONL.
+The default chunking, repeat, union, conditional union, and multi-pass configs preserve each
+call's metadata in `backend_metadata_list`, in call order. When customizing `return_as_list`,
+include `backend_metadata` to retain it.
+
+OpenAI Responses preserves the API's usage fields, including `input_tokens`, `output_tokens`,
+`total_tokens`, `input_tokens_details.cached_tokens`, and `output_tokens_details.reasoning_tokens`.
+API-hosted vLLM preserves its reported usage, including `prompt_tokens`, `completion_tokens`,
+`total_tokens`, and any token details supplied by the server. For example:
+
+```json
+{
+  "backend_metadata": {
+    "usage": {
+      "input_tokens": 120,
+      "input_tokens_details": {"cached_tokens": 80},
+      "output_tokens": 30,
+      "output_tokens_details": {"reasoning_tokens": 10},
+      "total_tokens": 150
+    }
+  }
+}
+```
+
+In-process vLLM records `prompt_tokens`, `completion_tokens`, and `total_tokens` from the returned
+token IDs, plus `prompt_tokens_details.cached_tokens` when available. Completion tokens include
+reasoning and all generated candidates. If prompt token IDs are unavailable, prompt and total
+counts are omitted.
+
+For Codex, `backend_metadata.usage` contains the native usage dictionary from the CLI's `turn.completed` event. The CLI aggregates usage across the model calls within that invocation. The dictionary preserves every field the CLI reports. This format was verified with Codex CLI 0.167.1.
+
+A completed Codex turn with missing or `null` usage logs a warning once per process. After a successful CLI exit, an event stream without `turn.completed` records a metadata error, and the extractor continues processing the prediction content.
+
+Metadata is retained even if response parsing, schema validation, or reasoning extraction fails. It is `null` when there is no response or the backend does not report usage, and missing counts are left unavailable. Older prediction files remain readable without this field. Use the [prediction usage evaluation](#prediction-usage) to aggregate saved usage across requests and documents.
 
 ### Evaluation
 
@@ -229,6 +397,20 @@ experiment/evaluate=faktencheck_f1_micro_flat
 ```
 
 See [configs/experiment/evaluate](/configs/experiment/evaluate) for available experiment configs.
+
+#### Prediction usage
+
+Use the `prediction_usage` preset to summarize backend usage across a saved prediction run without reference data. Use predictions generated from a revision that includes [#670](https://github.com/DFKI-NLP/kibad-llm/pull/670).
+
+```bash
+uv run -m kibad_llm.evaluate hydra.mode=RUN \
+  experiment/evaluate=prediction_usage \
+  dataset.predictions.file=path/to/predictions.jsonl
+```
+
+`totals` sums the reported numeric counters by their JSON Pointer relative to `usage`, such as `/input_tokens` or `/prompt_tokens_details/cached_tokens`. Each backend's field names stay intact. The collector includes usage saved on rows with prediction errors.
+
+`coverage.requests` counts all requests represented in the saved metadata. A simple prediction represents one request, and each entry in `backend_metadata_list` represents one request. `coverage.requests_with_usage` counts requests with at least one numeric counter, and `coverage.requests_per_field` gives the number of reports for each counter. Compare those counts to `coverage.requests` to spot partial totals. A reported zero counts towards coverage. The evaluation raises an error if a row lacks both metadata keys.
 
 ### Multirun
 
