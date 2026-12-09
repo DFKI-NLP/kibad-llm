@@ -16,6 +16,7 @@
             - [Prerequisites](#prerequisites-all-in-one-external)
             - [Usage](#usage-external)
         - [Run with VLLM but on Login Node](#run-with-vllm-but-on-login-node)
+        - [Run with a containerized VLLM](#run-with-a-containerized-vllm)
 
 ## IMPORTANT
 
@@ -277,3 +278,31 @@ The script takes care of everything start to finish and executes all code on the
 `run_with_llm_login_node_exec.sh` is very similar to `run_with_llm.sh`. The main difference is that this script puts vLLM on the compute node and runs your uv code locally on the login node. You need to be careful when using this script because of the strain you put on the login node.
 Depending on how your uv code fails or the script is cancelled, the slurm job may need to be cancelled separately.
 This script may make working on your code easier, depending on your needs, but you should probably have a quick look at how the script works in that case.
+
+### Run with a containerized VLLM
+
+`run_with_llm_container.sh` works like `run_with_llm.sh`, but runs vLLM from a container image (via the slurm
+pyxis/enroot plugin) instead of a vLLM version from PyPI. Use it for models that need a vLLM build that is not released
+yet, e.g. Qwen4, which needs the docker image `vllm/vllm-openai:qwen4` (see
+`configs/extractor/llm/qwen4_35b.yaml`). The uv code still runs on the host, in the same slurm job.
+
+The `qwen4` image is available among the cluster images at `/enroot/vllm-openai+qwen4.sqsh`, so you can use it
+directly. To import an image yourself, import it
+once into a squashfs file, so that it is not pulled for every job (the image has about 11GB):
+
+```bash
+mkdir -p /netscratch/$USER/images
+srun --partition=<any-partition> --mem=32G --time=0-01:00:00      enroot import -o /netscratch/$USER/images/vllm-openai+qwen4.sqsh docker://vllm/vllm-openai:qwen4
+```
+
+Then use it with `-ci | --container-image` instead of `-vv`; all other flags are the same as for `run_with_llm.sh`:
+
+```bash
+./run_with_llm_container.sh -ci /enroot/vllm-openai+qwen4.sqsh -pa <partition> \
+    -v "<model and vllm serve args>" -u "-m kibad_llm.predict ..."
+```
+
+- `-cm | --container-mounts` sets the mounts. The default mounts `/ds/models/llms`, `/netscratch/$USER` and the
+    repository root, so models, caches and `models/vllm.env` are available inside the container.
+- The job output goes to `logs/slurm/<job name>.log` and is followed in the terminal. `ctrl-c` cancels the job.
+- The image must be compatible with the GPU driver of the nodes (the `qwen4` image is built with CUDA 13.2).
