@@ -63,6 +63,22 @@ def test_collect_values_and_type_per_key_handles_missing_keys_and_none_outputs()
     assert type_per_key["b"] is str
 
 
+def test_aggregation_keeps_first_seen_key_order():
+    """Key order must not depend on set iteration (which varies with PYTHONHASHSEED), since
+    the aggregated result is serialized into later requests (multi-pass history)."""
+    structured_outputs = [
+        {"landuse": ["x"], "habitat": ["y"]},
+        None,
+        {"climate": [], "habitat": ["z"], "natural_region": ["w"]},
+    ]
+    expected = ["landuse", "habitat", "climate", "natural_region"]
+
+    values_per_key, _ = au.collect_values_and_type_per_key(structured_outputs)
+    assert list(values_per_key) == expected
+    aggregated = au.aggregate_single_majority_vote_multi_union(structured_outputs)
+    assert list(aggregated) == expected
+
+
 def test_collect_values_and_type_per_key_all_values_none_yields_no_type_entry():
     values_per_key, type_per_key = au.collect_values_and_type_per_key([{"a": None}, {"a": None}])
     assert values_per_key["a"] == [None, None]
