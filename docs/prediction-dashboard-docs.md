@@ -29,7 +29,7 @@ Choose a file under **Document**. **Source Markdown** shows the full text with m
 1. Select a source highlight and expand a quote under **Evidence at this selection**. Choose an entry to jump to its saved value in **Prediction review** when available.
 1. Select a predicted value to see its saved evidence, then choose an occurrence to jump back to the source.
 
-Both evidence lists show one ⭐ per confidence point on the 1–5 scale. Other confidence scores appear as numbers. A ✅ means the predicted value matches the reference, and a ❌ means the value is missing from the reference. Ungraded values have no comparison icon.
+Both evidence lists show confidence on a five-star scale. For example, ⭐⭐⭐☆☆ means 3 out of 5. Scores outside the 1–5 scale appear as numbers. A ✅ means the predicted value matches the reference, and a ❌ means the value is missing from the reference. Ungraded values have no comparison icon.
 
 Quotes marked **No source match** also appear under **Evidence without a source match**.
 

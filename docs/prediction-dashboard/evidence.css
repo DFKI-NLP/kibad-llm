@@ -234,6 +234,13 @@ pre {
   white-space: nowrap;
 }
 
+/* Match the smaller outline glyph to the filled star emoji. */
+.empty-stars {
+  font-size: 1.3em;
+  line-height: 1;
+  vertical-align: -.05em;
+}
+
 .comparison-filters {
   display: flex;
   flex-wrap: wrap;

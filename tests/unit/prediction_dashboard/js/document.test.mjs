@@ -81,7 +81,7 @@ test("previews linked fields on the source and shows indicators on the field ent
   assert.equal(margin.dataset.tooltip, "habitat");
 
   const [unlinked, matched, unmatched] = evidenceButtons(evidence, [0, 1, 3], () => {});
-  assert.equal(unlinked.textContent, "habitat · pond margin ⭐⭐⭐⭐");
+  assert.equal(unlinked.textContent, "habitat · pond margin ⭐⭐⭐⭐☆");
   assert.equal(matched.textContent, "habitat · pond ⭐⭐⭐⭐⭐ ✅");
   assert.equal(matched.children[0].attributes.get("aria-hidden"), "true");
   assert.equal(matched.attributes.get("aria-description"), "Confidence 5 of 5 · Correct");
@@ -103,12 +103,12 @@ test("shows confidence and comparison icons on quotes without adding tooltips", 
     return list.children.map((item) => item.children[0]);
   };
   const [matched, unmatched] = quotes("missing-reference");
-  assert.equal(matched.textContent, "pond ⭐ ❌");
+  assert.equal(matched.textContent, "pond ⭐☆☆☆☆ ❌");
   assert.equal(matched.attributes.get("aria-description"), "Confidence 1 of 5 · Missing reference");
   assert.equal(matched.dataset.tooltip, undefined);
   assert.equal(unmatched.textContent, "pool · No source match ❌");
 
-  assert.deepEqual(quotes("ungraded").map((button) => button.textContent), ["pond ⭐", "pool · No source match"]);
+  assert.deepEqual(quotes("ungraded").map((button) => button.textContent), ["pond ⭐☆☆☆☆", "pool · No source match"]);
 });
 
 test("keeps evidence for a request value that is absent from the final prediction", () => {

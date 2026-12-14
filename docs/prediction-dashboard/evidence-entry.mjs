@@ -2,6 +2,8 @@
 
 import { comparisonStatuses } from "./comparison.mjs";
 
+const STAR_COUNT = 5;
+
 /**
  * Append indicators to the field or quote and describe them for screen readers.
  * @param {string} label Visible field, value, or anchor.
@@ -18,14 +20,21 @@ export function createEvidenceEntry(label, { confidence, comparisonStatus, hasSo
   if (!hasSourceMatch) text.push("No source match");
   const symbols = [];
   const descriptions = [];
-  if (Number.isInteger(confidence) && confidence >= 1 && confidence <= 5) {
+  if (Number.isInteger(confidence) && confidence >= 1 && confidence <= STAR_COUNT) {
     symbols.push("⭐".repeat(confidence));
-    descriptions.push(`Confidence ${confidence} of 5`);
+    if (confidence < STAR_COUNT) {
+      const emptyStars = document.createElement("span");
+      emptyStars.className = "empty-stars";
+      emptyStars.textContent = "☆".repeat(STAR_COUNT - confidence);
+      symbols.push(emptyStars);
+    }
+    descriptions.push(`Confidence ${confidence} of ${STAR_COUNT}`);
   } else if (confidence !== undefined) {
     text.push(`Confidence ${confidence}`);
   }
   const status = comparisonStatuses[comparisonStatus];
   if (status?.evidenceIcon) {
+    if (symbols.length) symbols.push(" ");
     symbols.push(status.evidenceIcon);
     descriptions.push(status.label);
   }
@@ -34,7 +43,7 @@ export function createEvidenceEntry(label, { confidence, comparisonStatus, hasSo
     const indicators = document.createElement("span");
     indicators.className = "evidence-indicators";
     indicators.setAttribute("aria-hidden", "true");
-    indicators.textContent = symbols.join(" ");
+    indicators.append(...symbols);
     entry.append(" ", indicators);
     entry.setAttribute("aria-description", descriptions.join(" · "));
   }
