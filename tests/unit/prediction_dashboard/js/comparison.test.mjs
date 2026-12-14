@@ -6,14 +6,16 @@ import test from "node:test";
 import { createComparisonPanel } from "../../../../docs/prediction-dashboard/comparison-panel.mjs";
 import { filterComparison } from "../../../../docs/prediction-dashboard/comparison.mjs";
 
-test("filters nested values without changing saved array indices", () => {
+test("filtering preserves the original leaf object and its saved array index", () => {
   const oak = { kind: "leaf", value: "oak", status: "missing-reference", prediction_path: ["records", 0] };
   const fern = { kind: "leaf", value: "fern", status: "correct", prediction_path: ["records", 1] };
   const records = { kind: "array", items: [oak, fern] };
   const view = { kind: "object", fields: { records } };
-  assert.deepEqual(filterComparison(view, "correct"), {
+  const filtered = filterComparison(view, "correct");
+  assert.deepEqual(filtered, {
     kind: "object", fields: { records: { kind: "array", items: [fern] } },
   });
+  assert.strictEqual(filtered.fields.records.items[0], fern);
   assert.equal(filterComparison(view, "missing-prediction"), undefined);
   assert.deepEqual(records.items, [oak, fern]);
 });
@@ -24,8 +26,12 @@ test("keeps the surviving side of a conflict and removes unrelated fields", () =
   const trend = { kind: "alternatives", prediction: decline, reference: stable };
   const habitat = { kind: "leaf", value: "pond", status: "correct", prediction_path: ["habitat"] };
   const view = { kind: "object", fields: { trend, habitat } };
-  assert.deepEqual(filterComparison(view, "missing-reference"), { kind: "object", fields: { trend: decline } });
-  assert.deepEqual(filterComparison(view, "missing-prediction"), { kind: "object", fields: { trend: stable } });
+  const prediction = filterComparison(view, "missing-reference");
+  const reference = filterComparison(view, "missing-prediction");
+  assert.deepEqual(prediction, { kind: "object", fields: { trend: decline } });
+  assert.deepEqual(reference, { kind: "object", fields: { trend: stable } });
+  assert.strictEqual(prediction.fields.trend, decline);
+  assert.strictEqual(reference.fields.trend, stable);
 });
 
 test("places thumbs after commas and keeps each rated alternative on its own line", (t) => {

@@ -21,7 +21,8 @@ export function comparisonChildren(node) {
 }
 
 /**
- * Keep matching leaves and their enclosing fields with their original source paths.
+ * Filter the enclosing structure while reusing the original matching leaves.
+ * Ratings and navigation both identify leaves by object identity.
  * @param {Object} node Comparison subtree from the export.
  * @param {string} status Leaf status to show.
  * @returns {Object | undefined} Filtered subtree, if it contains a matching leaf.
