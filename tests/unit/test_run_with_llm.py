@@ -1,7 +1,11 @@
 """Exercise the external vLLM launcher without a Slurm cluster or GPU."""
 
+from contextlib import suppress
+import os
 from pathlib import Path
+import signal
 import subprocess  # nosec B404  # Only the repository launcher and local stubs run here.
+import time
 
 import pytest
 
@@ -40,7 +44,7 @@ def _args(tmp_path, command):
 def launch(tmp_path):
     """Run the actual launcher with a local Slurm step and a controllable server and client."""
     _stub(tmp_path, "uuidgen", "echo test-job")
-    _stub(tmp_path, "scancel", "touch cancelled")
+    _stub(tmp_path, "scancel", "exit 0")
     _stub(tmp_path, "sleep", "exec /bin/sleep 0.02")
     (tmp_path / "models").symlink_to(LAUNCHER.parent / "models")
     _stub(
@@ -69,7 +73,8 @@ def launch(tmp_path):
         echo "$TEST_IMAGE" > server_image
         if [[ $FAIL_START ]]; then exit 42; fi
         touch ready
-        exec /bin/sleep 5
+        # Outlive the test deadline unless the launcher stops the server.
+        exec /bin/sleep 60
     """
     _stub(tmp_path, "uvx", server)
     _stub(tmp_path, "vllm", 'echo "$VLLM_LOGGING_CONFIG_PATH" > logging_config\n' + server)
@@ -84,25 +89,43 @@ def launch(tmp_path):
         """,
     )
 
-    def run(*options, **env):
-        """Start a job with fixed model and client arguments."""
-        return subprocess.run(  # nosec B603  # Fixed executable and test inputs.
-            [
-                LAUNCHER,
-                "-po",
-                "18000",
-                "-v",
-                "org/model --max-model-len 128",
-                "-u",
-                "-m kibad_llm.predict",
-                *options,
-            ],
-            cwd=tmp_path,
-            env={"PATH": f"{tmp_path}:/usr/bin:/bin", "USER": "tester", **env},
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
+    def run(*options, expected_status, on_start=None, **env):
+        """Check the job result and ensure the launcher has reaped its children."""
+        command = [
+            LAUNCHER,
+            "-po",
+            "18000",
+            "-v",
+            "org/model --max-model-len 128",
+            "-u",
+            "-m kibad_llm.predict",
+            *options,
+        ]
+        output = tmp_path / "output"
+        with (
+            output.open("w") as log,
+            subprocess.Popen(  # nosec B603  # Fixed test inputs.
+                command,
+                cwd=tmp_path,
+                env={"PATH": f"{tmp_path}:/usr/bin:/bin", "USER": "tester", **env},
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            ) as process,
+        ):
+            try:
+                if on_start:
+                    on_start(process, output)
+                status = process.wait(timeout=10)
+                assert status == expected_status, output.read_text()
+                # No server, submission process or log follower should be left in the group.
+                with pytest.raises(ProcessLookupError):
+                    os.killpg(process.pid, 0)
+            finally:
+                # A failed assertion or timeout must not leave the test job running.
+                with suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+        return output.read_text()
 
     return run
 
@@ -117,8 +140,7 @@ def _check_client(tmp_path):
 @pytest.mark.parametrize("options,version", [([], "0.12.0"), (["-vv", "0.17.0"], "0.17.0")])
 def test_uvx_launch(launch, tmp_path, options, version):
     """Run the requested vLLM version and propagate the client's exit status."""
-    result = launch(*options, UV_STATUS="23")
-    assert result.returncode == 23, result
+    launch(*options, UV_STATUS="23", expected_status=23)
     assert not (tmp_path / "sbatch.args").exists()
     args = _args(tmp_path, "uvx")
     assert args[args.index(f"vllm@{version}") + 1 :] == SERVER_ARGS
@@ -128,9 +150,8 @@ def test_uvx_launch(launch, tmp_path, options, version):
 @pytest.mark.parametrize("options", [[], ["-ci", "model.sqsh"]])
 def test_failed_startup(launch, tmp_path, options):
     """Skip the client when the server exits before readiness."""
-    result = launch(*options, FAIL_START="1")
-    assert result.returncode != 0
-    assert "exited before it became ready" in result.stdout + result.stderr
+    output = launch(*options, FAIL_START="1", expected_status=1)
+    assert "exited before it became ready" in output
     assert not (tmp_path / "uv.args").exists()
 
 
@@ -139,8 +160,13 @@ def test_container_launch(launch, tmp_path, custom_mounts, exit_code):
     """Only the vLLM step runs in the image. The batch job runs the client on the host."""
     mounts = f"{tmp_path}:{tmp_path}"
     options = ["-cm", mounts] if custom_mounts else []
-    result = launch("--container-image", "model.sqsh", *options, UV_STATUS=str(exit_code))
-    assert result.returncode == exit_code, result
+    output = launch(
+        "--container-image",
+        "model.sqsh",
+        *options,
+        UV_STATUS=str(exit_code),
+        expected_status=exit_code,
+    )
     submission = _args(tmp_path, "sbatch")
     assert "--wait" in submission
     assert not any(arg.startswith("--container-image") for arg in submission)
@@ -154,7 +180,7 @@ def test_container_launch(launch, tmp_path, custom_mounts, exit_code):
     assert (tmp_path / "server_image").read_text().strip() == "model.sqsh"
     assert (tmp_path / "logging_config").read_text().strip() == "models/vllm_logging_config.json"
     _check_client(tmp_path)
-    assert f"DONE WITH UV (exit code {exit_code})" in result.stdout
+    assert f"DONE WITH UV (exit code {exit_code})" in output
 
 
 @pytest.mark.parametrize(
@@ -167,36 +193,31 @@ def test_container_launch(launch, tmp_path, custom_mounts, exit_code):
 )
 def test_invalid_container_options(launch, tmp_path, options):
     """Fail before allocating resources if container options conflict or lack values."""
-    result = launch(*options)
-    assert result.returncode == 2, result
+    launch(*options, expected_status=2)
     assert not (tmp_path / "sbatch.args").exists()
     assert not (tmp_path / "srun.args").exists()
 
 
-def test_cancel_while_following_log(launch, tmp_path):
-    """SIGTERM sent only to the launcher must interrupt the wait for the batch job."""
-    _stub(tmp_path, "sbatch", "touch logs/slurm/kiba-d_test-job.log\nexec /bin/sleep 5")
-    _stub(
-        tmp_path,
-        "tail",
-        """
-        kill -TERM "$PPID"
-        for attempt in {1..100}; do
-            if [[ -f cancelled ]]; then exit 0; fi
-            sleep 0.02
-        done
-        touch cancellation_delayed
-        """,
-    )
-    result = launch("-ci", "model.sqsh")
-    assert result.returncode == 130, result
+@pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT])
+def test_cancel_while_following_log(launch, tmp_path, signum):
+    """Signal only the launcher after real tail has printed the batch job's output."""
+    _stub(tmp_path, "sbatch", "echo running > logs/slurm/kiba-d_test-job.log\nexec /bin/sleep 60")
+
+    def cancel(process, output):
+        """Wait for evidence of log forwarding before interrupting the launcher."""
+        deadline = time.monotonic() + 5
+        while "running" not in output.read_text().splitlines():
+            if process.poll() is not None or time.monotonic() >= deadline:
+                pytest.fail(f"No batch output from tail. Launcher output was {output.read_text()}")
+            time.sleep(0.02)
+        process.send_signal(signum)
+
+    launch("-ci", "model.sqsh", expected_status=130, on_start=cancel)
     assert _args(tmp_path, "scancel") == ["--name=kiba-d_test-job"]
-    assert not (tmp_path / "cancellation_delayed").exists()
 
 
 def test_submission_failure(launch, tmp_path):
     """Report a submission failure even if Slurm never opens its log."""
     _stub(tmp_path, "sbatch", "exit 13")
-    result = launch("-ci", "model.sqsh")
-    assert result.returncode == 13, result
-    assert "tail:" not in result.stderr
+    output = launch("-ci", "model.sqsh", expected_status=13)
+    assert "tail:" not in output
