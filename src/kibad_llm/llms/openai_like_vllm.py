@@ -37,24 +37,29 @@ class OpenAILikeVllm(LLM):
         get_reasoning_from_chat_response: Extract reasoning from a chat response.
     """
 
-    def __init__(self, *args, **kwargs) -> None:
-        """Initialize the underlying OpenAILike client.
+    def __init__(
+        self,
+        *,
+        additional_kwargs: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Initialize the underlying OpenAILike client using keyword arguments only.
+
+        LlamaIndex gives `additional_kwargs` precedence over request options. Store the
+        configured `extra_body` separately so it can be merged with each request's
+        guided decoding schema.
 
         Args:
-            *args (Any): Forward everything to
+            additional_kwargs: Default request options. All entries except `extra_body` are
+                forwarded to the client.
+            **kwargs: Other options passed to
                 [`OpenAILike`][llama_index.llms.openai_like.OpenAILike].
-            **kwargs (Any): Forward everything to
-                [`OpenAILike`][llama_index.llms.openai_like.OpenAILike], except `extra_body` within
-                `additional_kwargs`, which is stored as `default_extra_body`. llama-index merges
-                `additional_kwargs` shallowly and with precedence over the request kwargs, so an
-                `extra_body` kept there would replace the request's `extra_body`, including the
-                `structured_outputs` for guided decoding.
         """
-        additional_kwargs = dict(kwargs.pop("additional_kwargs", None) or {})
+        additional_kwargs = dict(additional_kwargs or {})
         self.default_extra_body: dict[str, Any] = dict(
             additional_kwargs.pop("extra_body", None) or {}
         )
-        self.model = OpenAILike(*args, additional_kwargs=additional_kwargs, **kwargs)
+        self.model = OpenAILike(additional_kwargs=additional_kwargs, **kwargs)
 
     def call_llm_chat_with_guided_decoding(
         self,

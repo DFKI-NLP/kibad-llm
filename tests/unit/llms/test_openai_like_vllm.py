@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 from llama_index.core.base.llms.types import MessageRole
+import pytest
 
 from kibad_llm.llms.base import SimpleChatMessage
 from kibad_llm.llms.openai_like_vllm import OpenAILikeVllm
@@ -28,6 +29,21 @@ def _make_llm(**additional_kwargs) -> OpenAILikeVllm:
     llm.model = MagicMock()
     llm.model.additional_kwargs = real_model.additional_kwargs
     return llm
+
+
+def test_init_rejects_positional_arguments() -> None:
+    """Require named model options even when the underlying client accepts positional ones."""
+    with pytest.raises(TypeError, match="positional argument"):
+        OpenAILikeVllm("dummy", api_key="dummy")  # type: ignore[call-arg]
+
+
+def test_init_preserves_additional_kwargs() -> None:
+    """Extracting `extra_body` leaves the caller's options intact."""
+    additional_kwargs = {"seed": 1, "extra_body": {"top_k": 20}}
+
+    OpenAILikeVllm(model="dummy", api_key="dummy", additional_kwargs=additional_kwargs)
+
+    assert additional_kwargs == {"seed": 1, "extra_body": {"top_k": 20}}
 
 
 def test_extra_body_from_additional_kwargs_is_merged_with_structured_outputs() -> None:
