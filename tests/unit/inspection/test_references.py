@@ -20,7 +20,13 @@ def test_faktencheck_loads_core_fields_by_filename_stem(tmp_path: Path) -> None:
                 {
                     "zotitem_ptr_id": "doc.1",
                     "habitat": "forest",
-                    "taxa": [{"german_name": "moss"}, {"scientific_name": "plant"}],
+                    "taxa": [
+                        {"german_name": "moss", "collective_term": False},
+                        {"scientific_name": "plant", "species_group": "plants", "extra": 1},
+                    ],
+                    "ecosystem_type": [
+                        {"category": "water", "term": "pond", "description": "Small pond"}
+                    ],
                     "unrelated": "not part of the Core reference",
                 }
             )
@@ -30,7 +36,8 @@ def test_faktencheck_loads_core_fields_by_filename_stem(tmp_path: Path) -> None:
     reference = references.for_document("doc.1.pdf")
     assert reference == {
         "habitat": "forest",
-        "taxa": [{"german_name": "moss"}, {"scientific_name": "plant"}],
+        "taxa": [{"german_name": "moss"}, {"scientific_name": "plant", "species_group": "plants"}],
+        "ecosystem_type": [{"category": "water", "term": "pond"}],
     }
 
     assert references.for_document("unlabelled.pdf") is None

@@ -7,7 +7,11 @@ from typing import Any
 
 from kibad_llm.dataset.csv import read_grouped_csv_records
 from kibad_llm.dataset.json import read_and_preprocess
-from kibad_llm.schema.types import EcosystemStudyFeaturesCoreFields
+from kibad_llm.schema.types import (
+    EcosystemStudyFeaturesCoreFields,
+    EcosystemTypeSimple,
+    Taxa,
+)
 from kibad_llm.utils.path import strip_filename_extension
 
 REFERENCE_FORMATS = ("faktencheck", "organism-trends")
@@ -44,6 +48,25 @@ class References:
         return self.documents.get(strip_filename_extension(filename), self.missing)
 
 
+def _faktencheck_core_fields(row: dict[str, Any]) -> dict[str, Any]:
+    """Keep only Core fields before aligning records with predictions.
+
+    Args:
+        row: A database export or a partial reference for one document.
+
+    Returns:
+        The original values and list order without database-only fields.
+    """
+    fields = {k: v for k, v in row.items() if k in EcosystemStudyFeaturesCoreFields.model_fields}
+    for name, model in (("taxa", Taxa), ("ecosystem_type", EcosystemTypeSimple)):
+        records = fields.get(name)
+        if records is not None:
+            fields[name] = [
+                {k: v for k, v in record.items() if k in model.model_fields} for record in records
+            ]
+    return fields
+
+
 def load_references(path: Path, reference_format: str) -> References:
     """Load a Faktencheck Core JSONL or a Wald Organism Trends CSV reference.
 
@@ -60,14 +83,7 @@ def load_references(path: Path, reference_format: str) -> References:
     if reference_format == "faktencheck":
         core_rows = read_and_preprocess(path, id_key="zotitem_ptr_id")
         return References(
-            {
-                str(record_id): {
-                    key: value
-                    for key, value in fields.items()
-                    if key in EcosystemStudyFeaturesCoreFields.model_fields
-                }
-                for record_id, fields in core_rows.items()
-            }
+            {str(record_id): _faktencheck_core_fields(row) for record_id, row in core_rows.items()}
         )
     if reference_format == "organism-trends":
         rows = read_grouped_csv_records(
