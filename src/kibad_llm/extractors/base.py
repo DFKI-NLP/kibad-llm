@@ -8,6 +8,7 @@ Functions:
     extract_from_text: Extract structured output from text using an LLM.
     extract_from_text_lenient: Wrapper around [`extract_from_text`][.extract_from_text]
         that catches and records all exceptions instead of raising.
+    get_backend_run_metadata: Read run metadata from the extractor's configured backend.
     strip_metadata: Strip metadata wrappers from a JSON-parsed result.
     augment_metadata: Recursively augment metadata wrapper dicts.
         Uses just [`augment_metadata_node_with_evidence`][.augment_metadata_node_with_evidence] for now.
@@ -91,6 +92,25 @@ class SingleExtractionResult(FieldDict):
     errors: list[str] = field(default_factory=list)
     errors_long: list[str] = field(default_factory=list)
     backend_metadata: dict[str, Any] | None = None
+
+
+def get_backend_run_metadata(extractor: Callable[..., Any]) -> dict[str, str]:
+    """Read the run metadata of the extractor's configured LLM.
+
+    Args:
+        extractor: A simple extractor with bound keywords or a composite extractor
+            with default keyword arguments.
+
+    Returns:
+        The backend's run metadata, or an empty dictionary if no LLM is configured.
+    """
+    kwargs = (
+        extractor.keywords
+        if isinstance(extractor, partial)
+        else getattr(extractor, "default_kwargs", {})
+    )
+    llm = kwargs.get("llm")
+    return llm.run_metadata if llm is not None else {}
 
 
 def exception2error_msg(e: BaseException) -> tuple[str, str]:
