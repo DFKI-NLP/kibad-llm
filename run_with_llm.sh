@@ -133,6 +133,7 @@ fi
 # Run the client in the host batch step so only the server needs a containerized srun.
 mkdir -p logs/slurm || exit 1
 LOG_FILE="logs/slurm/${JOB_NAME}.log"
+touch "$LOG_FILE" || exit 1
 echo ">>> LOG_FILE $LOG_FILE"
 sbatch "${SLURM_ARGS[@]}" --output="$LOG_FILE" --export=ALL --wait <<EOF &
 #!/usr/bin/env bash
@@ -141,8 +142,18 @@ job
 EOF
 SBATCH_PID=$!
 
-# follow the job log until the job is finished; ctrl-c cancels the job
-trap 'scancel --name="$JOB_NAME"; kill $SBATCH_PID 2>/dev/null; exit 130' INT TERM
-until [[ -f "$LOG_FILE" ]] || ! kill -0 "$SBATCH_PID" 2>/dev/null; do sleep 2; done
-tail -n +1 -f "$LOG_FILE" --pid="$SBATCH_PID"
+cancel_job() {
+    scancel --name="$JOB_NAME"
+    kill "$SBATCH_PID" "$TAIL_PID" 2>/dev/null
+    wait "$SBATCH_PID" "$TAIL_PID" 2>/dev/null
+    exit 130
+}
+
+# Bash can run the trap during wait, but defers it while a foreground tail is running.
+trap cancel_job INT TERM
+tail -n +1 -f "$LOG_FILE" --pid="$SBATCH_PID" &
+TAIL_PID=$!
 wait "$SBATCH_PID"
+job_status=$?
+wait "$TAIL_PID"  # Let tail print the last lines of the job log.
+exit "$job_status"

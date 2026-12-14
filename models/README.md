@@ -282,7 +282,7 @@ Use `-ci | --container-image` with a Pyxis image or an Enroot SquashFS file. For
     -u "-m kibad_llm.predict extractor/llm=gpt_oss_20b pdf_directory=<path/to/pdfs>"
 ```
 
-The launcher submits a batch job with `sbatch` and follows its output in `logs/slurm/<job name>.log`. Only the vLLM step runs in the container. The `uv` client runs on the host in the same job.
+The launcher submits a batch job with `sbatch` and follows its output in `logs/slurm/<job name>.log`. Only the vLLM step runs in the container. The `uv` client runs on the host in the same job. Pressing `Ctrl-C` or sending `SIGTERM` to the launcher cancels the batch job and stops following the log.
 
 The default mounts include `/ds/models/llms`, `/netscratch/$USER` and the repository root. To override them, pass a comma-separated list with `-cm | --container-mounts` alongside `-ci`. Include the repository at its original path so the container can use it as its working directory and read the logging configuration.
 

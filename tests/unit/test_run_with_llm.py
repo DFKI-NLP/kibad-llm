@@ -19,6 +19,7 @@ def _stub(directory, name, script):
 def launch(tmp_path):
     """Run the actual launcher with a local Slurm step and a controllable server and client."""
     _stub(tmp_path, "uuidgen", "echo test-job")
+    _stub(tmp_path, "scancel", 'echo "$*" > cancelled')
     _stub(tmp_path, "sleep", "exec /bin/sleep 0.02")
     (tmp_path / "models").symlink_to(LAUNCHER.parent / "models")
     _stub(
@@ -138,3 +139,32 @@ def test_invalid_container_options(launch, tmp_path, options):
     assert result.returncode == 2, result
     assert not (tmp_path / "submission").exists()
     assert not (tmp_path / "step").exists()
+
+
+def test_cancel_while_following_log(launch, tmp_path):
+    """SIGTERM sent only to the launcher must interrupt the wait for the batch job."""
+    _stub(tmp_path, "sbatch", "touch logs/slurm/kiba-d_test-job.log\nexec /bin/sleep 5")
+    _stub(
+        tmp_path,
+        "tail",
+        """
+        kill -TERM "$PPID"
+        for attempt in {1..100}; do
+            if [[ -f cancelled ]]; then exit 0; fi
+            sleep 0.02
+        done
+        touch cancellation_delayed
+        """,
+    )
+    result = launch("-ci", "model.sqsh")
+    assert result.returncode == 130, result
+    assert (tmp_path / "cancelled").read_text().strip() == "--name=kiba-d_test-job"
+    assert not (tmp_path / "cancellation_delayed").exists()
+
+
+def test_submission_failure(launch, tmp_path):
+    """Report a submission failure even if Slurm never opens its log."""
+    _stub(tmp_path, "sbatch", "exit 13")
+    result = launch("-ci", "model.sqsh")
+    assert result.returncode == 13, result
+    assert "tail:" not in result.stderr
