@@ -29,7 +29,9 @@ Choose a file under **Document**. **Source Markdown** shows the full text with m
 1. Select a source highlight and expand a quote under **Evidence at this selection**. Choose an entry to jump to its saved value in **Prediction review** when available.
 1. Select a predicted value to see its saved evidence, then choose an occurrence to jump back to the source.
 
-Evidence entries show saved confidence and comparison status when available. They flag unmatched quotes, which are also listed under **Evidence without a source match**.
+Both evidence lists show one ⭐ per confidence point on the 1–5 scale. Other confidence scores appear as numbers. A ✅ means the predicted value matches the reference, and a ❌ means the value is missing from the reference. Ungraded values have no comparison icon.
+
+Quotes marked **No source match** also appear under **Evidence without a source match**.
 
 Under **Field colors**, choose **Light** for light fills with dark text, **Dark** (the default) for dark fills with white text, or **None** for neutral source highlights and underlined prediction values. The **Source Markdown** legend lists fields with matched evidence in all three modes.
 

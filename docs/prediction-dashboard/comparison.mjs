@@ -1,9 +1,9 @@
 /** Index and filter the exporter's comparison tree and label its statuses. */
 
 export const comparisonStatuses = {
-  correct: { label: "Correct", detail: "In both the prediction and the reference" },
+  correct: { label: "Correct", detail: "In both the prediction and the reference", evidenceIcon: "✅" },
   "missing-prediction": { label: "Missing prediction", detail: "Only in the reference" },
-  "missing-reference": { label: "Missing reference", detail: "Only in the prediction" },
+  "missing-reference": { label: "Missing reference", detail: "Only in the prediction", evidenceIcon: "❌" },
 };
 
 /**

@@ -10,6 +10,7 @@ import {
 } from "../../../../docs/prediction-dashboard/document.mjs";
 import { sourceFieldPalette } from "../../../../docs/prediction-dashboard/source-colors.mjs";
 import { evidenceSegments, renderSource } from "../../../../docs/prediction-dashboard/source.mjs";
+import { renderValueEvidence } from "../../../../docs/prediction-dashboard/value-evidence.mjs";
 
 test("projects all request spans into the full Unicode source", () => {
   const text = "🪲 pine\nfern";
@@ -28,21 +29,32 @@ test("projects all request spans into the full Unicode source", () => {
   ]);
 });
 
-test("previews distinct linked fields and shows confidence and status on evidence entries", (t) => {
-  /** Stub only the element operations used during evidence rendering. */
+/** Stub only the element operations used during evidence rendering. */
+function stubEvidenceElements(t) {
   const element = () => ({
+    children: [],
+    textContent: "",
     dataset: {},
     attributes: new Map(),
     style: { setProperty() {} },
     setAttribute(name, value) { this.attributes.set(name, value); },
     toggleAttribute() {},
     addEventListener() {},
-    append() {},
-    replaceChildren() {},
+    append(...nodes) {
+      for (const node of nodes) {
+        this.textContent += typeof node === "string" ? node : node.textContent;
+        if (typeof node !== "string") this.children.push(node);
+      }
+    },
+    replaceChildren(...children) { this.children = children; },
   });
   globalThis.document = { createElement: element, createDocumentFragment: element };
   t.after(() => { delete globalThis.document; });
+  return element;
+}
 
+test("previews linked fields on the source and shows indicators on the field entries", (t) => {
+  const element = stubEvidenceElements(t);
   const pond = { kind: "leaf", prediction_path: ["habitat", 0], value: "pond", status: "correct" };
   const comparison = { kind: "object", fields: { habitat: { kind: "array", items: [pond] } } };
   const input = { comparison, requests: [{
@@ -68,11 +80,35 @@ test("previews distinct linked fields and shows confidence and status on evidenc
   assert.equal(mark.attributes.get("aria-description"), mark.dataset.tooltip);
   assert.equal(margin.dataset.tooltip, "habitat");
 
-  const [matched, unmatched] = evidenceButtons(evidence, [1, 3], () => {});
-  assert.equal(matched.textContent, "habitat · pond · Confidence 5/5 · Correct");
+  const [unlinked, matched, unmatched] = evidenceButtons(evidence, [0, 1, 3], () => {});
+  assert.equal(unlinked.textContent, "habitat · pond margin ⭐⭐⭐⭐");
+  assert.equal(matched.textContent, "habitat · pond ⭐⭐⭐⭐⭐ ✅");
+  assert.equal(matched.children[0].attributes.get("aria-hidden"), "true");
+  assert.equal(matched.attributes.get("aria-description"), "Confidence 5 of 5 · Correct");
   assert.equal(unmatched.textContent, "taxa · beetles · No source match · Confidence 0.6");
   assert.equal(matched.dataset.tooltip, undefined);
   assert.equal(unmatched.dataset.tooltip, undefined);
+});
+
+test("shows confidence and comparison icons on quotes without adding tooltips", (t) => {
+  const element = stubEvidenceElements(t);
+  const list = element();
+  const panel = { querySelector: (selector) => selector === "ol" ? list : element() };
+  const quotes = (status) => {
+    renderValueEvidence(panel, {
+      path: ["habitat"], value: "pond", status,
+      matches: [{ index: 0, anchor: "pond", span: [0, 4] }, { index: 1, anchor: "pool" }],
+      evidence: [{ confidence: 1 }, {}],
+    }, () => {});
+    return list.children.map((item) => item.children[0]);
+  };
+  const [matched, unmatched] = quotes("missing-reference");
+  assert.equal(matched.textContent, "pond ⭐ ❌");
+  assert.equal(matched.attributes.get("aria-description"), "Confidence 1 of 5 · Missing reference");
+  assert.equal(matched.dataset.tooltip, undefined);
+  assert.equal(unmatched.textContent, "pool · No source match ❌");
+
+  assert.deepEqual(quotes("ungraded").map((button) => button.textContent), ["pond ⭐", "pool · No source match"]);
 });
 
 test("keeps evidence for a request value that is absent from the final prediction", () => {

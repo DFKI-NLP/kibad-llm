@@ -230,6 +230,10 @@ pre {
   overflow-wrap: anywhere;
 }
 
+.evidence-indicators {
+  white-space: nowrap;
+}
+
 .comparison-filters {
   display: flex;
   flex-wrap: wrap;

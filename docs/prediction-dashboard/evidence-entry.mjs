@@ -3,7 +3,7 @@
 import { comparisonStatuses } from "./comparison.mjs";
 
 /**
- * Show metadata beside the field or quote so it can be read directly in the list.
+ * Append indicators to the field or quote and describe them for screen readers.
  * @param {string} label Visible field, value, or anchor.
  * @param {Object} review Source match, optional saved confidence, and linked comparison status.
  * @param {Function} onSelect Handler for activating the button.
@@ -16,12 +16,27 @@ export function createEvidenceEntry(label, { confidence, comparisonStatus, hasSo
   entry.addEventListener("click", onSelect);
   const text = [label];
   if (!hasSourceMatch) text.push("No source match");
-  if (confidence !== undefined) {
-    const scale = Number.isInteger(confidence) && confidence >= 1 && confidence <= 5 ? "/5" : "";
-    text.push(`Confidence ${confidence}${scale}`);
+  const symbols = [];
+  const descriptions = [];
+  if (Number.isInteger(confidence) && confidence >= 1 && confidence <= 5) {
+    symbols.push("⭐".repeat(confidence));
+    descriptions.push(`Confidence ${confidence} of 5`);
+  } else if (confidence !== undefined) {
+    text.push(`Confidence ${confidence}`);
   }
   const status = comparisonStatuses[comparisonStatus];
-  if (status) text.push(status.label);
+  if (status?.evidenceIcon) {
+    symbols.push(status.evidenceIcon);
+    descriptions.push(status.label);
+  }
   entry.textContent = text.join(" · ");
+  if (symbols.length) {
+    const indicators = document.createElement("span");
+    indicators.className = "evidence-indicators";
+    indicators.setAttribute("aria-hidden", "true");
+    indicators.textContent = symbols.join(" ");
+    entry.append(" ", indicators);
+    entry.setAttribute("aria-description", descriptions.join(" · "));
+  }
   return entry;
 }
