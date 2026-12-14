@@ -222,11 +222,15 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     text_hashes = [sha256(row["text"].encode("utf-8")).hexdigest() for row in dataset]
 
+    # Defer loading the model libraries until the extraction step.
+    from kibad_llm.extractors.base import get_backend_run_metadata
+
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
     # The extractor gets the text and file_name as input
     # and should return a json serializable dictionary with the extracted information.
     extractor: Callable[[str, str], dict[str, Any]] = instantiate(cfg.extractor, _convert_="all")
+    backend_metadata = get_backend_run_metadata(extractor)
 
     logger.info("Extract information from markdown ...")
     t_start_extraction = time.perf_counter()
@@ -260,6 +264,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
         "time_start": int(time_start),
         "time_end": int(time.time()),
         **git_info,
+        **backend_metadata,
     }
     # if running on a SLURM cluster, also log the job ID for easier tracking
     job_id = os.getenv("SLURM_JOB_ID")

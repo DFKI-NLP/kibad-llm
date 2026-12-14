@@ -1,0 +1,11 @@
+# @package _global_
+
+defaults:
+  - organism_trends_with_evidence
+  - override /extractor: simple
+  - override /extractor/llm: codex
+  - override /extractor/prompt_template: organism_trends_v1_with_evidence_codex
+
+extractor:
+  use_guided_decoding: false
+  validate_with_schema: true

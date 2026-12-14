@@ -154,6 +154,11 @@ def prepare_request(
 class LLM(ABC):
     """Prepare and execute chat requests with a model backend."""
 
+    @property
+    def run_metadata(self) -> dict[str, str]:
+        """Return additional fields for the prediction job, collected before extraction."""
+        return {}
+
     def prepare_request(
         self,
         prompt_template: Mapping[str, Any],
