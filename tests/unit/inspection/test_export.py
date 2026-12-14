@@ -3,6 +3,7 @@
 import gzip
 from hashlib import sha256
 import json
+import subprocess  # nosec B404  # Fixed import probe in the current Python interpreter.
 import sys
 
 from jsonschema import Draft202012Validator
@@ -12,6 +13,22 @@ from kibad_llm.config import PROJ_ROOT
 from kibad_llm.inspection.__main__ import main
 from kibad_llm.inspection.export import prepare_inspection
 from kibad_llm.inspection.references import DocumentReference, References
+
+
+def test_offline_export_does_not_import_inference_libraries() -> None:
+    """Check imports in a clean process because other tests load the extractors."""
+    subprocess.run(  # nosec B603
+        [
+            sys.executable,
+            "-c",
+            "import sys\n"
+            "from kibad_llm.inspection.export import prepare_inspection\n"
+            "prepare_inspection({'doc.pdf': {'text': 'oak', 'structured_with_metadata': {}}})\n"
+            "assert not {'torch', 'vllm'}.intersection(sys.modules)",
+        ],
+        check=True,
+        timeout=30,
+    )
 
 
 def test_chunk_evidence_is_matched_within_its_request():

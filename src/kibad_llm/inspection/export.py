@@ -4,13 +4,13 @@ from collections.abc import Hashable, Iterator, Mapping
 from hashlib import sha256
 from typing import Any
 
-from kibad_llm.extractors.base import (
-    _find_anchor_match_spans,
-    _is_wrapper_dict,
-    strip_metadata,
-)
 from kibad_llm.inspection.comparison import build_comparison
 from kibad_llm.inspection.references import DocumentReference, References
+from kibad_llm.schema.metadata import (
+    find_anchor_match_spans,
+    is_metadata_wrapper,
+    strip_metadata,
+)
 from kibad_llm.schema.utils import WRAPPED_CONTENT_KEY
 
 Rows = Mapping[Hashable, dict[str, Any]]
@@ -68,7 +68,7 @@ def _evidence_nodes(
         The unwrapped extraction path and original metadata wrapper for each anchor.
     """
     if isinstance(node, dict):
-        if _is_wrapper_dict(node, WRAPPED_CONTENT_KEY):
+        if is_metadata_wrapper(node, WRAPPED_CONTENT_KEY):
             anchor = node.get("evidence_anchor")
             if isinstance(anchor, str) and anchor.strip():
                 yield path, node
@@ -123,7 +123,7 @@ def _request(
         leaf = {
             "path": list(path),
             "anchor": anchor,
-            "spans": _find_anchor_match_spans(chunk, anchor),
+            "spans": find_anchor_match_spans(chunk, anchor),
         }
         if node.get("confidence") is not None:
             leaf["confidence"] = node["confidence"]
