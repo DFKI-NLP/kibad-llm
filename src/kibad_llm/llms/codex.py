@@ -104,15 +104,15 @@ class Codex(LLM):
 
     def __init__(
         self,
+        *,
         model: str,
         reasoning_effort: str,
         timeout: float,
         artifact_dir: str,
         executable: str = "codex",
-        *,
         reasoning_summary: str = "concise",
-    ):
-        """Configure the Codex CLI.
+    ) -> None:
+        """Configure the Codex CLI using keyword arguments only.
 
         Args:
             model: Model name passed to the CLI.

@@ -17,6 +17,26 @@ from tests.conftest import cfg_global
 CODEX_PRESET = "faktencheck_core_fields_schema_with_evidence_codex"
 
 
+def _make_backend(artifact_dir: Path) -> Codex:
+    """Create a Codex backend with the standard test settings."""
+    return Codex(
+        model="test-model", reasoning_effort="high", timeout=30, artifact_dir=str(artifact_dir)
+    )
+
+
+def test_init_rejects_positional_arguments(monkeypatch) -> None:
+    """Reject a positional model before resolving the artifact directory."""
+    path = Mock()
+    monkeypatch.setattr("kibad_llm.llms.codex.Path", path)
+
+    with pytest.raises(TypeError, match="positional argument"):
+        Codex(  # type: ignore[call-arg]
+            "test-model", reasoning_effort="high", timeout=30, artifact_dir="artifacts"
+        )
+
+    path.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "error",
     [
@@ -28,7 +48,7 @@ CODEX_PRESET = "faktencheck_core_fields_schema_with_evidence_codex"
 )
 def test_codex_version_unavailable(tmp_path, monkeypatch, error):
     """Warn and record an unknown version if the command fails or prints nothing."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     run = Mock(side_effect=error, return_value=subprocess.CompletedProcess([], 0, stdout="\n"))
     warn = Mock()
     monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
@@ -45,7 +65,7 @@ def test_codex_stages_only_files_referenced_by_filename_placeholders(
     tmp_path, monkeypatch, include_document, include_schema_file
 ):
     """Stage and probe exactly the files referenced on a first turn, including no files."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     schema = {"type": "object", "properties": {"habitat": {"const": "Wälder"}}}
     document = "# Original Markdown\nWälder\n"
     user = "Read {document_filename}." if include_document else "Return the fields."
@@ -102,7 +122,7 @@ def test_codex_stages_only_files_referenced_by_filename_placeholders(
 
 def test_codex_can_supply_the_same_schema_inline_and_as_a_file(tmp_path):
     """Create the schema file when requested alongside its inline representation."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     request = backend.prepare_request(
         {"user_message": "{schema_filename}\n{schema}"},
         document="Source",
@@ -115,7 +135,7 @@ def test_codex_can_supply_the_same_schema_inline_and_as_a_file(tmp_path):
 
 def test_codex_renders_prompt_fragments_with_file_placeholders(tmp_path):
     """Render configured fragments in both messages while staging the requested inputs."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     document = "# Study\nThe observed habitat was a wetland."
     schema = {"type": "object", "properties": {"habitat": {"type": "string"}}}
 
@@ -149,7 +169,7 @@ def test_codex_renders_prompt_fragments_with_file_placeholders(tmp_path):
 )
 def test_codex_does_not_attach_files_for_literals_or_rendered_values(tmp_path, template):
     """Literal filenames and placeholder text inside a schema do not request files."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     schema = {"description": "Literal {document_filename} and {schema_filename}"}
 
     request = backend.prepare_request(
@@ -210,7 +230,7 @@ def test_codex_preset_stages_wrapped_schema(tmp_path, monkeypatch, preset, inclu
 @pytest.mark.parametrize("field", ["schema", "schema_description", "schema_filename"])
 def test_codex_requires_schema_for_referenced_field(tmp_path, field):
     """Name the field that requested the missing schema before inference."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
 
     with pytest.raises(ValueError, match=rf"\{{{field}\}}.*requires a schema"):
         backend.prepare_request(
@@ -223,7 +243,7 @@ def test_codex_requires_schema_for_referenced_field(tmp_path, field):
 
 def test_extractor_accepts_initial_codex_turn_without_files(tmp_path, monkeypatch):
     """Allow a first-turn prompt to omit both file fields."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
 
     def run(input_artifacts, prompt, artifact, events):
         """Return a model response for the fileless prompt."""
@@ -250,7 +270,7 @@ def test_extractor_accepts_initial_codex_turn_without_files(tmp_path, monkeypatc
 def test_codex_rejects_unsupported_input_filenames_before_creating_artifacts(tmp_path, filename):
     """Restrict staged inputs to the backend's document and schema filenames."""
     artifact_dir = tmp_path / "codex"
-    backend = Codex("test-model", "high", 30, str(artifact_dir))
+    backend = _make_backend(artifact_dir)
 
     with pytest.raises(ValueError, match="Unsupported Codex input filenames"):
         backend.call_llm_chat_with_guided_decoding([], input_artifacts={filename: "Source"})
@@ -271,7 +291,7 @@ def test_codex_rejects_unsupported_options_before_creating_artifacts(
 ):
     """Reject unsupported options without starting the CLI or creating run artifacts."""
     artifact_dir = tmp_path / "codex"
-    backend = Codex("test-model", "high", 30, str(artifact_dir))
+    backend = _make_backend(artifact_dir)
 
     def run(*args):
         """Fail if an unsupported request reaches CLI execution."""
@@ -517,7 +537,9 @@ def test_organism_trends_preset_stages_evidence_schema(
 )
 def test_codex_rejects_inline_template_before_inference(tmp_path, template, role):
     """Report the message that references the unsupported inline document field."""
-    backend = Codex("test-model", "medium", 30, str(tmp_path))
+    backend = Codex(
+        model="test-model", reasoning_effort="medium", timeout=30, artifact_dir=str(tmp_path)
+    )
 
     with pytest.raises(MissingBindingError) as raised:
         extract_from_text(
@@ -561,7 +583,7 @@ def test_codex_prefers_api_keys_over_saved_login(tmp_path, monkeypatch, codex_ke
 
     monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
     monkeypatch.setattr("kibad_llm.llms.codex.subprocess.run", run_cli)
-    backend = Codex("test-model", "high", 30, str(tmp_path / "artifacts"))
+    backend = _make_backend(tmp_path / "artifacts")
 
     assert backend.call_llm_chat_with_guided_decoding([]).message.content == "{}"
     assert list(login_home.iterdir()) == [auth]
@@ -599,7 +621,7 @@ def test_codex_keeps_refreshed_login_between_documents(tmp_path, monkeypatch, fi
 
     monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
     monkeypatch.setattr("kibad_llm.llms.codex.subprocess.run", run_cli)
-    backend = Codex("test-model", "high", 30, str(tmp_path / "artifacts"))
+    backend = _make_backend(tmp_path / "artifacts")
 
     if first_exit_code:
         with pytest.raises(ValueError, match="Codex exited with status 1"):
@@ -614,7 +636,7 @@ def test_codex_keeps_refreshed_login_between_documents(tmp_path, monkeypatch, fi
 
 def test_codex_rejects_placeholder_alias_settings(tmp_path):
     """Report only unused settings when messages reference built-in and custom fields."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     with pytest.raises(TypeError) as raised:
         backend.prepare_request(
             {
@@ -637,7 +659,7 @@ def test_codex_rejects_placeholder_alias_settings(tmp_path):
 )
 def test_codex_rejects_duplicate_builtin_binding(tmp_path, field):
     """Reject a fragment setting that uses a built-in Codex field name."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     template = {"user_message": f"Use {{{field}}}.", field: "Configured value"}
 
     with pytest.raises(ValueError, match=rf"\{{{field}\}}.*already bound"):
@@ -646,7 +668,9 @@ def test_codex_rejects_duplicate_builtin_binding(tmp_path, field):
 
 def test_prepare_request_stages_files_for_the_current_turn_only(tmp_path):
     """Prepend rendered history and select staged files from the current messages."""
-    backend = Codex("test-model", "high", 600, str(tmp_path))
+    backend = Codex(
+        model="test-model", reasoning_effort="high", timeout=600, artifact_dir=str(tmp_path)
+    )
     history = [SimpleChatMessage(role=MessageRole.USER, content="Previous turn")]
     schema = {
         "type": "object",
@@ -695,7 +719,7 @@ def test_prepare_request_stages_files_for_the_current_turn_only(tmp_path):
 )
 def test_failed_execution_uses_existing_error_result(tmp_path, monkeypatch, error):
     """Record execution failures through the existing extractor and retain CLI diagnostics."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
 
     def fail(input_artifacts, prompt, artifact, events):
         """Simulate a failed CLI execution with an incomplete event log."""
@@ -720,7 +744,7 @@ def test_failed_execution_uses_existing_error_result(tmp_path, monkeypatch, erro
 
 def test_codex_keeps_usage_after_event_with_unicode_separator(tmp_path):
     """Preserve a Unicode line separator inside a valid JSONL record."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     usage = {"input_tokens": 10, "output_tokens": 2}
     events = [
         {"type": "item.completed", "item": {"type": "agent_message", "text": "A\u2028B"}},
@@ -741,7 +765,7 @@ def test_codex_keeps_usage_after_event_with_unicode_separator(tmp_path):
 )
 def test_metadata_warns_when_completed_turn_usage_is_unavailable(tmp_path, monkeypatch, raw):
     """Warn about missing usage and mark the metadata as unavailable."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
     response = ChatResponse(message=ChatMessage(role=MessageRole.ASSISTANT, content="{}"), raw=raw)
     warn = Mock()
     monkeypatch.setattr("kibad_llm.llms.codex.warn_once", warn)
@@ -778,7 +802,7 @@ def test_metadata_error_does_not_discard_response(
     tmp_path, monkeypatch, event_log, expected_error
 ):
     """Use the shared callback error handling when CLI usage cannot be parsed."""
-    backend = Codex("test-model", "high", 30, str(tmp_path))
+    backend = _make_backend(tmp_path)
 
     def run(input_artifacts, prompt, artifact, events):
         """Return valid extraction content alongside malformed CLI events."""
