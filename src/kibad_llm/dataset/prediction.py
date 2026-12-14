@@ -40,7 +40,7 @@ def load_with_metadata(
 
     metadata = None
 
-    if log:
+    if log is not None:
         if file is not None:
             raise ValueError("Specify either 'log' or 'file', not both.")
 
