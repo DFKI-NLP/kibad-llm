@@ -59,7 +59,9 @@ The thumbs next to an opening bracket or brace rate the scalar values displayed 
 
 ### Save and restore ratings
 
-The browser saves a local draft when browser storage is available. To keep a portable copy, choose **Download ratings** under **Manual assessment JSON**. The download includes ratings for every document in the inspection.
+The browser saves a local draft when browser storage is available. Tabs in the same browser that open the same inspection share ratings. Edits to different values are saved independently. For the same value, the last edit wins.
+
+To keep a portable copy, choose **Download ratings** under **Manual assessment JSON**. The download includes ratings for every document in the inspection.
 
 Keep the original inspection JSON alongside the ratings. To restore a download, open that exact file with **Upload file**, enable **Manual assessment**, then choose **Upload ratings**.
 

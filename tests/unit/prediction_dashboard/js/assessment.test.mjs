@@ -150,15 +150,15 @@ test("rejects an invalid upload before replacing any existing ratings", () => {
   assert.throws(() => ambiguous.replaceFromJSON(original, assert.fail), /does not identify a single/);
 });
 
-test("ignores empty collections and restores existing scalar ratings at the same paths", () => {
+test("ignores empty collections and restores only scalar ratings", () => {
   const taxa = { kind: "array", items: [], prediction_path: ["taxa"] };
   const habitat = { kind: "object", fields: {}, reference_path: ["habitat"] };
   const title = { kind: "leaf", value: "Pond survey", prediction_path: ["title"] };
   const comparison = { kind: "object", fields: { taxa, habitat, title } };
-  const assessment = createAssessment([{ file_name: "paper.pdf", comparison }], "file", {
-    getItem: () => JSON.stringify([[0, "accepted"], [1, "needs-correction"], [2, "accepted"]]),
-    setItem: () => {},
-  });
+  const documents = [{ file_name: "paper.pdf", comparison }];
+  const storage = draftStorage();
+  createAssessment(documents, "file", storage).apply([title], "accepted");
+  const assessment = createAssessment(documents, "file", storage);
 
   assert.equal(assessment.has(taxa), false);
   assert.equal(assessment.has(habitat), false);
@@ -169,6 +169,38 @@ test("ignores empty collections and restores existing scalar ratings at the same
     rating: "accepted",
     targets: { prediction: ["title"] },
   }]);
+});
+
+test("keeps independent edits, clears and downloads in sync across open tabs", async () => {
+  const bytes = await readFile(example);
+  const storage = draftStorage();
+  const fingerprint = await inspectionFingerprint(bytes);
+  const open = () => {
+    const { documents } = readInspection(JSON.parse(bytes));
+    return {
+      draft: createAssessment(documents, fingerprint, storage),
+      pond: documents[0].comparison.fields.habitat.items[0],
+      woodland: documents[1].comparison.fields.organism_trends.items[0].fields.Trend,
+    };
+  };
+  const first = open();
+  const second = open();
+  assert.equal(first.draft.apply([first.pond], "accepted"), true);
+  assert.equal(second.draft.apply([second.woodland], "needs-correction"), true);
+  assert.equal(first.draft.ratingFor(first.woodland), "needs-correction");
+  assert.equal(second.draft.ratingFor(second.pond), "accepted");
+  assert.deepEqual(open().draft.toJSON().ratings.map((r) => r.rating), ["accepted", "needs-correction"]);
+  assert.deepEqual(second.draft.toJSON(), first.draft.toJSON());
+
+  first.draft.apply([first.pond], undefined);
+  assert.equal(second.draft.ratingFor(second.pond), undefined);
+  const remaining = open().draft.toJSON();
+  assert.deepEqual(remaining.ratings.map((r) => r.file_name), ["woodland-monitoring.pdf"]);
+  const empty = { ...remaining, ratings: [] };
+  assert.equal(first.draft.replaceFromJSON(empty, () => false), undefined);
+  assert.deepEqual(open().draft.toJSON(), remaining);
+  assert.deepEqual(first.draft.replaceFromJSON(empty, () => true), { count: 0, saved: true });
+  assert.deepEqual(second.draft.toJSON(), empty);
 });
 
 test("keeps ratings downloadable when local storage rejects the draft", () => {

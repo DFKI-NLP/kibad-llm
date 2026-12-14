@@ -47,21 +47,19 @@ export async function inspectionFingerprint(bytes) {
 export function createAssessment(documents, fingerprint, storage) {
   const records = [];
   const ids = new WeakMap();
-  const key = `kibad-prediction-assessment:${fingerprint}`;
+  const keyPrefix = `kibad-prediction-assessment:${fingerprint}:`;
+  const pending = new Map();
 
   /** Index a scalar with both original paths when it appears on both sides. */
   function index(node, fileName) {
-    const targets = {};
-    if (node.prediction_path !== undefined) targets.prediction = node.prediction_path;
-    if (node.reference_path !== undefined) targets.reference = node.reference_path;
-    if (Object.keys(targets).length) {
-      if (node.kind === "leaf") {
-        ids.set(node, records.length);
-        records.push({ file_name: fileName, targets });
-      } else {
-        // Retain the slot so existing drafts still identify the same scalar values.
-        records.push(null);
-      }
+    if (node.kind === "leaf") {
+      const targets = {};
+      if (node.prediction_path !== undefined) targets.prediction = node.prediction_path;
+      if (node.reference_path !== undefined) targets.reference = node.reference_path;
+      if (!Object.keys(targets).length) return;
+      ids.set(node, records.length);
+      records.push({ file_name: fileName, targets });
+      return;
     }
     for (const child of comparisonChildren(node)) index(child, fileName);
   }
@@ -70,32 +68,51 @@ export function createAssessment(documents, fingerprint, storage) {
     if (comparison) index(comparison, fileName);
   }
 
-  let ratings = new Map();
   try {
     storage ??= globalThis.localStorage;
-    const saved = JSON.parse(storage.getItem(key) ?? "[]");
-    ratings = new Map(saved.filter(([id, rating]) =>
-      Number.isInteger(id) && records[id] != null && isRating(rating)));
   } catch {
-    // The in-memory draft also works when browser storage is unavailable or invalid.
+    // Browser settings can block access to localStorage itself.
+  }
+
+  /** Read the latest rating across tabs, keeping unsaved changes available locally. */
+  function readRating(id) {
+    if (id === undefined || pending.has(id)) return pending.get(id);
+    try {
+      const rating = storage?.getItem(keyPrefix + id);
+      return isRating(rating) ? rating : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Read all targets in inspection order for a download or a replacement check. */
+  function currentRatings() {
+    const ratings = new Map();
+    for (const id of records.keys()) {
+      const rating = readRating(id);
+      if (rating !== undefined) ratings.set(id, rating);
+    }
+    return ratings;
   }
 
   /** Assign or clear the same rating for the selected nodes, then save the draft. */
   function apply(nodes, rating) {
     for (const node of nodes) {
       const id = ids.get(node);
-      if (id === undefined) continue;
-      if (rating === undefined) ratings.delete(id);
-      else ratings.set(id, rating);
+      if (id !== undefined) pending.set(id, rating);
     }
     return saveDraft();
   }
 
-  /** Persist the current draft and report whether it was saved. */
+  /** Write only edited targets so a stale tab cannot replace unrelated ratings. */
   function saveDraft() {
+    if (!storage) return false;
     try {
-      if (ratings.size) storage.setItem(key, JSON.stringify([...ratings]));
-      else storage.removeItem(key);
+      for (const [id, rating] of pending) {
+        if (rating === undefined) storage.removeItem(keyPrefix + id);
+        else storage.setItem(keyPrefix + id, rating);
+        pending.delete(id);
+      }
       return true;
     } catch {
       return false;
@@ -118,7 +135,6 @@ export function createAssessment(documents, fingerprint, storage) {
 
     const targetIds = new Map();
     for (const [id, record] of records.entries()) {
-      if (record === null) continue;
       const target = ratingTargetKey(record);
       targetIds.set(target, targetIds.has(target) ? null : id);
     }
@@ -135,10 +151,14 @@ export function createAssessment(documents, fingerprint, storage) {
       replacement.set(id, record.rating);
     }
 
+    const ratings = currentRatings();
     const overwrites = [...ratings].some(([id, rating]) => replacement.get(id) !== rating);
     if (overwrites && !confirmReplacement()) return undefined;
-    ratings = replacement;
-    return { count: ratings.size, saved: saveDraft() };
+    for (const id of ratings.keys()) {
+      if (!replacement.has(id)) pending.set(id, undefined);
+    }
+    for (const [id, rating] of replacement) pending.set(id, rating);
+    return { count: replacement.size, saved: saveDraft() };
   }
 
   /** Serialise every rated value in the input's order, regardless of the active view. */
@@ -146,14 +166,13 @@ export function createAssessment(documents, fingerprint, storage) {
     return {
       version: ratingsVersion,
       inspection_sha256: fingerprint,
-      ratings: Array.from(ratings.keys()).sort((left, right) => left - right)
-        .map((id) => ({ ...records[id], rating: ratings.get(id) })),
+      ratings: Array.from(currentRatings(), ([id, rating]) => ({ ...records[id], rating })),
     };
   }
 
   return {
     has: (node) => ids.has(node),
-    ratingFor: (node) => ratings.get(ids.get(node)),
+    ratingFor: (node) => readRating(ids.get(node)),
     apply,
     replaceFromJSON,
     toJSON,

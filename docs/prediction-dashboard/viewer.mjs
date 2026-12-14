@@ -331,6 +331,17 @@ assessmentSetting.addEventListener("change", () => {
   comparison.setAssessment(assessmentSetting.checked ? assessment : undefined);
 });
 
+// A bulk edit in another tab can deliver many storage events in one frame.
+let ratingsRefreshPending = false;
+window.addEventListener("storage", () => {
+  if (!assessmentSetting.checked || ratingsRefreshPending) return;
+  ratingsRefreshPending = true;
+  requestAnimationFrame(() => {
+    ratingsRefreshPending = false;
+    comparison.refreshRatings();
+  });
+});
+
 byId("upload-ratings").addEventListener("click", () => ratingsInput.click());
 ratingsInput.addEventListener("change", () => {
   const file = ratingsInput.files[0];

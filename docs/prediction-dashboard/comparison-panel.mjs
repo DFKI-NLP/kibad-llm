@@ -106,6 +106,7 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
   let comparison;
   let selected;
   let assessment;
+  let ratingControls;
   let activeFilter;
 
   /**
@@ -150,9 +151,9 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
     targets.clear();
     if (status === "all") leavesByPath.clear();
     const view = status === "all" || !comparison ? comparison : filterComparison(comparison, status);
+    ratingControls = view && assessment && createAssessmentControls(view, assessment, onSaveRating);
     if (view) {
       const content = document.createDocumentFragment();
-      const ratingControls = assessment && createAssessmentControls(view, assessment, onSaveRating);
       appendComparison(content, view, (button, leaf) => {
         const key = JSON.stringify(leaf.prediction_path);
         if (status === "all") leavesByPath.set(key, leaf);
@@ -215,5 +216,5 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
     return leavesByPath.get(key)?.status;
   }
 
-  return { render, reveal, setAssessment, statusForEvidence };
+  return { render, reveal, setAssessment, statusForEvidence, refreshRatings: () => ratingControls?.refresh() };
 }
