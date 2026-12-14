@@ -23,9 +23,6 @@ Functions:
     collect_text_hashes: Collect the text hashes referenced by prediction files.
     copy_texts: Copy the texts referenced by prediction files from one store to another.
     main: Command line interface.
-
-Classes:
-    TextResolver: Look up texts by hash in stores and in legacy files with texts.
 """
 
 from __future__ import annotations
@@ -35,9 +32,8 @@ from collections.abc import Iterable, Sequence
 from hashlib import sha256
 import json
 import logging
-import os
 from pathlib import Path
-import tempfile
+from uuid import uuid4
 
 from kibad_llm.dataset.compression import open_text
 
@@ -84,17 +80,20 @@ def get_text_path(store_dir: str | Path, text_hash: str) -> Path:
 def _write_atomically(path: Path, data: bytes) -> None:
     """Write data to a file so that concurrent readers and writers never see a partial file.
 
+    The file gets the default permissions (according to the umask), so that a store on shared storage is readable
+    for other users. This is why `tempfile` is not used: it restricts files to their owner.
+
     Args:
         path: Target path. Its parent directory has to exist.
         data: Content to write.
     """
-    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
     try:
-        with os.fdopen(fd, "wb") as f:
+        with tmp_path.open("xb") as f:
             f.write(data)
-        os.replace(tmp_name, path)
+        tmp_path.replace(path)
     except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
+        tmp_path.unlink(missing_ok=True)
         raise
 
 
@@ -240,65 +239,6 @@ def copy_texts(
         )
     write_texts(target_dir, (read_text(source_dir, h) for h in to_copy))
     return to_copy
-
-
-class TextResolver:
-    """Look up texts by hash in stores and in legacy files with texts.
-
-    Use this to pair predictions without a `text` field with the text they were made on. The stores are searched
-    first, in the given order. The legacy files are JSON lines files whose rows contain a `text` field (e.g.
-    predictions made with `store_text_in_predictions=true`, as in `data/processed/faktencheck` of the results
-    repository); their texts are indexed by their computed hash, so they are only found if they are identical to
-    the text the prediction was made on.
-
-    Attributes:
-        store_dirs: Directories of the stores to search.
-        legacy_files: JSON lines files with a `text` field per row.
-    """
-
-    def __init__(
-        self,
-        store_dirs: Sequence[str | Path] = (),
-        legacy_files: Sequence[str | Path] = (),
-    ) -> None:
-        """Create a resolver. Legacy files are only read on the first lookup that misses all stores.
-
-        Args:
-            store_dirs: Directories of the stores to search.
-            legacy_files: JSON lines files (optionally compressed) with a `text` field per row.
-        """
-        self.store_dirs = [Path(d) for d in store_dirs]
-        self.legacy_files = [Path(f) for f in legacy_files]
-        self._legacy_index: dict[str, str] | None = None
-
-    def _get_legacy_index(self) -> dict[str, str]:
-        """Index the texts of the legacy files by their hash, reading the files once.
-
-        Returns:
-            A mapping from text hash to text.
-        """
-        if self._legacy_index is None:
-            self._legacy_index = {}
-            for path in self.legacy_files:
-                for row in _iter_jsonl(path):
-                    text = row.get("text")
-                    if text is not None:
-                        self._legacy_index[compute_text_hash(text)] = text
-        return self._legacy_index
-
-    def get(self, text_hash: str) -> str | None:
-        """Get the text with the given hash.
-
-        Args:
-            text_hash: Hash of the text, e.g. the `text_hash` of a prediction row.
-
-        Returns:
-            The text, or None if it is in none of the stores and legacy files.
-        """
-        for store_dir in self.store_dirs:
-            if get_text_path(store_dir, text_hash).exists():
-                return read_text(store_dir, text_hash)
-        return self._get_legacy_index().get(text_hash)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from kibad_llm.text_store import (
-    TextResolver,
     collect_text_hashes,
     compute_text_hash,
     copy_texts,
@@ -81,6 +80,17 @@ def test_write_texts_skips_existing_files(tmp_path):
 
     assert path.stat().st_mtime_ns == mtime
     assert [p.name for p in tmp_path.iterdir()] == [path.name]
+
+
+def test_write_texts_uses_default_permissions(tmp_path):
+    """Stored files are as accessible as any other new file, so that a shared store works for all users."""
+    regular_file = tmp_path / "regular"
+    regular_file.touch()
+
+    (text_hash,) = write_texts(tmp_path / "store", [TEXT_A])
+
+    stored = get_text_path(tmp_path / "store", text_hash)
+    assert stored.stat().st_mode == regular_file.stat().st_mode
 
 
 def test_read_text_detects_corruption(tmp_path):
@@ -162,30 +172,3 @@ def test_main_copy_exits_with_error_on_missing_texts(tmp_path):
                 str(tmp_path / "t"),
             ]
         )
-
-
-def test_text_resolver_prefers_stores_and_falls_back_to_legacy_files(tmp_path):
-    """Stores are searched in order, then texts of legacy files by their computed hash."""
-    store = tmp_path / "store"
-    (hash_a,) = write_texts(store, [TEXT_A])
-    legacy = _write_predictions(
-        tmp_path / "legacy.jsonl.gz",
-        [{"file_name": "b.pdf", "text": TEXT_B}, {"file_name": "no_text.pdf"}],
-    )
-    resolver = TextResolver(store_dirs=[tmp_path / "missing_store", store], legacy_files=[legacy])
-
-    assert resolver.get(hash_a) == TEXT_A
-    assert resolver.get(compute_text_hash(TEXT_B)) == TEXT_B
-    assert resolver.get(compute_text_hash("unknown")) is None
-
-
-def test_text_resolver_does_not_read_legacy_files_on_store_hits(tmp_path):
-    """Legacy files are only read when a lookup misses all stores."""
-    (hash_a,) = write_texts(tmp_path, [TEXT_A])
-    resolver = TextResolver(
-        store_dirs=[tmp_path], legacy_files=[tmp_path / "does_not_exist.jsonl"]
-    )
-
-    assert resolver.get(hash_a) == TEXT_A
-    with pytest.raises(FileNotFoundError):
-        resolver.get(compute_text_hash(TEXT_B))
