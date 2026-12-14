@@ -114,7 +114,7 @@ test("rejects malformed optional request and evidence fields with a schema locat
   const mutations = [
     [request, "reasoning", [], /#\/documents\/0\/requests\/0\/reasoning/],
     [evidence, "confidence", "high", /\/evidence\/0\/confidence/],
-    [evidence, "reference_match", 1, /\/evidence\/0\/reference_match/],
+    [evidence, "reference_match", true, /\/evidence\/0/],
     [evidence, "path", ["habitat", -1], /\/evidence\/0\/path\/1/],
     [evidence, "spans", [[0, 1, 2]], /\/evidence\/0\/spans\/0/],
   ];

@@ -11,8 +11,8 @@ import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.inspection.__main__ import main
-from kibad_llm.inspection.export import prepare_inspection
-from kibad_llm.inspection.references import DocumentReference, References
+from kibad_llm.inspection.export import Rows, prepare_inspection
+from kibad_llm.inspection.references import References
 
 
 def test_offline_export_does_not_import_inference_libraries() -> None:
@@ -240,10 +240,28 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     assert "Warning: skipped 1" in capsys.readouterr().err
 
 
+def test_only_the_document_comparison_grades_evidence() -> None:
+    """Keep request evidence independent of the optional reference."""
+    habitat = {"habitat": ["forest"]}
+    row = {
+        "text": "forest",
+        "structured": habitat,
+        "structured_with_metadata": {
+            "habitat": [{"content": "forest", "evidence_anchor": "forest"}]
+        },
+    }
+    predictions: Rows = {"sample.pdf": row}
+    references = References({"sample": habitat})
+    graded = prepare_inspection(predictions, references=references)["documents"][0]
+    ungraded = prepare_inspection(predictions)["documents"][0]
+    assert graded["requests"] == ungraded["requests"]
+    assert graded["comparison"]["fields"]["habitat"]["items"][0]["status"] == "correct"
+
+
 def test_export_distinguishes_empty_reference_from_unavailable_reference() -> None:
     """Keep availability even when both documents have identical comparison trees."""
     row = {"text": "source", "structured": {"habitat": []}, "structured_with_metadata": {}}
-    references = References({"known": DocumentReference({}, lambda extraction, path: None)})
+    references = References({"known": {}})
     result = prepare_inspection({"known.pdf": row, "unknown.pdf": row}, references=references)
     known, unknown = result["documents"]
     assert known["reference"] == {}

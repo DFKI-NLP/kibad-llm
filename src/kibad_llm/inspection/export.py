@@ -5,7 +5,7 @@ from hashlib import sha256
 from typing import Any
 
 from kibad_llm.inspection.comparison import build_comparison
-from kibad_llm.inspection.references import DocumentReference, References
+from kibad_llm.inspection.references import References
 from kibad_llm.schema.metadata import (
     find_anchor_match_spans,
     is_metadata_wrapper,
@@ -83,7 +83,6 @@ def _evidence_nodes(
 def _request(
     text: str,
     row: dict[str, Any],
-    reference: DocumentReference | None,
     *,
     text_hash_mismatch: bool,
 ) -> dict[str, Any]:
@@ -92,7 +91,6 @@ def _request(
     Args:
         text: Full document source.
         row: Saved columns for one extraction request.
-        reference: Document reference to check against, if available.
 
     Keyword Args:
         text_hash_mismatch: Allow clipping the saved range to a shorter source.
@@ -127,10 +125,6 @@ def _request(
         }
         if node.get("confidence") is not None:
             leaf["confidence"] = node["confidence"]
-        if reference is not None:
-            match = reference.matches(extraction, path)
-            if match is not None:
-                leaf["reference_match"] = match
         evidence.append(leaf)
 
     request = {"start": start, "end": end, "extraction": extraction, "evidence": evidence}
@@ -222,10 +216,9 @@ def prepare_inspection(
             raise ValueError(f"{filename}: structured prediction must be a JSON object or null")
 
         reference = references.for_document(filename) if references is not None else None
-        reference_fields = reference.fields if reference is not None else None
         try:
             requests = [
-                _request(text, request, reference, text_hash_mismatch=text_hash_mismatch)
+                _request(text, request, text_hash_mismatch=text_hash_mismatch)
                 for request in _request_rows(row)
             ]
         except ValueError as exc:
@@ -235,9 +228,9 @@ def prepare_inspection(
             "file_name": filename,
             "text": text,
             "prediction": prediction,
-            "reference": reference_fields,
+            "reference": reference,
             "requests": requests,
-            "comparison": build_comparison(prediction, reference_fields),
+            "comparison": build_comparison(prediction, reference),
         }
         if text_hash_mismatch:
             document["text_hash_mismatch"] = True

@@ -83,6 +83,7 @@
     "evidence": {
       "type": "object",
       "required": ["path", "anchor", "spans"],
+      "additionalProperties": false,
       "properties": {
         "path": { "$ref": "#/$defs/path" },
         "anchor": { "type": "string" },
@@ -96,8 +97,7 @@
             "items": { "$ref": "#/$defs/offset" }
           }
         },
-        "confidence": { "type": "number" },
-        "reference_match": { "type": "boolean" }
+        "confidence": { "type": "number" }
       }
     },
     "offset": {

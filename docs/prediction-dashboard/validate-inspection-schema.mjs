@@ -1,5 +1,5 @@
 // Generated from inspection.schema.json by scripts/build_inspection_validator.cjs.
-// Schema SHA-256: 63856af6c020c87411ac8ce04b6373487fa41f1ba3d42a9bc63f21cea2be289d
+// Schema SHA-256: e8cb236ea7dab2cbe2e685994a332bded874459b5ce32e52448a1c76851edb8a
 
 /*
 The MIT License (MIT)
@@ -68,6 +68,7 @@ const ref5 = function validate(data) {
   }
   return true
 };
+const pointerPart = (s) => (/~\//.test(s) ? `${s}`.replace(/~/g, '~0').replace(/\//g, '~1') : s);
 const ref4 = function validate(data) {
   validate.errors = null
   if (!(typeof data === "object" && data && !Array.isArray(data))) {
@@ -136,9 +137,9 @@ const ref4 = function validate(data) {
       return false
     }
   }
-  if ("reference_match" in data && hasOwn(data, "reference_match")) {
-    if (!(typeof data.reference_match === "boolean")) {
-      validate.errors = [{ keywordLocation: "#/properties/reference_match/type", instanceLocation: "#/reference_match" }]
+  for (const key0 of Object.keys(data)) {
+    if (key0 !== "path" && key0 !== "anchor" && key0 !== "spans" && key0 !== "confidence") {
+      validate.errors = [{ keywordLocation: "#/additionalProperties", instanceLocation: "#/"+pointerPart(key0) }]
       return false
     }
   }
@@ -212,7 +213,6 @@ const ref2 = function validate(data) {
   }
   return true
 };
-const pointerPart = (s) => (/~\//.test(s) ? `${s}`.replace(/~/g, '~0').replace(/\//g, '~1') : s);
 const ref6 = function validate(data) {
   validate.errors = null
   if (!(typeof data === "object" && data && !Array.isArray(data))) {
@@ -248,10 +248,10 @@ const ref6 = function validate(data) {
     if (!("fields" in data && hasOwn(data, "fields"))) return false
     if (!(data.kind === "object")) return false
     if (!(typeof data.fields === "object" && data.fields && !Array.isArray(data.fields))) return false
-    for (const key3 of Object.keys(data.fields)) {
-      if (data.fields[key3] !== undefined) {
+    for (const key4 of Object.keys(data.fields)) {
+      if (data.fields[key4] !== undefined) {
         const err8 = validate.errors
-        const res8 = validate(data.fields[key3])
+        const res8 = validate(data.fields[key4])
         const suberr8 = validate.errors
         validate.errors = err8
         if (!res8) return false

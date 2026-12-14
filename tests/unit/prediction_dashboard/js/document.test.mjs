@@ -80,7 +80,7 @@ test("keeps evidence for a request value that is absent from the final predictio
       start: 0,
       extraction: { taxa: [{ german_name: "fern" }, { german_name: "moss" }] },
       evidence: [
-        { path: ["taxa", 1, "german_name"], anchor: "mosses", spans: [], confidence: 4, reference_match: false },
+        { path: ["taxa", 1, "german_name"], anchor: "mosses", spans: [], confidence: 4 },
       ],
     }],
   });
@@ -89,7 +89,6 @@ test("keeps evidence for a request value that is absent from the final predictio
   assert.equal(evidence.anchor, "mosses");
   assert.deepEqual(evidence.spans, []);
   assert.equal(evidence.confidence, 4);
-  assert.equal(evidence.reference_match, false);
 });
 
 test("groups every selected entry under its exact quote in first appearance order", () => {

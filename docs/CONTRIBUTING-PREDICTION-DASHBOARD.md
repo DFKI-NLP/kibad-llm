@@ -49,13 +49,12 @@ Evidence = {
   anchor: string
   spans: [integer, integer][] // Offsets into the request text
   confidence?: number
-  reference_match?: boolean
 }
 
 Path = (string | integer)[]   // Object keys and zero-based array indices
 ```
 
-`extraction` holds the request's structured output with metadata wrappers removed. `reference_match` records the request-level reference check for an evidence item when available.
+`extraction` holds the request's structured output with metadata wrappers removed. Evidence entries display the status of the linked value in the document comparison when available.
 
 All offsets count Unicode code points from zero, and end offsets are exclusive. Add the request's `start` to both endpoints of an evidence span to get its offsets in the document. An empty `spans` array means the anchor had no source match. The viewer checks that request ranges fit within the document and evidence spans fit within their request.
 

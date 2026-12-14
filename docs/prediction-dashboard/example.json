@@ -88,8 +88,7 @@
                   125
                 ]
               ],
-              "confidence": 5,
-              "reference_match": true
+              "confidence": 5
             },
             {
               "path": [
@@ -108,8 +107,7 @@
                   118
                 ]
               ],
-              "confidence": 4,
-              "reference_match": false
+              "confidence": 4
             },
             {
               "path": [
@@ -128,8 +126,7 @@
                   103
                 ]
               ],
-              "confidence": 5,
-              "reference_match": true
+              "confidence": 5
             },
             {
               "path": [
@@ -138,8 +135,7 @@
               ],
               "anchor": "genetic diversity",
               "spans": [],
-              "confidence": 2,
-              "reference_match": false
+              "confidence": 2
             }
           ]
         }
