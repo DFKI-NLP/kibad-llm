@@ -169,16 +169,14 @@ class OpenAI(LLM):
         get_reasoning_from_chat_response: Return the OpenAI Responses API reasoning *summary* (not raw CoT).
     """
 
-    def __init__(self, *args, **kwargs) -> None:
-        """Initialize the underlying OpenAIResponses client.
+    def __init__(self, **kwargs: Any) -> None:
+        """Initialize the OpenAI Responses client using keyword arguments only.
 
         Args:
-            *args (Any): Forward everything to
-                [`OpenAIResponses`][llama_index.llms.openai.OpenAIResponses].
-            **kwargs (Any): Forward everything to
+            **kwargs: Options forwarded to
                 [`OpenAIResponses`][llama_index.llms.openai.OpenAIResponses].
         """
-        self.model = OpenAIResponses(*args, **kwargs)
+        self.model = OpenAIResponses(**kwargs)
 
     def call_llm_chat_with_guided_decoding(
         self,
