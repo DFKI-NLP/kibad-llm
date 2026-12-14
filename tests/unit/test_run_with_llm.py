@@ -20,17 +20,36 @@ def launch(tmp_path):
     """Run the actual launcher with a local Slurm step and a controllable server and client."""
     _stub(tmp_path, "uuidgen", "echo test-job")
     _stub(tmp_path, "sleep", "exec /bin/sleep 0.02")
-    _stub(tmp_path, "srun", 'while [[ $1 == --* ]]; do shift; done\nexec "$@"')
+    (tmp_path / "models").symlink_to(LAUNCHER.parent / "models")
     _stub(
         tmp_path,
-        "uvx",
+        "sbatch",
         """
+        echo "$*" > submission
+        for arg in "$@"; do
+            if [[ $arg == --output=* ]]; then log=${arg#*=}; fi
+        done
+        export SLURM_SUBMIT_DIR="$PWD"
+        exec bash > "$log" 2>&1
+        """,
+    )
+    _stub(
+        tmp_path,
+        "srun",
+        """
+        echo "$*" > step
+        while [[ $1 == --* ]]; do shift; done
+        exec "$@"
+        """,
+    )
+    server = """
         echo "$*" > server
         if [[ $FAIL_START ]]; then exit 42; fi
         touch ready
         exec /bin/sleep 5
-        """,
-    )
+    """
+    _stub(tmp_path, "uvx", server)
+    _stub(tmp_path, "vllm", 'echo "$VLLM_LOGGING_CONFIG_PATH" > logging_config\n' + server)
     _stub(tmp_path, "curl", "[[ ${!#} == http://localhost:18000/v1/models && -f ready ]]")
     _stub(tmp_path, "uv", 'echo "$LLM_API_BASE $*" > client\nexit "${UV_STATUS:-0}"')
 
@@ -62,6 +81,7 @@ def test_uvx_launch(launch, tmp_path, options, version):
     """Run the requested vLLM version and propagate the client's exit status."""
     result = launch(*options, UV_STATUS="23")
     assert result.returncode == 23, result
+    assert not (tmp_path / "submission").exists()
     assert (
         f"vllm@{version} serve org/model --max-model-len 128 --port=18000"
         in (tmp_path / "server").read_text()
@@ -71,9 +91,50 @@ def test_uvx_launch(launch, tmp_path, options, version):
     )
 
 
-def test_failed_startup(launch, tmp_path):
+@pytest.mark.parametrize("options", [[], ["-ci", "model.sqsh"]])
+def test_failed_startup(launch, tmp_path, options):
     """Skip the client when the server exits before readiness."""
-    result = launch(FAIL_START="1")
+    result = launch(*options, FAIL_START="1")
     assert result.returncode != 0
-    assert "exited before it became ready" in result.stderr
+    assert "exited before it became ready" in result.stdout + result.stderr
     assert not (tmp_path / "client").exists()
+
+
+@pytest.mark.parametrize("custom_mounts,exit_code", [(False, 0), (True, 23)])
+def test_container_launch(launch, tmp_path, custom_mounts, exit_code):
+    """Only the vLLM step runs in the image. The batch job runs the client on the host."""
+    mounts = f"{tmp_path}:{tmp_path}"
+    options = ["-cm", mounts] if custom_mounts else []
+    result = launch("--container-image", "model.sqsh", *options, UV_STATUS=str(exit_code))
+    assert result.returncode == exit_code, result
+    submission = (tmp_path / "submission").read_text()
+    assert "--wait" in submission
+    assert "--container-image" not in submission
+    step = (tmp_path / "step").read_text()
+    assert "--container-image=model.sqsh" in step
+    assert f"--container-workdir={tmp_path}" in step
+    if not custom_mounts:
+        mounts = f"/ds/models/llms:/ds/models/llms,/netscratch/tester:/netscratch/tester,{mounts}"
+    assert f"--container-mounts={mounts} " in step
+    assert "vllm serve org/model --max-model-len 128 --port=18000" in step
+    assert (tmp_path / "logging_config").read_text().strip() == "models/vllm_logging_config.json"
+    assert (tmp_path / "client").read_text().strip() == (
+        "http://localhost:18000/v1 run -m kibad_llm.predict"
+    )
+    assert f"DONE WITH UV (exit code {exit_code})" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["-vv", "0.12.0", "-ci", "model.sqsh"],
+        ["--container-mounts", "/data:/data"],
+        ["--container-image"],
+    ],
+)
+def test_invalid_container_options(launch, tmp_path, options):
+    """Fail before allocating resources if container options conflict or lack values."""
+    result = launch(*options)
+    assert result.returncode == 2, result
+    assert not (tmp_path / "submission").exists()
+    assert not (tmp_path / "step").exists()
