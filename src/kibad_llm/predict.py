@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from functools import partial
 from hashlib import sha256
 import logging
 import os
@@ -159,17 +158,6 @@ def convert_pdfs_to_markdown(
     )
 
 
-def _get_backend_run_metadata(extractor: Callable[..., Any]) -> dict[str, str]:
-    """Read the backend bound to a simple extractor or a composite extractor's defaults."""
-    kwargs = (
-        extractor.keywords
-        if isinstance(extractor, partial)
-        else getattr(extractor, "default_kwargs", {})
-    )
-    llm = kwargs.get("llm")
-    return llm.run_metadata if llm is not None else {}
-
-
 def predict(cfg: DictConfig) -> dict[str, Any]:
     """Run classification-based information extraction on PDF files.
 
@@ -234,12 +222,15 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     text_hashes = [sha256(row["text"].encode("utf-8")).hexdigest() for row in dataset]
 
+    # Defer loading the model libraries until the extraction step.
+    from kibad_llm.extractors.base import get_backend_run_metadata
+
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
     # The extractor gets the text and file_name as input
     # and should return a json serializable dictionary with the extracted information.
     extractor: Callable[[str, str], dict[str, Any]] = instantiate(cfg.extractor, _convert_="all")
-    backend_metadata = _get_backend_run_metadata(extractor)
+    backend_metadata = get_backend_run_metadata(extractor)
 
     logger.info("Extract information from markdown ...")
     t_start_extraction = time.perf_counter()
