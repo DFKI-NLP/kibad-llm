@@ -32,7 +32,7 @@ def test_faktencheck_loads_core_fields_by_filename_stem(tmp_path: Path) -> None:
             )
             + "\n"
         )
-    references = load_references(path, "faktencheck")
+    references = load_references(path, "faktencheck-core")
     reference = references.for_document("doc.1.pdf")
     assert reference == {
         "habitat": "forest",

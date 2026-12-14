@@ -16,7 +16,7 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 ```
 
 - **Source Markdown.** Omit `--texts` if the predictions already contain the source Markdown. Otherwise, supply a JSONL archive with `file_name` and `text` fields. The exporter looks up missing source text by filename and lists predictions without usable source text as skipped.
-- **Reference data.** Supply both `--reference PATH` and `--reference-format FORMAT` to enable comparisons. Use `faktencheck` for the Faktencheck Core JSONL or `organism-trends` for the Wald CSV.
+- **Reference data.** Supply both `--reference PATH` and `--reference-format FORMAT` to enable comparisons. Use `faktencheck-core` to compare only Core fields from a Faktencheck JSONL file, or `organism-trends` for the Wald CSV.
 
 The dashboard expects a version 1 inspection JSON. To update a file made with a preview version, regenerate it from the saved predictions and source text. [Inspection JSON format](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format)
 

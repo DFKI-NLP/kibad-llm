@@ -14,7 +14,7 @@ from kibad_llm.schema.types import (
 )
 from kibad_llm.utils.path import strip_filename_extension
 
-REFERENCE_FORMATS = ("faktencheck", "organism-trends")
+REFERENCE_FORMATS = ("faktencheck-core", "organism-trends")
 _TREND_COLUMNS = [
     "Hauptgruppe_RoteListen",
     "Untergruppe_RoteListen",
@@ -72,7 +72,7 @@ def load_references(path: Path, reference_format: str) -> References:
 
     Args:
         path: Local reference file used by the corresponding evaluation dataset.
-        reference_format: One of `faktencheck` or `organism-trends`.
+        reference_format: One of `faktencheck-core` or `organism-trends`.
 
     Returns:
         Reference records indexed by the same document IDs as in evaluation.
@@ -80,7 +80,7 @@ def load_references(path: Path, reference_format: str) -> References:
     Raises:
         ValueError: If the reference format is unsupported.
     """
-    if reference_format == "faktencheck":
+    if reference_format == "faktencheck-core":
         core_rows = read_and_preprocess(path, id_key="zotitem_ptr_id")
         return References(
             {str(record_id): _faktencheck_core_fields(row) for record_id, row in core_rows.items()}
