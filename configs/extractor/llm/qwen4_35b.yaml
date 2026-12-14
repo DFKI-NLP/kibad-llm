@@ -9,14 +9,14 @@
 #
 # VLLM VERSION: Qwen4 support (https://github.com/vllm-project/vllm/pull/71659) is merged, but not part of a vLLM
 # release yet (latest: v0.35.0). Until then, serve the model from the docker image `vllm/vllm-openai:qwen4` with
-# run_with_llm_container.sh (see "Run with a containerized VLLM" in models/README.md). Afterwards,
-# `run_with_llm.sh -vv <version>` can be used instead of `run_with_llm_container.sh -ci <image>`.
+# `run_with_llm.sh -ci <image>` (see "Run vLLM from a container" in models/README.md). Afterwards,
+# `-vv <version>` can be used instead of `-ci <image>`.
 #
 # The weights are stored locally at /ds/models/llms/Qwen4-35B-A3B-FP8 (downloaded with `hf download
 # --local-dir`), so they are served under the HF id via `--served-model-name`, which must match `model` below.
 #
 # To use as an argument for `predict`, use `extractor/llm=qwen4_35b`.
-# Run VLLM with `./run_with_llm_container.sh -ci /enroot/vllm-openai+qwen4.sqsh -pa <80GB-partition>
+# Run VLLM with `./run_with_llm.sh -ci /enroot/vllm-openai+qwen4.sqsh -pa <80GB-partition>
 #  -v "/ds/models/llms/Qwen4-35B-A3B-FP8 --served-model-name Qwen/Qwen4-35B-A3B-FP8 --trust-remote-code
 #  --max-model-len 65536 --reasoning-parser qwen4 --limit-mm-per-prompt {\"image\":0,\"video\":0}"`
 # (no single quotes around the JSON: the script expands the vLLM args unquoted, so they would be passed on)
