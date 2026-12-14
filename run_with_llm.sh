@@ -112,7 +112,8 @@ while (( $# )); do
             ;;
         --) break ;;
     esac
-    if [[ -z "$2" ]]; then
+    # Only the argument lists passed to vLLM and uv can start with a flag.
+    if [[ -z "$2" || ( "$2" == -* && ! "$1" =~ ^(-v|--vllm|-u|--uv)$ ) ]]; then
         echo "Missing value for $1 (see --help)." >&2
         exit 2
     fi

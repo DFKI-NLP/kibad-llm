@@ -284,6 +284,8 @@ Use `-ci | --container-image` with a Pyxis image or an Enroot SquashFS file. For
 
 The launcher submits a batch job with `sbatch` and follows its output in `logs/slurm/<job name>.log`. Only the vLLM step runs in the container. The `uv` client runs on the host in the same job. Pressing `Ctrl-C` or sending `SIGTERM` to the launcher cancels the batch job and stops following the log.
 
+Supply the image directly after `-ci` and any mount list directly after `-cm`. If an option is missing its value, the launcher exits before requesting a GPU.
+
 The default mounts include `/ds/models/llms`, `/netscratch/$USER` and the repository root. To override them, pass a comma-separated list with `-cm | --container-mounts` alongside `-ci`. Include the repository at its original path so the container can use it as its working directory and read the logging configuration.
 
 To avoid downloading a large image for each job, you can import it once and pass the resulting file to `-ci`. This example stores a copy of the Qwen4 image on shared storage.

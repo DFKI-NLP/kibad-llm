@@ -198,6 +198,9 @@ def test_container_launch(launch, tmp_path, custom_mounts, exit_code):
         ["-vv", "0.12.0", "-ci", "model.sqsh"],
         ["--container-mounts", "/data:/data"],
         ["--container-image"],
+        ["--container-image", "--vllm-version"],
+        ["-ci", "model.sqsh", "-cm"],
+        ["-ci", "model.sqsh", "--container-mounts", "-pa"],
     ],
 )
 def test_invalid_container_options(launch, tmp_path, options):
