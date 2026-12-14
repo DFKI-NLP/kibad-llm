@@ -79,6 +79,48 @@ def _positions_by_key(
     return positions
 
 
+def prediction_paths(extraction: Any, prediction: dict[str, Any] | None) -> dict[_Path, _Path]:
+    """Link request leaves to their original paths in the saved prediction.
+
+    Aggregation can reorder lists, drop entries, or collapse duplicates. Match whole
+    records so that a shared scalar in two conflicting records cannot link them.
+
+    Args:
+        extraction: One request's unwrapped extraction.
+        prediction: The final saved prediction, if available.
+
+    Returns:
+        Paths for non-null scalars with an identifiable prediction.
+    """
+    paths: dict[_Path, _Path] = {}
+
+    def link(value: Any, final: Any, source: _Path, target: _Path) -> None:
+        """Follow matching fields and pair equal list entries in occurrence order."""
+        if value is None or final is None:
+            return
+        if isinstance(value, list) and isinstance(final, list):
+            requested = _positions_by_key(dict(enumerate(value)), _record_key)
+            predicted = _positions_by_key(dict(enumerate(final)), _record_key)
+            for key, indices in requested.items():
+                matches = predicted.get(key, [])
+                if len(matches) == 1:
+                    # Several occurrences can contribute to one deduplicated entry.
+                    matches = matches * len(indices)
+                if len(matches) == len(indices):
+                    for i, j in zip(indices, matches):
+                        link(value[i], final[j], (*source, i), (*target, j))
+        elif isinstance(value, dict) and isinstance(final, dict):
+            if source and _record_key(value) != _record_key(final):
+                return
+            for name, child in value.items():
+                link(child, final.get(name), (*source, name), (*target, name))
+        elif _record_key(value) == _record_key(final):
+            paths[source] = target
+
+    link(extraction, prediction, (), ())
+    return paths
+
+
 def _align_items(
     prediction: list[Any], reference: list[Any], field: str | int | None
 ) -> list[tuple[int | None, int | None]]:

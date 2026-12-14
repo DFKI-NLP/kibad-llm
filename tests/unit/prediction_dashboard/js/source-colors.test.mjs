@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { documentEvidence, evidenceValueKey } from "../../../../docs/prediction-dashboard/document.mjs";
+import { documentEvidence } from "../../../../docs/prediction-dashboard/document.mjs";
 import {
   evidenceFieldKey, fieldBands, matchedEvidenceColors, sourceFieldPalette,
 } from "../../../../docs/prediction-dashboard/source-colors.mjs";
@@ -12,12 +12,12 @@ test("assigns distinct field colors consistently across documents and array indi
   /** Wrap test evidence in a single saved request. */
   const document = (evidence) => ({ requests: [{ evidence }] });
   const first = document([
-    { path: ["taxa", 0, "name"], spans: [[0, 1]] },
-    { path: ["unmatched"], spans: [] },
+    { extraction_path: ["taxa", 0, "name"], spans: [[0, 1]] },
+    { extraction_path: ["unmatched"], spans: [] },
   ]);
   const second = document([
-    { path: ["taxa", 4, "name"], spans: [[2, 3]] },
-    { path: ["habitat", 1], spans: [[2, 4]] },
+    { extraction_path: ["taxa", 4, "name"], spans: [[2, 3]] },
+    { extraction_path: ["habitat", 1], spans: [[2, 4]] },
   ]);
   const palette = sourceFieldPalette([first, second]);
   assert.deepEqual(palette, sourceFieldPalette([second, first]));
@@ -29,7 +29,7 @@ test("assigns distinct field colors consistently across documents and array indi
 
 test("keeps the light and dark palettes aligned, including generated colors", () => {
   const evidence = Array.from({ length: 9 }, (_, index) => ({
-    path: [`field${index}`], spans: [[0, 1]],
+    extraction_path: [`field${index}`], spans: [[0, 1]],
   }));
   const palette = sourceFieldPalette([{ requests: [{ evidence }] }]);
   const first = palette.get(evidenceFieldKey(["field0"]));
@@ -46,15 +46,14 @@ test("shares field colors with predicted values that have matched source evidenc
     start: 0,
     extraction: { habitat: ["pond", "woodland"], location: "pond" },
     evidence: [
-      { path: ["habitat", 0], spans: [[0, 4]] },
-      { path: ["habitat", 1], spans: [] },
-      { path: ["location"], spans: [] },
+      { extraction_path: ["habitat", 0], prediction_path: ["habitat", 1], spans: [[0, 4]] },
+      { extraction_path: ["habitat", 1], prediction_path: ["habitat", 0], spans: [] },
+      { extraction_path: ["location"], prediction_path: null, spans: [[0, 4]] },
     ],
   }] };
-  const prediction = { habitat: ["woodland", "pond"], location: "pond" };
   const palette = sourceFieldPalette([document]);
   const colors = matchedEvidenceColors(documentEvidence(document), palette);
-  const key = evidenceValueKey(prediction, ["habitat", 1], "pond");
+  const key = JSON.stringify(["habitat", 1]);
   assert.deepEqual(colors, new Map([[key, palette.get(evidenceFieldKey(["habitat"])).color]]));
 });
 

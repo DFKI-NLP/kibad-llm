@@ -45,7 +45,8 @@ ExtractionRequest = {
 }
 
 Evidence = {
-  path: Path                  // Location in the request's extraction
+  extraction_path: Path       // Location in this request's extraction
+  prediction_path: Path | null // Location in the document prediction, if linked
   anchor: string
   spans: [integer, integer][] // Offsets into the request text
   confidence?: number
@@ -54,7 +55,9 @@ Evidence = {
 Path = (string | integer)[]   // Object keys and zero-based array indices
 ```
 
-`extraction` holds the request's structured output with metadata wrappers removed. Evidence entries display the status of the linked value in the document comparison when available.
+`extraction` holds the request's structured output with metadata wrappers removed. The exporter links each evidence item to a final prediction once. The viewer uses `prediction_path` for both navigation directions, field colors and comparison status.
+
+The exporter matches whole list entries by content, preserving occurrence order for duplicates. When aggregation collapses several entries into one, all their quotes link to that entry. A missing prediction, a discarded entry or an ambiguous match leaves `prediction_path` set to `null`. The quote remains available in the source.
 
 All offsets count Unicode code points from zero, and end offsets are exclusive. Add the request's `start` to both endpoints of an evidence span to get its offsets in the document. An empty `spans` array means the anchor had no source match. The viewer checks that request ranges fit within the document and evidence spans fit within their request.
 

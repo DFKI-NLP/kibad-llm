@@ -107,7 +107,7 @@ test("keeps the standalone validator in sync with the JSON Schema", async () => 
   assert.ok(validator.includes(`// Schema SHA-256: ${digest}\n`), "Regenerate the inspection validator.");
 });
 
-test("rejects malformed optional request and evidence fields with a schema location", async () => {
+test("rejects malformed request and evidence fields with a schema location", async () => {
   const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
   const request = example.documents[0].requests[0];
   const evidence = request.evidence[0];
@@ -115,7 +115,7 @@ test("rejects malformed optional request and evidence fields with a schema locat
     [request, "reasoning", [], /#\/documents\/0\/requests\/0\/reasoning/],
     [evidence, "confidence", "high", /\/evidence\/0\/confidence/],
     [evidence, "reference_match", true, /\/evidence\/0/],
-    [evidence, "path", ["habitat", -1], /\/evidence\/0\/path\/1/],
+    [evidence, "extraction_path", ["habitat", -1], /\/evidence\/0\/extraction_path\/1/],
     [evidence, "spans", [[0, 1, 2]], /\/evidence\/0\/spans\/0/],
   ];
   for (const [object, key, value, location] of mutations) {
@@ -126,6 +126,26 @@ test("rejects malformed optional request and evidence fields with a schema locat
     else delete object[key];
   }
   assert.equal(readInspection(example), example);
+});
+
+test("requires explicit evidence links and validates both paths against their sources", async () => {
+  const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
+  const [doc] = example.documents;
+  const [item] = doc.requests[0].evidence;
+  delete item.prediction_path;
+  assert.throws(() => readInspection(example), /evidence\/0/);
+  item.prediction_path = null;
+  assert.equal(readInspection(example), example);
+  item.prediction_path = ["habitat", 1];
+  assert.throws(() => readInspection(example), /Invalid evidence path/);
+  item.prediction_path = ["habitat", "0"];
+  assert.throws(() => readInspection(example), /Invalid evidence path/);
+  item.prediction_path = ["habitat", 0];
+  item.extraction_path = ["taxa", 0, "german_name"];
+  assert.throws(() => readInspection(example), /Invalid evidence path/);
+  item.prediction_path = null;
+  item.extraction_path = ["nonexistent"];
+  assert.throws(() => readInspection(example), /Invalid evidence path/);
 });
 
 test("accepts object records and distinguishes how missing records are represented", () => {

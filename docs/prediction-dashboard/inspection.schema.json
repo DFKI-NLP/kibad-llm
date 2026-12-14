@@ -82,10 +82,14 @@
     },
     "evidence": {
       "type": "object",
-      "required": ["path", "anchor", "spans"],
+      "required": ["extraction_path", "prediction_path", "anchor", "spans"],
       "additionalProperties": false,
       "properties": {
-        "path": { "$ref": "#/$defs/path" },
+        "extraction_path": { "$ref": "#/$defs/path", "description": "Path in this request's extraction." },
+        "prediction_path": {
+          "description": "Path to the corresponding final prediction value, or null when no link can be established.",
+          "anyOf": [{ "$ref": "#/$defs/path" }, { "type": "null" }]
+        },
         "anchor": { "type": "string" },
         "spans": {
           "description": "Ranges relative to the request start. An empty array indicates an unmatched anchor.",

@@ -70,15 +70,47 @@ def test_chunk_evidence_is_matched_within_its_request():
         "trees": [{"taxon": "pine", "habitat": "forest", "trend": "falling"}]
     }
     assert request["evidence"] == [
-        {"path": ["trees", 0, "taxon"], "anchor": "pine", "spans": [(2, 6), (14, 18)]},
         {
-            "path": ["trees", 0, "habitat"],
+            "extraction_path": ["trees", 0, "taxon"],
+            "prediction_path": None,
+            "anchor": "pine",
+            "spans": [(2, 6), (14, 18)],
+        },
+        {
+            "extraction_path": ["trees", 0, "habitat"],
+            "prediction_path": None,
             "anchor": "pine tree",
             "spans": [(2, 12), (14, 23)],
             "confidence": 4,
         },
-        {"path": ["trees", 0, "trend"], "anchor": "missing", "spans": []},
+        {
+            "extraction_path": ["trees", 0, "trend"],
+            "prediction_path": None,
+            "anchor": "missing",
+            "spans": [],
+        },
     ]
+
+
+def test_identical_trend_records_keep_separate_evidence() -> None:
+    """Keep distinct anchors attached to their own occurrence in the prediction."""
+    row = {
+        "text": "grew and rose",
+        "structured": {"organism_trends": [{"Trend": "increase"}, {"Trend": "increase"}]},
+        "structured_with_metadata": {
+            "organism_trends": [
+                {"Trend": {"content": "increase", "evidence_anchor": anchor}}
+                for anchor in ("grew", "rose")
+            ]
+        },
+    }
+    document = prepare_inspection({"sample.pdf": row})["documents"][0]
+    evidence = document["requests"][0]["evidence"]
+    assert [item["anchor"] for item in evidence] == ["grew", "rose"]
+    for i, item in enumerate(evidence):
+        assert (
+            item["extraction_path"] == item["prediction_path"] == ["organism_trends", i, "Trend"]
+        )
 
 
 def test_export_preserves_single_request_metadata() -> None:

@@ -25,7 +25,7 @@ export function sourceFieldPalette(documents) {
   const keys = new Set();
   for (const { requests } of documents) {
     for (const { evidence } of requests) {
-      for (const { path, spans } of evidence) {
+      for (const { extraction_path: path, spans } of evidence) {
         if (spans.length) keys.add(evidenceFieldKey(path));
       }
     }
@@ -45,7 +45,7 @@ export function sourceFieldPalette(documents) {
 
 /**
  * Look up field colors by prediction evidence key for anchors with a source match.
- * @param {Object[]} evidence Evidence with document offsets and value match keys.
+ * @param {Object[]} evidence Evidence with document offsets and prediction path keys.
  * @param {Map} palette Shared field labels and colors.
  * @returns {Map<string, string>} Colors keyed by the matching prediction value.
  */

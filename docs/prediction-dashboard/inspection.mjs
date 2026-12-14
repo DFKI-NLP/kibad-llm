@@ -13,19 +13,6 @@ export function isRecord(value) {
 }
 
 /**
- * Key for exact matches, ignoring object key order and null-valued fields.
- * @param {*} value Parsed JSON value.
- * @returns {string | undefined} Normalized key if the value exists.
- */
-export function recordKey(value) {
-  if (Array.isArray(value)) return `[${value.map(recordKey).join(",")}]`;
-  if (!isRecord(value)) return JSON.stringify(value);
-  return `{${Object.keys(value).sort()
-    .filter((key) => value[key] !== null)
-    .map((key) => `${JSON.stringify(key)}:${recordKey(value[key])}`).join(",")}}`;
-}
-
-/**
  * Measure the source with the same offsets as the Python exporter.
  * @param {string} text Full source Markdown.
  * @returns {number} Length in Unicode code points.
@@ -66,6 +53,16 @@ function comparisonMatchesSources(node, entry) {
     comparisonChildren(node).every((child) => comparisonMatchesSources(child, entry));
 }
 
+/** Check that both evidence paths identify the same scalar field when linked. */
+function validEvidencePaths({ extraction_path: path, prediction_path: target }, extraction, prediction) {
+  const value = valueAtPath(extraction, path);
+  if (value === undefined) return false;
+  if (target === null) return true;
+  return value !== null && typeof value !== "object" && valueAtPath(prediction, target) === value &&
+    path.length === target.length && path.every((part, i) =>
+      typeof part === "number" ? typeof target[i] === "number" : part === target[i]);
+}
+
 /**
  * Check the parsed export before the viewer renders it.
  * @param {*} data Parsed inspection file.
@@ -88,6 +85,9 @@ export function readInspection(data) {
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {
       const requestLength = request.end - request.start;
+      if (request.evidence.some((item) => !validEvidencePaths(item, request.extraction, entry.prediction))) {
+        throw new Error(`Invalid evidence path in ${entry.file_name}.`);
+      }
       if (requestLength < 0 || request.end > length ||
           request.evidence.some(({ spans }) => spans.some(([start, end]) => start >= end || end > requestLength))) {
         throw new Error(`Invalid extraction request in ${entry.file_name}.`);
@@ -105,7 +105,7 @@ export function readInspection(data) {
  */
 export function valueAtPath(value, path) {
   for (const part of path) {
-    if (!value || typeof value !== "object" || !Object.hasOwn(value, part)) {
+    if (!value || typeof value !== "object" || Array.isArray(value) !== (typeof part === "number") || !Object.hasOwn(value, part)) {
       return undefined;
     }
     value = value[part];

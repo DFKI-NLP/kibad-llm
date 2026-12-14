@@ -211,7 +211,7 @@ function showValueEvidence(leaf, focusList) {
     return;
   }
   const { prediction_path: path, value, status } = leaf;
-  const matches = evidenceForValue(selectedDocument.prediction, path, evidence);
+  const matches = evidenceForValue(path, evidence);
   renderValueEvidence(valueEvidence, { path, value, status, matches, evidence }, selectOccurrence);
   if (focusList) byId("value-evidence-heading").focus();
 }

@@ -4,7 +4,7 @@ from collections.abc import Hashable, Iterator, Mapping
 from hashlib import sha256
 from typing import Any
 
-from kibad_llm.inspection.comparison import build_comparison
+from kibad_llm.inspection.comparison import build_comparison, prediction_paths
 from kibad_llm.inspection.references import References
 from kibad_llm.schema.metadata import (
     find_anchor_match_spans,
@@ -83,6 +83,7 @@ def _evidence_nodes(
 def _request(
     text: str,
     row: dict[str, Any],
+    prediction: dict[str, Any] | None,
     *,
     text_hash_mismatch: bool,
 ) -> dict[str, Any]:
@@ -91,6 +92,7 @@ def _request(
     Args:
         text: Full document source.
         row: Saved columns for one extraction request.
+        prediction: Final document prediction for evidence navigation.
 
     Keyword Args:
         text_hash_mismatch: Allow clipping the saved range to a shorter source.
@@ -115,11 +117,13 @@ def _request(
     chunk = text[start:end]
     wrapped = row["structured_with_metadata"]
     extraction = strip_metadata(wrapped, content_key=WRAPPED_CONTENT_KEY)
+    links = prediction_paths(extraction, prediction)
     evidence = []
     for path, node in _evidence_nodes(wrapped):
         anchor = node["evidence_anchor"]
         leaf = {
-            "path": list(path),
+            "extraction_path": list(path),
+            "prediction_path": list(links[path]) if path in links else None,
             "anchor": anchor,
             "spans": find_anchor_match_spans(chunk, anchor),
         }
@@ -218,7 +222,7 @@ def prepare_inspection(
         reference = references.for_document(filename) if references is not None else None
         try:
             requests = [
-                _request(text, request, text_hash_mismatch=text_hash_mismatch)
+                _request(text, request, prediction, text_hash_mismatch=text_hash_mismatch)
                 for request in _request_rows(row)
             ]
         except ValueError as exc:

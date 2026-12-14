@@ -73,7 +73,11 @@
           },
           "evidence": [
             {
-              "path": [
+              "extraction_path": [
+                "habitat",
+                0
+              ],
+              "prediction_path": [
                 "habitat",
                 0
               ],
@@ -91,7 +95,12 @@
               "confidence": 5
             },
             {
-              "path": [
+              "extraction_path": [
+                "ecosystem_type",
+                0,
+                "term"
+              ],
+              "prediction_path": [
                 "ecosystem_type",
                 0,
                 "term"
@@ -110,7 +119,12 @@
               "confidence": 4
             },
             {
-              "path": [
+              "extraction_path": [
+                "taxa",
+                0,
+                "german_name"
+              ],
+              "prediction_path": [
                 "taxa",
                 0,
                 "german_name"
@@ -129,7 +143,11 @@
               "confidence": 5
             },
             {
-              "path": [
+              "extraction_path": [
+                "biodiversity_level",
+                0
+              ],
+              "prediction_path": [
                 "biodiversity_level",
                 0
               ],
@@ -303,7 +321,12 @@
           },
           "evidence": [
             {
-              "path": [
+              "extraction_path": [
+                "organism_trends",
+                0,
+                "Trend"
+              ],
+              "prediction_path": [
                 "organism_trends",
                 0,
                 "Trend"
@@ -346,9 +369,14 @@
           },
           "evidence": [
             {
-              "path": [
+              "extraction_path": [
                 "organism_trends",
                 0,
+                "Trend"
+              ],
+              "prediction_path": [
+                "organism_trends",
+                1,
                 "Trend"
               ],
               "anchor": "recovered",
@@ -505,7 +533,11 @@
           },
           "evidence": [
             {
-              "path": [
+              "extraction_path": [
+                "habitat",
+                1
+              ],
+              "prediction_path": [
                 "habitat",
                 1
               ],
@@ -519,7 +551,11 @@
               "confidence": 5
             },
             {
-              "path": [
+              "extraction_path": [
+                "habitat",
+                0
+              ],
+              "prediction_path": [
                 "habitat",
                 0
               ],
@@ -533,7 +569,12 @@
               "confidence": 5
             },
             {
-              "path": [
+              "extraction_path": [
+                "ecosystem_type",
+                0,
+                "category"
+              ],
+              "prediction_path": [
                 "ecosystem_type",
                 0,
                 "category"
@@ -548,7 +589,12 @@
               "confidence": 4
             },
             {
-              "path": [
+              "extraction_path": [
+                "taxa",
+                0,
+                "german_name"
+              ],
+              "prediction_path": [
                 "taxa",
                 0,
                 "german_name"

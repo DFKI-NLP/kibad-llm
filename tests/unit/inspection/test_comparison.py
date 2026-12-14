@@ -1,6 +1,6 @@
 """Verify the comparison rules and paths exported for prediction review."""
 
-from kibad_llm.inspection.comparison import build_comparison
+from kibad_llm.inspection.comparison import build_comparison, prediction_paths
 
 
 def _leaves(node):
@@ -21,6 +21,35 @@ def _leaves(node):
     else:
         children = node["items"]
     return [leaf for child in children for leaf in _leaves(child)]
+
+
+def test_link_reordered_and_deduplicated_request_values() -> None:
+    """Link all occurrences that survive aggregation, including reordered records."""
+    fern = {"name": "fern", "habitat": "pond"}
+    oak = {"name": "oak", "habitat": "forest"}
+    prediction = {"taxa": [oak, fern], "habitat": ["forest", "pond"]}
+    request = {
+        "taxa": [{"habitat": "pond", "name": "fern", "rank": None}, oak],
+        "habitat": ["pond", "pond", "meadow"],
+    }
+    links = prediction_paths(request, prediction)
+    assert links[("taxa", 0, "name")] == ("taxa", 1, "name")
+    assert links[("taxa", 1, "habitat")] == ("taxa", 0, "habitat")
+    assert links[("habitat", 0)] == links[("habitat", 1)] == ("habitat", 1)
+    assert ("habitat", 2) not in links
+    assert prediction_paths({"habitat": ["pond"]}, prediction) == {("habitat", 0): ("habitat", 1)}
+
+
+def test_ambiguous_or_conflicting_records_have_no_prediction_link() -> None:
+    """Avoid guessing a target from a shared leaf value or an ambiguous duplicate."""
+    request = {"location": {"town": "Bremen", "country": "Germany"}, "habitat": ["pond"]}
+    prediction = {
+        "location": {"town": "Berlin", "country": "Germany"},
+        "habitat": ["pond", "pond"],
+    }
+    assert prediction_paths(request, prediction) == {}
+    assert prediction_paths(request, None) == {}
+    assert prediction_paths({"count": True}, {"count": 1}) == {}
 
 
 def test_pairs_reordered_values_once_and_preserves_prediction_indices():
