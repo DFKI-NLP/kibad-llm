@@ -151,16 +151,6 @@ uv run -m kibad_llm.data_integration.synch_nextcloud_with_cluster
 
 Choose a backend through the extractor configuration under [configs/extractor/llm](/configs/extractor/llm). For vLLM, follow the instructions [here for a quickstart](/models/README.md#quickstart), [here for an all-in-one script](/models/README.md#all-in-one-run-script) or [here for general instructions on uv and the cluster](/models/README.md#the-two-ways-to-use-uv-on-pegasus). OpenAI-hosted models use `OPENAI_API_KEY`; the [Codex backend](#codex-extraction-backend) uses a separately installed CLI.
 
-**Breaking change for Python callers.** All LLM backends now require keyword arguments. If you instantiate `OpenAI` or `Codex` directly, name each argument as shown below. Positional arguments raise `TypeError`. Existing Hydra model configs already use named options and need no changes.
-
-```python
-from kibad_llm.llms import OpenAI
-from kibad_llm.llms.codex import Codex
-
-openai = OpenAI(model="gpt-5")
-codex = Codex(model="gpt-6.1-sol", reasoning_effort="high", timeout=600, artifact_dir="codex")
-```
-
 ### Inference
 
 The information extraction pipeline can be run with:
