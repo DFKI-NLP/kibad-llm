@@ -113,7 +113,8 @@ High-level overview of contributor-relevant paths (local caches and other genera
 │                                  API-based models.
 ├── run_with_llm.sh             <- Cluster helper script that starts an external vLLM server and then runs `uv` code
 │                                  against it.
-├── run_with_llm_login_node_exec.sh <- Variant of the previous helper that keeps the `uv` side on the login node.
+├── run_with_llm_container.sh   <- Variant of the previous helper that runs vLLM from a container image.
+├── run_with_llm_login_node_exec.sh <- Variant of `run_with_llm.sh` that keeps the `uv` side on the login node.
 │                                  TODO: Since this is not used so far, should we remove it?
 └── uv.lock                     <- Locked dependency set managed by `uv`. Do not touch!
 ```
