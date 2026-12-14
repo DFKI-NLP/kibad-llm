@@ -1,4 +1,4 @@
-/** Label comparison statuses and filter the exporter's comparison tree. */
+/** Index and filter the exporter's comparison tree and label its statuses. */
 
 export const comparisonStatuses = {
   correct: { label: "Correct", detail: "In both the prediction and the reference" },
@@ -18,6 +18,32 @@ export function comparisonChildren(node) {
     case "alternatives": return [node.prediction, node.reference];
     case "leaf": return [];
   }
+}
+
+/** Only non-null prediction leaves can be selected or linked to evidence. */
+export function isPredictedValue(node) {
+  return node.kind === "leaf" && node.prediction_path !== undefined && node.value !== null;
+}
+
+/**
+ * Index predicted values before rendering so evidence can link to the original leaves.
+ * @param {Object | null} comparison Full document comparison, when available.
+ * @returns {Function} Look up the original comparison leaf for an evidence item's prediction path.
+ */
+export function createPredictionLookup(comparison) {
+  const leaves = new Map();
+
+  /** Follow the comparison tree, including both sides of a disagreement. */
+  function visit(node) {
+    if (isPredictedValue(node)) {
+      leaves.set(JSON.stringify(node.prediction_path), node);
+    } else {
+      for (const child of comparisonChildren(node)) visit(child);
+    }
+  }
+
+  if (comparison) visit(comparison);
+  return (path) => path === null ? undefined : leaves.get(JSON.stringify(path));
 }
 
 /**

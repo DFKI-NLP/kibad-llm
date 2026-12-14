@@ -4,7 +4,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createComparisonPanel } from "../../../../docs/prediction-dashboard/comparison-panel.mjs";
-import { filterComparison } from "../../../../docs/prediction-dashboard/comparison.mjs";
+import { createPredictionLookup, filterComparison } from "../../../../docs/prediction-dashboard/comparison.mjs";
+
+test("indexes only selectable prediction leaves, including predictions in disagreements", () => {
+  const prediction = { kind: "leaf", value: false, prediction_path: ["present"], status: "missing-reference" };
+  const reference = { kind: "leaf", value: true, reference_path: ["present"], status: "missing-prediction" };
+  const predictionAt = createPredictionLookup({ kind: "object", fields: {
+    present: { kind: "alternatives", prediction, reference },
+    unknown: { kind: "leaf", value: null, prediction_path: ["unknown"], status: "ungraded" },
+    empty: { kind: "array", items: [], prediction_path: ["empty"] },
+  } });
+  assert.strictEqual(predictionAt(["present"]), prediction);
+  assert.equal(predictionAt(["unknown"]), undefined);
+  assert.equal(predictionAt(["empty"]), undefined);
+  assert.equal(predictionAt(null), undefined);
+  assert.equal(createPredictionLookup(null)(["present"]), undefined);
+});
 
 test("filtering preserves the original leaf object and its saved array index", () => {
   const oak = { kind: "leaf", value: "oak", status: "missing-reference", prediction_path: ["records", 0] };

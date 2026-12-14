@@ -164,12 +164,9 @@ function showDocument() {
   renderReasoning(byId("request-reasoning"), selectedDocument.requests);
   const characters = Array.from(selectedDocument.text);
   valueEvidence.hidden = true;
-  const evidenceItems = documentEvidence(selectedDocument);
-  comparison.render(selectedDocument, matchedEvidenceColors(evidenceItems, sourcePalette),
+  evidence = documentEvidence(selectedDocument);
+  comparison.render(selectedDocument, matchedEvidenceColors(evidence, sourcePalette),
     assessmentSetting.checked ? assessment : undefined);
-  evidence = evidenceItems.map((item) => ({
-    ...item, comparisonStatus: comparison.statusForEvidence(item.key),
-  }));
   const firstHighlight = evidence.findIndex((item) => item.spans.length);
   selectedEvidence = undefined;
   highlights = renderSource({
@@ -211,7 +208,7 @@ function showValueEvidence(leaf, focusList) {
     return;
   }
   const { prediction_path: path, value, status } = leaf;
-  const matches = evidenceForValue(path, evidence);
+  const matches = evidenceForValue(leaf, evidence);
   renderValueEvidence(valueEvidence, { path, value, status, matches, evidence }, selectOccurrence);
   if (focusList) byId("value-evidence-heading").focus();
 }
@@ -257,7 +254,7 @@ function selectOccurrence(index, span) {
 function selectEvidence(index) {
   selectedEvidence = index;
   showEvidence();
-  if (!comparison.reveal(evidence[index].key)) {
+  if (!comparison.reveal(evidence[index].predictionLeaf)) {
     const messages = [evidenceStatus.textContent, "No matching value in the final prediction."];
     evidenceStatus.textContent = messages.filter(Boolean).join(" ");
   }

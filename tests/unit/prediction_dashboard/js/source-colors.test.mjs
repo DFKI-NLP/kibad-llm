@@ -42,7 +42,10 @@ test("keeps the light and dark palettes aligned, including generated colors", ()
 });
 
 test("shares field colors with predicted values that have matched source evidence", () => {
-  const document = { requests: [{
+  const woodland = { kind: "leaf", value: "woodland", prediction_path: ["habitat", 0], status: "ungraded" };
+  const pond = { kind: "leaf", value: "pond", prediction_path: ["habitat", 1], status: "ungraded" };
+  const comparison = { kind: "object", fields: { habitat: { kind: "array", items: [woodland, pond] } } };
+  const document = { comparison, requests: [{
     start: 0,
     extraction: { habitat: ["pond", "woodland"], location: "pond" },
     evidence: [
@@ -53,8 +56,8 @@ test("shares field colors with predicted values that have matched source evidenc
   }] };
   const palette = sourceFieldPalette([document]);
   const colors = matchedEvidenceColors(documentEvidence(document), palette);
-  const key = JSON.stringify(["habitat", 1]);
-  assert.deepEqual(colors, new Map([[key, palette.get(evidenceFieldKey(["habitat"])).color]]));
+  assert.equal(colors.size, 1);
+  assert.equal(colors.get(pond), palette.get(evidenceFieldKey(["habitat"])).color);
 });
 
 test("paints each field color in its own horizontal band", () => {

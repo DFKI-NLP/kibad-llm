@@ -44,19 +44,19 @@ export function sourceFieldPalette(documents) {
 }
 
 /**
- * Look up field colors by prediction evidence key for anchors with a source match.
- * @param {Object[]} evidence Evidence with document offsets and prediction path keys.
+ * Look up field colors for predicted values with a source match.
+ * @param {Object[]} evidence Evidence linked to comparison leaves.
  * @param {Map} palette Shared field labels and colors.
- * @returns {Map<string, string>} Colors keyed by the matching prediction value.
+ * @returns {Map<Object, string>} Colors keyed by the original prediction leaf.
  */
 export function matchedEvidenceColors(evidence, palette) {
-  const colorsByKey = new Map();
-  for (const { key, path, spans } of evidence) {
-    if (key !== undefined && spans.length) {
-      colorsByKey.set(key, palette.get(evidenceFieldKey(path)).color);
+  const colors = new Map();
+  for (const { predictionLeaf, path, spans } of evidence) {
+    if (predictionLeaf && spans.length) {
+      colors.set(predictionLeaf, palette.get(evidenceFieldKey(path)).color);
     }
   }
-  return colorsByKey;
+  return colors;
 }
 
 /**

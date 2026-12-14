@@ -43,18 +43,19 @@ test("previews distinct linked fields and shows confidence and status on evidenc
   globalThis.document = { createElement: element, createDocumentFragment: element };
   t.after(() => { delete globalThis.document; });
 
-  const input = { requests: [{
+  const pond = { kind: "leaf", prediction_path: ["habitat", 0], value: "pond", status: "correct" };
+  const comparison = { kind: "object", fields: { habitat: { kind: "array", items: [pond] } } };
+  const input = { comparison, requests: [{
     start: 0,
     extraction: { habitat: ["pond margin", "pond"], taxa: "beetles" },
     evidence: [
       { extraction_path: ["habitat", 0], prediction_path: null, anchor: "pond margin", spans: [[0, 11]], confidence: 4 },
-      { extraction_path: ["habitat", 1], prediction_path: null, anchor: "pond", spans: [[0, 4]], confidence: 5 },
+      { extraction_path: ["habitat", 1], prediction_path: ["habitat", 0], anchor: "pond", spans: [[0, 4]], confidence: 5 },
       { extraction_path: ["taxa"], prediction_path: null, anchor: "pond", spans: [[0, 4]] },
       { extraction_path: ["taxa"], prediction_path: null, anchor: "water beetles", spans: [], confidence: 0.6 },
     ],
   }] };
   const evidence = documentEvidence(input);
-  evidence[1].comparisonStatus = "correct";
   const [{ mark }, { mark: margin }] = renderSource({
     container: element(),
     legend: element(),
@@ -87,7 +88,7 @@ test("keeps evidence for a request value that is absent from the final predictio
   });
   assert.deepEqual(evidence.path, ["taxa", "german_name"]);
   assert.equal(evidence.value, "moss");
-  assert.equal(evidence.key, undefined);
+  assert.equal(evidence.predictionLeaf, undefined);
   assert.equal(evidence.anchor, "mosses");
   assert.deepEqual(evidence.spans, []);
   assert.equal(evidence.confidence, 4);
@@ -110,7 +111,13 @@ test("groups every selected entry under its exact quote in first appearance orde
 });
 
 test("lists every matching occurrence in source order followed by unmatched anchors", () => {
-  const evidence = documentEvidence({ requests: [
+  const forest = { kind: "leaf", value: "forest", prediction_path: ["habitat", 0], status: "ungraded" };
+  const pond = { kind: "leaf", value: "pond", prediction_path: ["habitat", 1], status: "ungraded" };
+  const comparison = { kind: "object", fields: {
+    habitat: { kind: "array", items: [forest, pond] },
+    climate: { kind: "leaf", value: "forest", prediction_path: ["climate"], status: "ungraded" },
+  } };
+  const evidence = documentEvidence({ comparison, requests: [
     { start: 20, extraction: { habitat: ["pond", "forest"] }, evidence: [
       { extraction_path: ["habitat", 1], prediction_path: ["habitat", 0], anchor: "forest", spans: [[2, 8], [11, 17]] },
       { extraction_path: ["habitat", 1], prediction_path: ["habitat", 0], anchor: "woodland", spans: [] },
@@ -121,13 +128,13 @@ test("lists every matching occurrence in source order followed by unmatched anch
     ] },
   ] });
 
-  assert.deepEqual(evidenceForValue(["habitat", 0], evidence), [
+  assert.deepEqual(evidenceForValue(forest, evidence), [
     { index: 2, anchor: "forest", span: [3, 9] },
     { index: 0, anchor: "forest", span: [22, 28] },
     { index: 0, anchor: "forest", span: [31, 37] },
     { index: 1, anchor: "woodland" },
   ]);
-  assert.deepEqual(evidenceForValue(["habitat", 1], evidence), []);
+  assert.deepEqual(evidenceForValue(pond, evidence), []);
 });
 
 test("links duplicate records to their own quotes and statuses in both directions", (t) => {
@@ -147,20 +154,22 @@ test("links duplicate records to their own quotes and statuses in both direction
     Trend: { kind: "leaf", prediction_path, value: "increase", status: i ? "missing-reference" : "correct" },
   } }));
   const comparison = { kind: "object", fields: { organism_trends: { kind: "array", items } } };
-  const evidence = documentEvidence({ requests: [{
+  const evidence = documentEvidence({ comparison, requests: [{
     start: 0, extraction: prediction,
     evidence: paths.map((path, i) => ({
       extraction_path: path, prediction_path: path, anchor: i ? "rose" : "grew", spans: [[5 * i, 5 * i + 4]],
     })),
   }] });
+  assert.deepEqual(evidence.map(({ predictionLeaf }) => predictionLeaf.status), ["correct", "missing-reference"]);
+
   let selected;
   const panel = createComparisonPanel(element(), (leaf) => { selected = leaf; }, () => {});
   panel.render({ prediction, comparison, reference: {} }, new Map());
-  for (const [i, path] of paths.entries()) {
-    assert.deepEqual(evidenceForValue(path, evidence).map(({ index }) => index), [i]);
-    assert.equal(panel.reveal(evidence[i].key), true);
-    assert.deepEqual(selected.prediction_path, path);
-    assert.equal(panel.statusForEvidence(evidence[i].key), items[i].fields.Trend.status);
+  for (const [i, item] of items.entries()) {
+    const leaf = item.fields.Trend;
+    assert.deepEqual(evidenceForValue(leaf, evidence).map(({ index }) => index), [i]);
+    assert.equal(panel.reveal(evidence[i].predictionLeaf), true);
+    assert.strictEqual(selected, leaf);
   }
   t.mock.timers.tick(1700);
 });

@@ -12,11 +12,11 @@ import { formatPath } from "./inspection.mjs";
  */
 export function evidenceButtons(evidence, indices, onSelect) {
   return indices.map((index) => {
-    const { path, value, spans, confidence, comparisonStatus } = evidence[index];
+    const { path, value, spans, confidence, predictionLeaf } = evidence[index];
     const label = formatPath(path);
     const button = createEvidenceEntry(
       value === undefined ? label : `${label} · ${value}`,
-      { confidence, comparisonStatus, hasSourceMatch: spans.length > 0 },
+      { confidence, comparisonStatus: predictionLeaf?.status, hasSourceMatch: spans.length > 0 },
       () => onSelect(index),
     );
     button.dataset.evidence = index;

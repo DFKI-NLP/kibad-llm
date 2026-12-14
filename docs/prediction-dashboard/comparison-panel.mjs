@@ -1,7 +1,7 @@
 /** Render the combined prediction and reference view. */
 
 import { createAssessmentControls } from "./assessment-controls.mjs";
-import { comparisonStatuses, filterComparison } from "./comparison.mjs";
+import { comparisonStatuses, filterComparison, isPredictedValue } from "./comparison.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
 
 /**
@@ -11,7 +11,7 @@ import { revealJumpTarget } from "./navigation.mjs";
  * @returns {HTMLElement} The value with its comparison status and evidence link when available.
  */
 function renderLeaf(node, linkPrediction) {
-  const predicted = node.prediction_path !== undefined && node.value !== null;
+  const predicted = isPredictedValue(node);
   const status = comparisonStatuses[node.status];
   const leaf = document.createElement(predicted ? "button" : "span");
   const type = node.value === null ? "null" : typeof node.value;
@@ -92,7 +92,7 @@ function appendComparison(container, node, linkPrediction, ratings, name = "Pred
  * @param {Function} onSelectValue Show the selected leaf's evidence or clear the evidence list.
  * @param {Function} refreshTooltip Reposition or dismiss the active tooltip after values are replaced.
  * @param {Function} onSaveRating Report whether a rating change was saved locally.
- * @returns {Object} Functions for rendering, revealing, and checking the status of linked values.
+ * @returns {Object} Functions for rendering the comparison, revealing values and updating ratings.
  */
 export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSaveRating) {
   const filters = panel.querySelector(".comparison-filters");
@@ -101,7 +101,6 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
   const hint = panel.querySelector("#comparison-hint");
   const output = panel.querySelector("#comparison-result");
   const targets = new Map();
-  const leavesByPath = new Map();
   let evidenceColors;
   let comparison;
   let selected;
@@ -123,11 +122,10 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
 
   /**
    * Reveal the linked leaf, restoring the full comparison if a filter hides it.
-   * @param {string | undefined} key Serialized prediction path, if linked.
+   * @param {Object | undefined} leaf Original prediction leaf, if linked.
    * @returns {boolean} Whether a prediction value was revealed.
    */
-  function reveal(key) {
-    const leaf = leavesByPath.get(key);
+  function reveal(leaf) {
     if (leaf && !targets.has(leaf)) showFilter("all");
     const target = targets.get(leaf);
     selectValue(target, false);
@@ -149,14 +147,11 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
       button.setAttribute("aria-pressed", String(button.dataset.comparisonFilter === status));
     }
     targets.clear();
-    if (status === "all") leavesByPath.clear();
     const view = status === "all" || !comparison ? comparison : filterComparison(comparison, status);
     ratingControls = view && assessment && createAssessmentControls(view, assessment, onSaveRating);
     if (view) {
       const content = document.createDocumentFragment();
       appendComparison(content, view, (button, leaf) => {
-        const key = JSON.stringify(leaf.prediction_path);
-        if (status === "all") leavesByPath.set(key, leaf);
         const target = { button, leaf };
         targets.set(leaf, target);
         if (leaf === selected?.leaf) {
@@ -164,7 +159,7 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
           button.setAttribute("aria-current", "true");
         }
         button.addEventListener("click", () => selectValue(target, true));
-        return evidenceColors.get(key);
+        return evidenceColors.get(leaf);
       }, ratingControls);
       output.replaceChildren(content);
       ratingControls?.refresh();
@@ -181,13 +176,13 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
   /**
    * Refresh the comparison and its jump targets for this document.
    * @param {Object} documentData Inspection document with the saved prediction and comparison.
-   * @param {Map<string, string>} colorsByEvidenceKey Field color for each value linked to a source span.
+   * @param {Map<Object, string>} colorsByLeaf Field color for each value linked to a source span.
    * @param {Object | undefined} ratings Active assessment, if enabled.
    */
-  function render(documentData, colorsByEvidenceKey, ratings) {
+  function render(documentData, colorsByLeaf, ratings) {
     comparison = documentData.comparison;
     assessment = ratings;
-    evidenceColors = colorsByEvidenceKey;
+    evidenceColors = colorsByLeaf;
     selected = undefined;
     const hasReference = documentData.reference !== null;
     filters.hidden = !hasReference;
@@ -207,14 +202,5 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
     });
   }
 
-  /**
-   * Look up the status of the same leaf that an evidence jump would reveal.
-   * @param {string | undefined} key Evidence key for the value.
-   * @returns {string | undefined} Leaf status if the value is linked to a saved prediction.
-   */
-  function statusForEvidence(key) {
-    return leavesByPath.get(key)?.status;
-  }
-
-  return { render, reveal, setAssessment, statusForEvidence, refreshRatings: () => ratingControls?.refresh() };
+  return { render, reveal, setAssessment, refreshRatings: () => ratingControls?.refresh() };
 }
