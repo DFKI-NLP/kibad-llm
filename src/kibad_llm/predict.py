@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from hashlib import sha256
 import logging
 import os
@@ -158,6 +159,17 @@ def convert_pdfs_to_markdown(
     )
 
 
+def _get_backend_run_metadata(extractor: Callable[..., Any]) -> dict[str, str]:
+    """Read the backend bound to a simple extractor or a composite extractor's defaults."""
+    kwargs = (
+        extractor.keywords
+        if isinstance(extractor, partial)
+        else getattr(extractor, "default_kwargs", {})
+    )
+    llm = kwargs.get("llm")
+    return llm.run_metadata if llm is not None else {}
+
+
 def predict(cfg: DictConfig) -> dict[str, Any]:
     """Run classification-based information extraction on PDF files.
 
@@ -227,6 +239,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     # The extractor gets the text and file_name as input
     # and should return a json serializable dictionary with the extracted information.
     extractor: Callable[[str, str], dict[str, Any]] = instantiate(cfg.extractor, _convert_="all")
+    backend_metadata = _get_backend_run_metadata(extractor)
 
     logger.info("Extract information from markdown ...")
     t_start_extraction = time.perf_counter()
@@ -260,6 +273,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
         "time_start": int(time_start),
         "time_end": int(time.time()),
         **git_info,
+        **backend_metadata,
     }
     # if running on a SLURM cluster, also log the job ID for easier tracking
     job_id = os.getenv("SLURM_JOB_ID")

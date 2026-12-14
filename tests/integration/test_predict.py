@@ -1,5 +1,6 @@
 from copy import deepcopy
 import json
+from pathlib import Path
 
 from hydra.core.global_hydra import GlobalHydra
 from hydra.core.hydra_config import HydraConfig
@@ -7,6 +8,7 @@ from omegaconf import DictConfig, open_dict
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
+from kibad_llm.llms.codex import Codex
 from kibad_llm.predict import predict
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
@@ -40,6 +42,7 @@ def predictions_dict(cfg_predict_module) -> dict[str, dict]:
 
     HydraConfig().set_config(cfg_predict_module)
     job_return_value = predict(cfg_predict_module)
+    assert "codex_version" not in job_return_value
 
     with open(job_return_value["output_file"]) as f:
         lines = f.readlines()
@@ -76,6 +79,48 @@ def test_prediction(file_name, predictions_dict):
 
     # just check keys since the actual values are not deterministic
     assert set(prediction["structured"]) == set(result_expected["structured"])
+
+
+@pytest.mark.parametrize("extractor", ["simple", "repeat"])
+def test_predict_records_codex_version_once_per_run(tmp_path, monkeypatch, extractor):
+    """Query the configured CLI once across documents and repeated calls."""
+    executable = tmp_path / "custom-codex"
+    executable.write_text(
+        '#!/bin/sh\necho "$@" >> "$0.calls"\necho "codex-cli 0.167.1"\n', encoding="utf-8"
+    )
+    executable.chmod(0o700)
+    cfg = cfg_global(
+        out_dir=tmp_path,
+        overrides=[
+            f"extractor={extractor}",
+            "experiment/predict=faktencheck_core_fields_schema_with_evidence_codex",
+            f"+extractor.llm.executable={executable}",
+            f"pdf_directory={PDF_DIR}",
+        ],
+    )
+
+    def run(self, input_artifacts, prompt, artifact, events):
+        """Return a successful turn without calling a model."""
+        events.write_text('{"type":"turn.completed","usage":{"input_tokens":10}}\n')
+        return '{"habitat": [], "taxa": [], "biodiversity_level": [], "ecosystem_type": []}'
+
+    monkeypatch.setattr(Codex, "_run", run)
+    result = predict(cfg)
+
+    assert result["codex_version"] == "0.167.1"
+    assert (tmp_path / "custom-codex.calls").read_text().splitlines() == ["--version"]
+    lines = Path(result["output_file_absolute"]).read_text().splitlines()
+    assert len(lines) == len(FILE_NAMES)
+    metadata = {"usage": {"input_tokens": 10}}
+    for line in lines:
+        row = json.loads(line)
+        assert "codex_version" not in row
+        if extractor == "simple":
+            assert row["errors"] == []
+            assert row["backend_metadata"] == metadata
+        else:
+            assert row["errors_list"] == [[]] * cfg.extractor.n
+            assert row["backend_metadata_list"] == [metadata] * cfg.extractor.n
 
 
 def test_predict_fast_dev_run(tmp_path, cfg_predict_module):

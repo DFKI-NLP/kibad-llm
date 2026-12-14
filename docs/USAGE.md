@@ -227,6 +227,8 @@ Each call launches a fresh ephemeral Codex process in a document workspace. Shel
 
 The Hydra run directory contains prompts, final responses, execution events, and errors. Keep it with the predictions to retain the execution diagnostics. See [Token usage in prediction results](#token-usage-in-prediction-results) for the usage data recorded in the predictions.
 
+For Codex runs, `job_return_value.json` and `job_return_value.md` in the Hydra run directory record `codex_version` (for example, `0.177.4`). Prediction runs the configured executable with `--version` once before extraction. If the lookup fails, it logs a warning and records `unknown`.
+
 <a id="schema-descriptions-in-prompts"></a>
 
 ### Prompt templates and schema descriptions

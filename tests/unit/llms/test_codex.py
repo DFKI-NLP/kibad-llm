@@ -17,6 +17,28 @@ from tests.conftest import cfg_global
 CODEX_PRESET = "faktencheck_core_fields_schema_with_evidence_codex"
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        FileNotFoundError(),
+        subprocess.TimeoutExpired("codex", 10),
+        subprocess.CalledProcessError(1, "codex"),
+        None,
+    ],
+)
+def test_codex_version_unavailable(tmp_path, monkeypatch, error):
+    """Warn and record an unknown version if the command fails or prints nothing."""
+    backend = Codex("test-model", "high", 30, str(tmp_path))
+    run = Mock(side_effect=error, return_value=subprocess.CompletedProcess([], 0, stdout="\n"))
+    warn = Mock()
+    monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
+    monkeypatch.setattr("kibad_llm.llms.codex.subprocess.run", run)
+    monkeypatch.setattr("kibad_llm.llms.codex.warn_once", warn)
+
+    assert backend.run_metadata == {"codex_version": "unknown"}
+    warn.assert_called_once()
+
+
 @pytest.mark.parametrize("include_document", [False, True])
 @pytest.mark.parametrize("include_schema_file", [False, True])
 def test_codex_stages_only_files_referenced_by_filename_placeholders(
