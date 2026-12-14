@@ -137,6 +137,15 @@ def _check_client(tmp_path):
     assert (tmp_path / "client_image").read_text().strip() == ""
 
 
+def test_help_uses_defaults(launch, tmp_path):
+    """Show the original defaults even when --help follows an override."""
+    output = launch("-pa", "other", "-t", "01:00:00", "--help", expected_status=0)
+    assert "RTXA6000-SLT" in output
+    assert "1-00:00:00" in output
+    assert not (tmp_path / "sbatch.args").exists()
+    assert not (tmp_path / "srun.args").exists()
+
+
 @pytest.mark.parametrize("options,version", [([], "0.12.0"), (["-vv", "0.17.0"], "0.17.0")])
 def test_uvx_launch(launch, tmp_path, options, version):
     """Run the requested vLLM version and propagate the client's exit status."""
