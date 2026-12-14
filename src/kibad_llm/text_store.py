@@ -146,7 +146,9 @@ def read_text(store_dir: str | Path, text_hash: str) -> str:
     text = get_text_path(store_dir, text_hash).read_bytes().decode("utf-8")
     actual_hash = compute_text_hash(text)
     if actual_hash != text_hash:
-        raise ValueError(f"stored text {text_hash} is corrupted: its content has the hash {actual_hash}")
+        raise ValueError(
+            f"stored text {text_hash} is corrupted: its content has the hash {actual_hash}"
+        )
     return text
 
 
@@ -308,17 +310,23 @@ def main(argv: Sequence[str] | None = None) -> None:
     Raises:
         SystemExit: With a non-zero code if referenced texts are missing.
     """
-    parser = argparse.ArgumentParser(prog="python -m kibad_llm.text_store", description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(
+        prog="python -m kibad_llm.text_store", description=__doc__.split("\n")[0]
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
     copy_parser = subparsers.add_parser(
         "copy", help="copy the texts referenced by prediction files into another store"
     )
     copy_parser.add_argument(
-        "predictions", nargs="+", help="prediction files or directories containing them (searched recursively)"
+        "predictions",
+        nargs="+",
+        help="prediction files or directories containing them (searched recursively)",
     )
     copy_parser.add_argument("--target", required=True, help="directory of the store to copy to")
     copy_parser.add_argument(
-        "--source", default="texts", help="directory of the store to copy from (default: %(default)s)"
+        "--source",
+        default="texts",
+        help="directory of the store to copy from (default: %(default)s)",
     )
     args = parser.parse_args(argv)
 

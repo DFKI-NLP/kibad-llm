@@ -61,7 +61,11 @@ def test_write_texts_roundtrip_is_byte_exact(tmp_path):
 
     hashes = write_texts(store, [TEXT_A, TEXT_B, TEXT_A])
 
-    assert hashes == [compute_text_hash(TEXT_A), compute_text_hash(TEXT_B), compute_text_hash(TEXT_A)]
+    assert hashes == [
+        compute_text_hash(TEXT_A),
+        compute_text_hash(TEXT_B),
+        compute_text_hash(TEXT_A),
+    ]
     assert sorted(p.name for p in store.iterdir()) == sorted({f"{h}.md" for h in hashes})
     assert get_text_path(store, hashes[0]).read_bytes() == TEXT_A.encode("utf-8")
     assert read_text(store, hashes[0]) == TEXT_A
@@ -91,8 +95,12 @@ def test_read_text_detects_corruption(tmp_path):
 def test_collect_text_hashes_searches_directories(tmp_path, caplog):
     """Prediction files are found recursively, compressed or not, and rows without a hash are skipped."""
     hash_a, hash_b = compute_text_hash(TEXT_A), compute_text_hash(TEXT_B)
-    _write_predictions(tmp_path / "run1" / "predictions.jsonl", [{"text_hash": hash_a}, {"text_hash": hash_a}])
-    _write_predictions(tmp_path / "run2" / "predictions.jsonl.gz", [{"text_hash": hash_b}, {"file_name": "x"}])
+    _write_predictions(
+        tmp_path / "run1" / "predictions.jsonl", [{"text_hash": hash_a}, {"text_hash": hash_a}]
+    )
+    _write_predictions(
+        tmp_path / "run2" / "predictions.jsonl.gz", [{"text_hash": hash_b}, {"file_name": "x"}]
+    )
     (tmp_path / "run2" / "job_return_value.json").write_text("{}", encoding="utf-8")
 
     assert collect_text_hashes([tmp_path]) == sorted([hash_a, hash_b])
@@ -139,10 +147,21 @@ def test_main_copy(tmp_path):
 
 def test_main_copy_exits_with_error_on_missing_texts(tmp_path):
     """The command line interface exits with an error message instead of a traceback."""
-    predictions = _write_predictions(tmp_path / "predictions.jsonl", [{"text_hash": compute_text_hash(TEXT_A)}])
+    predictions = _write_predictions(
+        tmp_path / "predictions.jsonl", [{"text_hash": compute_text_hash(TEXT_A)}]
+    )
 
     with pytest.raises(SystemExit, match="missing"):
-        main(["copy", str(predictions), "--source", str(tmp_path / "empty"), "--target", str(tmp_path / "t")])
+        main(
+            [
+                "copy",
+                str(predictions),
+                "--source",
+                str(tmp_path / "empty"),
+                "--target",
+                str(tmp_path / "t"),
+            ]
+        )
 
 
 def test_text_resolver_prefers_stores_and_falls_back_to_legacy_files(tmp_path):
@@ -163,7 +182,9 @@ def test_text_resolver_prefers_stores_and_falls_back_to_legacy_files(tmp_path):
 def test_text_resolver_does_not_read_legacy_files_on_store_hits(tmp_path):
     """Legacy files are only read when a lookup misses all stores."""
     (hash_a,) = write_texts(tmp_path, [TEXT_A])
-    resolver = TextResolver(store_dirs=[tmp_path], legacy_files=[tmp_path / "does_not_exist.jsonl"])
+    resolver = TextResolver(
+        store_dirs=[tmp_path], legacy_files=[tmp_path / "does_not_exist.jsonl"]
+    )
 
     assert resolver.get(hash_a) == TEXT_A
     with pytest.raises(FileNotFoundError):
