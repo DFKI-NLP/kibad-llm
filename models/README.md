@@ -15,6 +15,7 @@
         - [All-in-one run script](#all-in-one-run-external-vllm-script)
             - [Prerequisites](#prerequisites-all-in-one-external)
             - [Usage](#usage-external)
+            - [Run vLLM from a container](#run-vllm-from-a-container)
         - [Run with VLLM but on Login Node](#run-with-vllm-but-on-login-node)
 
 ## IMPORTANT
@@ -254,23 +255,47 @@ In order to use `run_with_llm.sh` you need to have followed the steps in [Full p
 
 #### Usage
 
-`run_with_llm.sh` uses flags with command line arguments.
+By default, `run_with_llm.sh` starts vLLM with `uvx`. Use `-ci` to [run vLLM from a container](#run-vllm-from-a-container) when the model needs a build unavailable on PyPI.
 
-- `-h | --help` displays very similar help to this.
+```bash
+./run_with_llm.sh -v "openai/gpt-oss-20b --max-model-len 131072" \
+    -u "-m kibad_llm.predict extractor/llm=gpt_oss_20b pdf_directory=<path/to/pdfs>"
+```
 
-- `-v | --vllm` is used for almost all arguments relevant to vLLM. If there are multiple, make sure to wrap them in quotes like `"some/mistral --trust-remote-code"`. This is a required flag.
+- `-v | --vllm` supplies the model and arguments to `vllm serve`. Quote them together as in the example.
+- `-u | --uv` supplies the arguments to `uv run` as one quoted string.
+- `-vv | --vllm-version` selects the version for `uvx` (default `0.12.0`). Use either `-vv` or `-ci`.
+- `-po | --port` selects the server port (default random between 10000 and 60000).
+- `-pa | --partition` selects the Slurm partition (default `RTXA6000-SLT`).
+- `-t | --time` sets the job time limit (default `1-00:00:00`).
+- `-h | --help` shows all options.
 
-- `-vv | --vllm-version` is the vLLM version to run. This is an optional flag and uses version 0.12.0 per default.
+The script runs both vLLM and your `uv` command on the same compute node. If vLLM exits before it is ready, the script fails without starting the client. Otherwise, it runs the client, stops the server and returns the exit code of `uv run`. You can cancel the job with `Ctrl-C` or `scancel`.
 
-- `-po | --port` is the port vLLM and the uv code communicate on. This is an optional flag and uses a random port per default.
+#### Run vLLM from a container
 
-- `pa | --partition` is the slurm partition to submit the job to. This is an optional flag and uses `"RTX6000-SLT"` per default.
+Use `-ci | --container-image` with a Pyxis image or an Enroot SquashFS file. For example, the cluster already provides the `vllm/vllm-openai:qwen4` image at `/enroot/vllm-openai+qwen4.sqsh`. Choose a partition with a compatible GPU driver (this image uses CUDA 13.2).
 
-- `-t | --time` is the maximum time the slurm job is allowed to run. This is an optional flag and uses one hour per default.
+```bash
+./run_with_llm.sh -ci /enroot/vllm-openai+qwen4.sqsh -pa "<partition>" \
+    -v "openai/gpt-oss-20b --max-model-len 131072" \
+    -u "-m kibad_llm.predict extractor/llm=gpt_oss_20b pdf_directory=<path/to/pdfs>"
+```
 
-- `-u | --uv` is used for all `uv run` arguments. If there are multiple, make sure to wrap them in quotes like `"-m some.code"` which results in `uv run -m some.code`. This is a required flag.
+The launcher submits a batch job with `sbatch` and follows its output in `logs/slurm/<job name>.log`. Only the vLLM step runs in the container. The `uv` client runs on the host in the same job. Pressing `Ctrl-C` or sending `SIGTERM` to the launcher cancels the batch job and stops following the log.
 
-The script takes care of everything start to finish and executes all code on the compute node. As soon as the job gets resources, vLLM starts. The script then waits till vLLm is ready and starts your code with uv right after. This allows you to run heavy jobs without straining the login node. You can cancel the job with `ctrl-c` or `scancel` any time and don't need to worry about residual processes.
+Supply the image directly after `-ci` and any mount list directly after `-cm`. If an option is missing its value, the launcher exits before requesting a GPU.
+
+The default mounts include `/ds/models/llms`, `/netscratch/$USER` and the repository root. To override them, pass a comma-separated list with `-cm | --container-mounts` alongside `-ci`. Include the repository at its original path so the container can use it as its working directory and read the logging configuration.
+
+To avoid downloading a large image for each job, you can import it once and pass the resulting file to `-ci`. This example stores a copy of the Qwen4 image on shared storage.
+
+```bash
+mkdir -p /netscratch/$USER/images
+srun --partition="<any-partition>" --mem=32G --time=0-01:00:00 \
+    enroot import -o /netscratch/$USER/images/vllm-openai+qwen4.sqsh \
+    docker://vllm/vllm-openai:qwen4
+```
 
 ### Run with VLLM but on Login Node
 
