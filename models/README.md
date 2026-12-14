@@ -271,7 +271,7 @@ In order to use `run_with_llm.sh` you need to have followed the steps in [Full p
 
 - `-u | --uv` is used for all `uv run` arguments. If there are multiple, make sure to wrap them in quotes like `"-m some.code"` which results in `uv run -m some.code`. This is a required flag.
 
-The script takes care of everything start to finish and executes all code on the compute node. As soon as the job gets resources, vLLM starts. The script then waits till vLLm is ready and starts your code with uv right after. This allows you to run heavy jobs without straining the login node. You can cancel the job with `ctrl-c` or `scancel` any time and don't need to worry about residual processes.
+The script runs both vLLM and your `uv` command on the same compute node. If vLLM exits before it is ready, the script fails without starting the client. Otherwise, it runs the client, stops the server and returns the exit code of `uv run`. You can cancel the job with `Ctrl-C` or `scancel`.
 
 ### Run with VLLM but on Login Node
 

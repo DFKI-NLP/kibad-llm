@@ -70,18 +70,30 @@ job(){
     uvx --cache-dir /netscratch/$USER/cache/uv --env-file models/vllm.env \
         vllm@$VLLM_VERSION serve $VLLM_ARGS &
 
+    local server_pid=$!
+
     # !the name LLM_API_BASE is important as the extractors hydra config looks for it!
     export LLM_API_BASE="http://localhost:${PORT}/v1"
 
     echo ">>> WAITING FOR VLLM STARTUP"
     until curl --output /dev/null --silent --fail "${LLM_API_BASE}/models"; do
+        if ! kill -0 "$server_pid" 2>/dev/null; then
+            echo ">>> vLLM exited before it became ready" >&2
+            return 1
+        fi
         sleep 5
     done
     echo ">>> VLLM HAS STARTED"
 
     echo ">>> START UV: uv run $UV_ARGS"
     uv run $UV_ARGS
-    echo ">>> DONE WITH UV"
+    local uv_status=$?
+    echo ">>> DONE WITH UV (exit code $uv_status)"
+
+    # Shut down the server without masking the client's exit status.
+    kill "$server_pid" 2>/dev/null
+    wait "$server_pid" 2>/dev/null
+    return "$uv_status"
 }
 
 export -f job
