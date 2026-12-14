@@ -79,12 +79,16 @@ def test_extra_body_from_additional_kwargs_is_merged_with_structured_outputs() -
 
 
 def test_without_extra_body_in_additional_kwargs() -> None:
-    """Without a default `extra_body`, requests only contain the guided decoding schema."""
+    """Without a default `extra_body`, only guided requests need one for the schema."""
     llm = _make_llm()
     assert llm.default_extra_body == {}
+    messages = [SimpleChatMessage(role=MessageRole.USER, content="hi")]
 
-    llm.call_llm_chat_with_guided_decoding(
-        [SimpleChatMessage(role=MessageRole.USER, content="hi")]
-    )
+    llm.call_llm_chat_with_guided_decoding(messages)
     _, kwargs = llm.model.chat.call_args
     assert "extra_body" not in kwargs
+
+    schema = {"type": "object"}
+    llm.call_llm_chat_with_guided_decoding(messages, json_schema=schema)
+    _, kwargs = llm.model.chat.call_args
+    assert kwargs["extra_body"] == {"structured_outputs": {"json": schema}}
