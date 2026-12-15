@@ -1,12 +1,14 @@
 """Align saved predictions and references for inspection."""
 
 from collections.abc import Callable, Hashable
-from typing import Any
+from typing import Any, TypeAlias
 
 from kibad_llm.inspection.fields import Fields, select_fields
 
+RecordIdentities: TypeAlias = dict[str, tuple[tuple[str, ...], ...]]
+
 _TREND_IDENTITY = ("Hauptgruppe_RoteListen", "Lebensraum", "Antwortvariable")
-_RECORD_IDENTITIES = {
+DEFAULT_RECORD_IDENTITIES: RecordIdentities = {
     "ecosystem_type": (("term",),),
     "taxa": (("scientific_name",), ("german_name",)),
     "organism_trends": ((*_TREND_IDENTITY, "Trend"), _TREND_IDENTITY),
@@ -56,7 +58,7 @@ def _identity_key(value: Any, fields: tuple[str, ...]) -> Hashable | None:
     parts = [value.get(field) for field in fields]
     return (
         _record_key(parts, normalize=False)
-        if all(part not in (None, "") for part in parts)
+        if all(part not in (None, "", [], {}) for part in parts)
         else None
     )
 
@@ -124,14 +126,14 @@ def prediction_paths(extraction: Any, prediction: dict[str, Any] | None) -> dict
 
 
 def _align_items(
-    prediction: list[Any], reference: list[Any], field: str | int | None
+    prediction: list[Any], reference: list[Any], identities: tuple[tuple[str, ...], ...]
 ) -> list[tuple[int | None, int | None]]:
     """Pair equal entries first, then use unambiguous record identities.
 
     Args:
         prediction: List entries from the saved prediction.
         reference: List entries from the available reference.
-        field: The list's enclosing key or index, if present.
+        identities: Ordered groups of fields to try for unpaired records.
 
     Returns:
         Pairs of original indices in prediction order, followed by reference-only entries.
@@ -161,9 +163,8 @@ def _align_items(
                 del left[prediction_index]
 
     match(_record_key, unique=False)
-    if isinstance(field, str):
-        for fields in _RECORD_IDENTITIES.get(field, ()):
-            match(lambda value: _identity_key(value, fields), unique=True)
+    for fields in identities:
+        match(lambda value: _identity_key(value, fields), unique=True)
 
     return [(index, matched.get(index)) for index in range(len(prediction))] + [
         (None, index) for index in right
@@ -182,6 +183,7 @@ def _compare(
     prediction_path: _Path | None,
     reference_path: _Path | None,
     fields: Fields | None,
+    record_identities: RecordIdentities,
 ) -> dict[str, Any]:
     """Align the children at one location or assign a status to its leaf.
 
@@ -192,6 +194,7 @@ def _compare(
         prediction_path: Original path on the prediction side, or None if absent.
         reference_path: Original path on the reference side, or None if absent.
         fields: Comparable fields at this level, or None for unrestricted comparison.
+        record_identities: Ordered matching rules by record list name.
 
     Returns:
         A comparison node with child nodes or a leaf value and status.
@@ -213,7 +216,9 @@ def _compare(
         path = prediction_path or reference_path
         # Match using only annotated fields. Keep the original records for display and evidence.
         comparable = select_fields(left_items, fields) if fields is not None else left_items
-        pairs = _align_items(comparable, right_items, path[-1] if path else None)
+        name = path[-1] if path else None
+        identities = record_identities.get(name, ()) if isinstance(name, str) else ()
+        pairs = _align_items(comparable, right_items, identities)
         items = [
             _compare(
                 left_items[left_index] if left_index is not None else None,
@@ -222,6 +227,7 @@ def _compare(
                 _child_path(prediction_path, left_index),
                 _child_path(reference_path, right_index),
                 fields,
+                record_identities,
             )
             for left_index, right_index in pairs
         ]
@@ -238,6 +244,7 @@ def _compare(
                 _child_path(prediction_path, key if key in left else None),
                 _child_path(reference_path, key if key in right else None),
                 fields.get(key) if fields is not None else None,
+                record_identities,
             )
             for key in dict.fromkeys((*left, *right))
         }
@@ -250,8 +257,12 @@ def _compare(
     ):
         return {
             "kind": "alternatives",
-            "prediction": _compare(prediction, None, has_reference, prediction_path, None, fields),
-            "reference": _compare(None, reference, has_reference, None, reference_path, fields),
+            "prediction": _compare(
+                prediction, None, has_reference, prediction_path, None, fields, record_identities
+            ),
+            "reference": _compare(
+                None, reference, has_reference, None, reference_path, fields, record_identities
+            ),
         }
 
     status = "ungraded"
@@ -270,6 +281,7 @@ def build_comparison(
     reference: dict[str, Any] | None,
     *,
     fields: Fields | None = None,
+    record_identities: RecordIdentities | None = None,
 ) -> dict[str, Any] | None:
     """Build the review tree, preserving paths into both original sources.
 
@@ -279,6 +291,8 @@ def build_comparison(
 
     Keyword Args:
         fields: Fields shared by the schema and dataset. Omit to compare all fields.
+        record_identities: Override the default identities for each named list. An empty
+            sequence keeps only exact matches for that list.
 
     Returns:
         A JSON-ready comparison tree, or None when both inputs are unavailable.
@@ -292,4 +306,5 @@ def build_comparison(
         () if prediction is not None else None,
         () if reference is not None else None,
         fields,
+        DEFAULT_RECORD_IDENTITIES | (record_identities or {}),
     )

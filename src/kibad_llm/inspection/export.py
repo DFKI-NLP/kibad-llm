@@ -4,8 +4,12 @@ from collections.abc import Hashable, Iterator, Mapping
 from hashlib import sha256
 from typing import Any
 
-from kibad_llm.inspection.comparison import build_comparison, prediction_paths
-from kibad_llm.inspection.fields import prediction_fields, select_fields
+from kibad_llm.inspection.comparison import (
+    RecordIdentities,
+    build_comparison,
+    prediction_paths,
+)
+from kibad_llm.inspection.fields import Fields, prediction_fields, select_fields
 from kibad_llm.inspection.references import References
 from kibad_llm.schema.metadata import (
     find_anchor_match_spans,
@@ -185,12 +189,40 @@ def _request_rows(row: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield {field: values[index] for field, values in columns.items()}
 
 
+def _validate_record_identities(
+    overrides: RecordIdentities, schema: Fields, reference: Fields
+) -> None:
+    """Check explicit rules against dataset coverage before comparing any documents.
+
+    Built-in rules can be unavailable for a particular dataset, such as taxon names
+    in the corrected Core reference. Only explicit overrides require coverage.
+    """
+    for name, identities in overrides.items():
+        if not schema.get(name):
+            raise ValueError(f"{name!r} is not a record list in the prediction schema")
+        if name not in reference:
+            raise ValueError(f"Record list {name!r} is missing from the reference dataset")
+        for identity in identities:
+            if not identity:
+                raise ValueError(f"Each identity for {name!r} must contain at least one field")
+            if len(set(identity)) != len(identity):
+                raise ValueError(f"Each identity for {name!r} must contain distinct field names")
+            for field in identity:
+                if field not in schema[name]:
+                    raise ValueError(f"Unknown prediction schema field {name}.{field}")
+                if field not in reference[name]:
+                    raise ValueError(
+                        f"Identity field {name}.{field} is missing from the reference dataset"
+                    )
+
+
 def prepare_inspection(
     predictions: Rows,
     source_texts: Rows | None = None,
     references: References | None = None,
     *,
     prediction_schema: str | None = None,
+    record_identities: RecordIdentities | None = None,
 ) -> dict[str, Any]:
     """Build inspection JSON without reading files or calling an extraction backend.
 
@@ -201,21 +233,25 @@ def prepare_inspection(
 
     Keyword Args:
         prediction_schema: Prediction class name or `faktencheck-core-legacy` for comparisons.
+        record_identities: Optional per-list replacements for the default matching rules.
 
     Returns:
         Versioned inspection data with inspectable documents and skipped filenames.
 
     Raises:
-        ValueError: If source text is required or the prediction or schema is invalid.
+        ValueError: If source text is required or the prediction or comparison settings are invalid.
         KeyError: If a request lacks its structured extraction with metadata.
     """
     if (references is None) != (prediction_schema is None):
         raise ValueError("Supply the prediction schema and references together")
-    fields = (
-        select_fields(prediction_fields(prediction_schema), references.fields)
-        if prediction_schema is not None and references is not None
-        else None
-    )
+    fields = None
+    if prediction_schema is not None and references is not None:
+        schema = prediction_fields(prediction_schema)
+        if record_identities is not None:
+            _validate_record_identities(record_identities, schema, references.fields)
+        fields = select_fields(schema, references.fields)
+    elif record_identities is not None:
+        raise ValueError("Record identities require a prediction schema and references")
     documents: list[dict[str, Any]] = []
     skipped = []
     for filename, row in predictions.items():
@@ -251,7 +287,9 @@ def prepare_inspection(
             "prediction": prediction,
             "reference": reference,
             "requests": requests,
-            "comparison": build_comparison(prediction, reference, fields=fields),
+            "comparison": build_comparison(
+                prediction, reference, fields=fields, record_identities=record_identities
+            ),
         }
         if text_hash_mismatch:
             document["text_hash_mismatch"] = True

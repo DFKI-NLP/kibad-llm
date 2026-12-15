@@ -18,6 +18,7 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 - **Source Markdown.** Omit `--texts` if the predictions already contain the source Markdown. Otherwise, supply a JSONL archive with `file_name` and `text` fields. The exporter looks up missing source text by filename and lists predictions without usable source text as skipped.
 - **Reference data.** To compare values, supply `--reference PATH`, `--reference-format FORMAT` and `--prediction-schema SCHEMA` together. The format determines [how the exporter reads the reference](#matching-documents).
 - **Prediction schema.** Use the exact class name from [`kibad_llm.schema.types`](/src/kibad_llm/schema/types.py) for the final document prediction. For example, if the run's `_target_` is `kibad_llm.schema.types.EcosystemStudyFeaturesEnvironment.model_json_schema`, pass `EcosystemStudyFeaturesEnvironment`. For a multi-pass run, choose the class covering all passes.
+- **Record matching.** Optionally add `--record-identities JSON` to [choose which fields identify corresponding records](#customizing-record-matching) in a comparison.
 
 This example compares an Environment extraction with the full Faktencheck database export.
 
@@ -117,7 +118,7 @@ For Faktencheck, a key appearing anywhere in the JSONL file counts as annotated,
 
 Within each list, the exporter first pairs equal entries regardless of their positions. It ignores field order and fields set to `null` when matching whole records. It pairs duplicates in order, once per occurrence. If the prediction lists `forest` twice and the reference lists it once, the first occurrence is **Correct** and the second is **Missing reference**.
 
-For unpaired records, the exporter tries the identifying fields below in order. At each step, all required values must be present and nonempty. Their combination must identify exactly one remaining record on each side.
+For unpaired records, the exporter tries the identifying fields below in order by default. At each step, all required values must be present and nonempty. Their combination must identify exactly one remaining record on each side.
 
 | List              | First try                                                                      | Then try                             |
 | ----------------- | ------------------------------------------------------------------------------ | ------------------------------------ |
@@ -126,6 +127,23 @@ For unpaired records, the exporter tries the identifying fields below in order. 
 | `organism_trends` | `Hauptgruppe_RoteListen`, `Lebensraum`, `Antwortvariable` and `Trend` together | The same combination without `Trend` |
 
 Records that remain ambiguous appear separately. The dashboard keeps the prediction order and appends unmatched reference entries.
+
+### Customizing record matching
+
+Use `--record-identities` with a JSON object to replace the rules for specific lists. Each inner array groups fields that must match together. The exporter tries the groups in order after pairing equal entries. Lists you omit keep their defaults.
+
+For example, add this option to a comparison of `EcosystemStudyFeaturesAll` with the full Faktencheck export.
+
+```bash
+--record-identities '{"conservation_area":[["name"]],"ecosystem_service":[["category","term"],["term"]]}'
+```
+
+This pairs conservation areas by name, so you can see disagreements about `success` side by side. For ecosystem services, it tries category and term together, then term alone for the remaining records.
+
+- Use `'{"taxa":[["scientific_name"]]}'` to remove the German name fallback.
+- Use `'{"taxa":[]}'` to pair only taxa that agree on all [comparable fields](#selecting-comparable-fields).
+
+Every field you specify must appear in both the prediction schema and the reference dataset. For example, the corrected Core file omits `taxa.scientific_name`, so the exporter rejects an explicit rule using that field. The default rules skip unavailable fields automatically. Changing the rules leaves the fields being graded and the links from evidence to predictions unchanged.
 
 ### Interpreting disagreements
 

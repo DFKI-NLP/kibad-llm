@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.inspection.comparison import build_comparison, prediction_paths
 
@@ -139,6 +141,43 @@ def test_prefers_scientific_name_and_uses_unique_german_name_as_fallback():
         [("pine", "correct"), ("plants", "missing-prediction")],
         [("fern", "missing-prediction")],
     ]
+
+
+@pytest.mark.parametrize("identities", [(), (("scientific_name",),)])
+def test_record_identity_override_applies_only_to_the_named_list(identities) -> None:
+    """Keep exact and unrelated default matches when removing the German name fallback."""
+    oak = {"scientific_name": "Quercus"}
+    prediction = {
+        "taxa": [oak, {"german_name": "Farn", "scientific_name": "A"}],
+        "ecosystem_type": [{"term": "pond", "category": "water"}],
+    }
+    reference = {
+        "taxa": [{"german_name": "Farn", "scientific_name": "B"}, oak],
+        "ecosystem_type": [{"term": "pond", "category": "freshwater"}],
+    }
+    view = build_comparison(prediction, reference, record_identities={"taxa": identities})
+    assert view is not None
+    exact, predicted, expected = view["fields"]["taxa"]["items"]
+    assert _leaves(exact) == [("Quercus", "correct")]
+    assert _leaves(predicted)[0] == ("Farn", "missing-reference")
+    assert _leaves(expected)[0] == ("Farn", "missing-prediction")
+    assert _leaves(view["fields"]["ecosystem_type"])[0] == ("pond", "correct")
+
+    # A later export still uses the original German name fallback.
+    default = build_comparison(prediction, reference)
+    assert default is not None
+    assert len(default["fields"]["taxa"]["items"]) == 2
+
+
+def test_empty_lists_do_not_identify_records() -> None:
+    """An empty species list cannot identify a relationship with a different effect."""
+    view = build_comparison(
+        {"ecosystem_service_trends": [{"Arten": [], "Einfluss": "pos"}]},
+        {"ecosystem_service_trends": [{"Arten": [], "Einfluss": "neg"}]},
+        record_identities={"ecosystem_service_trends": (("Arten",),)},
+    )
+    assert view is not None
+    assert len(view["fields"]["ecosystem_service_trends"]["items"]) == 2
 
 
 def test_does_not_guess_at_an_ambiguous_compound_pairing():

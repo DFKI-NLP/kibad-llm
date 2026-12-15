@@ -7,7 +7,10 @@ from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
 
+from pydantic import TypeAdapter, ValidationError
+
 from kibad_llm.dataset.json import read_and_preprocess
+from kibad_llm.inspection.comparison import RecordIdentities
 from kibad_llm.inspection.fields import PREDICTION_SCHEMA_NAMES
 from kibad_llm.inspection.references import REFERENCE_FORMATS, load_references
 
@@ -21,6 +24,17 @@ def _prediction_schema(name: str) -> str:
         f"Did you mean {matches[0]!r}?" if matches else "Use a class from kibad_llm.schema.types."
     )
     raise argparse.ArgumentTypeError(f"Unknown prediction schema {name!r}. {hint}")
+
+
+def _record_identities(value: str) -> RecordIdentities:
+    """Parse ordered groups of identifying fields for each record list."""
+    try:
+        return TypeAdapter(RecordIdentities).validate_json(value, strict=True)
+    except ValidationError as exc:
+        raise argparse.ArgumentTypeError(
+            "Expected a JSON object mapping list names to arrays of field groups, "
+            'e.g. {"taxa":[["scientific_name"],["german_name"]]}'
+        ) from exc
 
 
 def _write_json(output: Path, inspection: dict) -> None:
@@ -71,12 +85,23 @@ def main() -> None:
         help="Prediction class in kibad_llm.schema.types (e.g. EcosystemStudyFeaturesCoreFields) "
         "or faktencheck-core-legacy for Core runs before #667",
     )
+    parser.add_argument(
+        "--record-identities",
+        type=_record_identities,
+        metavar="JSON",
+        help='Replace matching rules for named lists, e.g. {"taxa":[["scientific_name"]]} '
+        'or {"taxa":[]} for exact taxon matches only',
+    )
     parser.add_argument("--output", type=Path, required=True, help="Inspection JSON destination")
     args = parser.parse_args()
     comparison = (args.reference, args.reference_format, args.prediction_schema)
     if any(comparison) and not all(comparison):
         parser.error(
             "--reference, --reference-format and --prediction-schema must be supplied together"
+        )
+    if args.record_identities is not None and args.reference is None:
+        parser.error(
+            "--record-identities requires --reference, --reference-format and --prediction-schema"
         )
     inputs = (args.predictions, args.texts, args.reference)
     if any(path is not None and args.output.resolve() == path.resolve() for path in inputs):
@@ -95,7 +120,11 @@ def main() -> None:
             else None
         )
         inspection = prepare_inspection(
-            predictions, texts, references, prediction_schema=args.prediction_schema
+            predictions,
+            texts,
+            references,
+            prediction_schema=args.prediction_schema,
+            record_identities=args.record_identities,
         )
         skipped = inspection["skipped"]
         if skipped:

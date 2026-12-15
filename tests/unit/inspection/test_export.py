@@ -283,6 +283,95 @@ def test_unknown_prediction_schema(name, hint, monkeypatch, capsys) -> None:
     assert hint in error
 
 
+@pytest.mark.parametrize(
+    "value", ["{", "null", "[]", '{"taxa":"name"}', '{"taxa":["name"]}', '{"taxa":[[1]]}']
+)
+def test_cli_rejects_malformed_record_identities(value, monkeypatch, capsys) -> None:
+    """Reject malformed JSON and incorrectly nested groups before reading files."""
+    monkeypatch.setattr(sys, "argv", ["inspection", "--record-identities", value])
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert "argument --record-identities: Expected a JSON object" in capsys.readouterr().err
+
+
+def test_record_identities_require_comparison_inputs(monkeypatch, capsys) -> None:
+    """An override without a reference cannot affect an inspection."""
+    args = ["inspection", "predictions.jsonl", "--output", "out.json", "--record-identities", "{}"]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert "--record-identities requires --reference" in capsys.readouterr().err
+
+
+def test_cli_tries_composite_identities_before_fallbacks(tmp_path, monkeypatch) -> None:
+    """A composite match can make a previously ambiguous term unique on both sides."""
+    predictions = tmp_path / "predictions.jsonl"
+    reference = tmp_path / "reference.jsonl"
+    output = tmp_path / "inspection.json"
+    services = [
+        {"category": "A", "term": "water", "details": "first"},
+        {"category": "B", "term": "water", "details": "second"},
+    ]
+    row = {
+        "file_name": "sample.pdf",
+        "text": "source",
+        "structured": {"ecosystem_service": services},
+        "structured_with_metadata": {},
+    }
+    predictions.write_text(json.dumps(row), encoding="utf-8")
+    reference.write_text(
+        '{"zotitem_ptr_id":"sample","ecosystem_service":['
+        '{"category":"C","term":"water"},{"category":"A","term":"water","details":"other"}]}',
+        encoding="utf-8",
+    )
+    args = [
+        "inspection",
+        str(predictions),
+        "--reference",
+        str(reference),
+        "--reference-format",
+        "faktencheck",
+        "--prediction-schema",
+        "EcosystemStudyFeaturesAll",
+        "--record-identities",
+        '{"ecosystem_service":[["category","term"],["term"]]}',
+        "--output",
+        str(output),
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    main()
+    document = json.loads(output.read_text(encoding="utf-8"))["documents"][0]
+    first, second = document["comparison"]["fields"]["ecosystem_service"]["items"]
+    assert first["fields"]["category"]["status"] == "correct"
+    assert first["fields"]["term"]["reference_path"] == ["ecosystem_service", 1, "term"]
+    assert second["fields"]["term"]["reference_path"] == ["ecosystem_service", 0, "term"]
+    assert second["fields"]["category"]["kind"] == "alternatives"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "error"),
+    [
+        ({"unknown": ()}, "unknown"),
+        ({"habitat": ()}, "record list"),
+        ({"ecosystem_type": (("term",),)}, "ecosystem_type.*reference"),
+        ({"taxa": ((),)}, "at least one field"),
+        ({"taxa": (("species_group", "species_group"),)}, "distinct field names"),
+        ({"taxa": (("typo",),)}, "schema field taxa.typo"),
+        ({"taxa": (("species_group",), ("german_name",))}, "taxa.german_name.*reference"),
+    ],
+)
+def test_validate_explicit_identities_against_schema_and_reference(overrides, error) -> None:
+    """Check every explicit fallback against dataset coverage, even before the first document."""
+    references = References({}, fields={"taxa": {"species_group": {}}, "habitat": {}})
+    with pytest.raises(ValueError, match=error):
+        prepare_inspection(
+            {},
+            references=references,
+            prediction_schema="faktencheck-core-legacy",
+            record_identities=overrides,
+        )
+
+
 def test_cli_compares_only_annotated_fields_and_keeps_ungraded_evidence(
     tmp_path, monkeypatch
 ) -> None:
