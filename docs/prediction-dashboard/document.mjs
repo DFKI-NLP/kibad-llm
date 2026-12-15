@@ -42,13 +42,13 @@ export function groupEvidenceByQuote(evidence, indices) {
  * List a predicted value's evidence occurrences in source order, then unmatched anchors.
  * @param {Object} leaf Selected prediction leaf from the document comparison.
  * @param {Object[]} evidence Evidence linked to the same comparison.
- * @returns {Object[]} Entries identifying the evidence and its source span when available.
+ * @returns {Object[]} Occurrences with the original evidence item, its index and optional source span.
  */
 export function evidenceForValue(leaf, evidence) {
-  const matches = evidence.flatMap(({ predictionLeaf, anchor, spans }, index) => {
-    if (predictionLeaf !== leaf) return [];
-    if (!spans.length) return [{ index, anchor }];
-    return spans.map((span) => ({ index, anchor, span }));
+  const matches = evidence.flatMap((item, index) => {
+    if (item.predictionLeaf !== leaf) return [];
+    if (!item.spans.length) return [{ index, item }];
+    return item.spans.map((span) => ({ index, item, span }));
   });
   return matches.sort((a, b) =>
     (a.span?.[0] ?? Number.MAX_SAFE_INTEGER) - (b.span?.[0] ?? Number.MAX_SAFE_INTEGER)

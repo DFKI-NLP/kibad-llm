@@ -95,11 +95,12 @@ test("shows confidence and comparison icons on quotes without adding tooltips", 
   const list = element();
   const panel = { querySelector: (selector) => selector === "ol" ? list : element() };
   const quotes = (status) => {
-    renderValueEvidence(panel, {
-      path: ["habitat"], value: "pond", status,
-      matches: [{ index: 0, anchor: "pond", span: [0, 4] }, { index: 1, anchor: "pool" }],
-      evidence: [{ confidence: 1 }, {}],
-    }, () => {});
+    const leaf = { prediction_path: ["habitat"], value: "pond", status };
+    const evidence = [
+      { predictionLeaf: leaf, anchor: "pond", spans: [[0, 4]], confidence: 1 },
+      { predictionLeaf: leaf, anchor: "pool", spans: [] },
+    ];
+    renderValueEvidence(panel, leaf, evidenceForValue(leaf, evidence), () => {});
     return list.children.map((item) => item.children[0]);
   };
   const [matched, unmatched] = quotes("missing-reference");
@@ -165,10 +166,10 @@ test("lists every matching occurrence in source order followed by unmatched anch
   ] });
 
   assert.deepEqual(evidenceForValue(forest, evidence), [
-    { index: 2, anchor: "forest", span: [3, 9] },
-    { index: 0, anchor: "forest", span: [22, 28] },
-    { index: 0, anchor: "forest", span: [31, 37] },
-    { index: 1, anchor: "woodland" },
+    { index: 2, item: evidence[2], span: [3, 9] },
+    { index: 0, item: evidence[0], span: [22, 28] },
+    { index: 0, item: evidence[0], span: [31, 37] },
+    { index: 1, item: evidence[1] },
   ]);
   assert.deepEqual(evidenceForValue(pond, evidence), []);
 });

@@ -207,9 +207,7 @@ function showValueEvidence(leaf, focusList) {
     valueEvidence.hidden = true;
     return;
   }
-  const { prediction_path: path, value, status } = leaf;
-  const matches = evidenceForValue(leaf, evidence);
-  renderValueEvidence(valueEvidence, { path, value, status, matches, evidence }, selectOccurrence);
+  renderValueEvidence(valueEvidence, leaf, evidenceForValue(leaf, evidence), selectOccurrence);
   if (focusList) byId("value-evidence-heading").focus();
 }
 
@@ -234,10 +232,9 @@ function selectHighlight(highlight) {
 
 /**
  * Select an occurrence and reveal its full span when available.
- * @param {number} index Evidence index in the open document.
- * @param {number[] | undefined} span Document offsets if the anchor matched the source.
+ * @param {Object} occurrence Evidence index and optional span in document offsets.
  */
-function selectOccurrence(index, span) {
+function selectOccurrence({ index, span }) {
   const marks = span ? marksInSpan(span) : [];
   selectedHighlight = span ? highlights.find(({ start }) => start === span[0]) : undefined;
   outlineSource(marks.length ? [marks] : []);

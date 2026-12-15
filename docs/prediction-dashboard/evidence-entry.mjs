@@ -7,17 +7,17 @@ const STAR_COUNT = 5;
 /**
  * Append indicators to the field or quote and describe them for screen readers.
  * @param {string} label Visible field, value, or anchor.
- * @param {Object} review Source match, optional saved confidence, and linked comparison status.
+ * @param {Object} item Document evidence with its source spans and linked prediction leaf.
  * @param {Function} onSelect Handler for activating the button.
  * @returns {HTMLButtonElement} Evidence entry with visible metadata.
  */
-export function createEvidenceEntry(label, { confidence, comparisonStatus, hasSourceMatch }, onSelect) {
+export function createEvidenceEntry(label, { confidence, predictionLeaf, spans }, onSelect) {
   const entry = document.createElement("button");
   entry.type = "button";
   entry.setAttribute("aria-pressed", "false");
   entry.addEventListener("click", onSelect);
   const text = [label];
-  if (!hasSourceMatch) text.push("No source match");
+  if (!spans.length) text.push("No source match");
   const symbols = [];
   const descriptions = [];
   if (Number.isInteger(confidence) && confidence >= 1 && confidence <= STAR_COUNT) {
@@ -32,7 +32,7 @@ export function createEvidenceEntry(label, { confidence, comparisonStatus, hasSo
   } else if (confidence !== undefined) {
     text.push(`Confidence ${confidence}`);
   }
-  const status = comparisonStatuses[comparisonStatus];
+  const status = comparisonStatuses[predictionLeaf?.status];
   if (status?.evidenceIcon) {
     if (symbols.length) symbols.push(" ");
     symbols.push(status.evidenceIcon);
