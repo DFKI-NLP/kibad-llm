@@ -37,11 +37,11 @@ const comparison = createComparisonPanel(byId("comparison-panel"), showValueEvid
 const outlineSource = createSourceOutlines(source);
 let documents = [];
 let sourcePalette = new Map();
-let selectedDocument;
 let evidence = [];
 let highlights = [];
 let selectedHighlight;
-let selectedEvidence;
+let selectedOccurrence;
+let updateOccurrenceButtons;
 let loadSequence = 0;
 let ratingsLoadSequence = 0;
 let assessment;
@@ -159,16 +159,15 @@ async function loadRatings(file) {
 
 /** Render the selected document and reset its evidence navigation. */
 function showDocument() {
-  selectedDocument = documents[Number(documentSelect.value)];
+  const selectedDocument = documents[Number(documentSelect.value)];
   renderRequestTotals(byId("request-totals"), selectedDocument.requests);
   renderReasoning(byId("request-reasoning"), selectedDocument.requests);
   const characters = Array.from(selectedDocument.text);
-  valueEvidence.hidden = true;
+  showValueEvidence();
   evidence = documentEvidence(selectedDocument);
   comparison.render(selectedDocument, matchedEvidenceColors(evidence, sourcePalette),
     assessmentSetting.checked ? assessment : undefined);
   const firstHighlight = evidence.findIndex((item) => item.spans.length);
-  selectedEvidence = undefined;
   highlights = renderSource({
     container: source,
     legend: sourceLegend,
@@ -200,14 +199,17 @@ function showDocument() {
 /**
  * Show the saved evidence for a selected predicted leaf.
  * @param {Object | undefined} leaf The selected comparison leaf, if any.
- * @param {boolean} focusList Whether the evidence heading should receive focus.
+ * @param {boolean} [focusList] Whether the evidence heading should receive focus.
  */
 function showValueEvidence(leaf, focusList) {
   if (!leaf) {
+    updateOccurrenceButtons = undefined;
     valueEvidence.hidden = true;
     return;
   }
-  renderValueEvidence(valueEvidence, leaf, evidenceForValue(leaf, evidence), selectOccurrence);
+  const occurrences = evidenceForValue(leaf, evidence);
+  updateOccurrenceButtons = renderValueEvidence(valueEvidence, leaf, occurrences, selectOccurrence);
+  updateOccurrenceButtons(selectedOccurrence);
   if (focusList) byId("value-evidence-heading").focus();
 }
 
@@ -227,6 +229,7 @@ function marksInSpan([start, end]) {
  */
 function selectHighlight(highlight) {
   selectedHighlight = highlight;
+  selectedOccurrence = undefined;
   outlineSource(highlight ? evidenceSpansAt(highlight, evidence).map(marksInSpan) : []);
 }
 
@@ -234,11 +237,12 @@ function selectHighlight(highlight) {
  * Select an occurrence and reveal its full span when available.
  * @param {Object} occurrence Evidence index and optional span in document offsets.
  */
-function selectOccurrence({ index, span }) {
+function selectOccurrence(occurrence) {
+  selectedOccurrence = occurrence;
+  const { index, span } = occurrence;
   const marks = span ? marksInSpan(span) : [];
   selectedHighlight = span ? highlights.find(({ start }) => start === span[0]) : undefined;
   outlineSource(marks.length ? [marks] : []);
-  selectedEvidence = index;
   showLinkedEvidence(selectedHighlight?.items ?? [index]);
   showEvidence();
   if (marks.length) revealJumpTarget(marks);
@@ -249,9 +253,13 @@ function selectOccurrence({ index, span }) {
  * @param {number} index Evidence index in the open document.
  */
 function selectEvidence(index) {
-  selectedEvidence = index;
+  const item = evidence[index];
+  const span = selectedHighlight && item.spans.find(([start, end]) =>
+    start <= selectedHighlight.start && end >= selectedHighlight.end
+  );
+  selectedOccurrence = { index, item, span };
   showEvidence();
-  if (!comparison.reveal(evidence[index].predictionLeaf)) {
+  if (!comparison.reveal(item.predictionLeaf)) {
     const messages = [evidenceStatus.textContent, "No matching value in the final prediction."];
     evidenceStatus.textContent = messages.filter(Boolean).join(" ");
   }
@@ -272,7 +280,7 @@ function showLinkedEvidence(items) {
 
 /** Update the evidence status and pressed state of source and detail controls. */
 function showEvidence() {
-  const item = evidence[selectedEvidence];
+  const item = selectedOccurrence?.item;
   evidenceStatus.textContent = item?.spans.length === 0
     ? "This evidence anchor has no source match."
     : evidence.length ? "" : "No evidence anchors in this document.";
@@ -280,8 +288,9 @@ function showEvidence() {
     highlight.mark.setAttribute("aria-pressed", String(highlight === selectedHighlight));
   }
   for (const button of detailPane.querySelectorAll("button[data-evidence]")) {
-    button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedEvidence));
+    button.setAttribute("aria-pressed", String(Number(button.dataset.evidence) === selectedOccurrence?.index));
   }
+  updateOccurrenceButtons?.(selectedOccurrence);
   refreshTooltip();
 }
 
@@ -290,10 +299,8 @@ function showEvidence() {
  * @param {Object} highlight Activated source segment with evidence indices.
  */
 function selectFromHighlight(highlight) {
-  const changed = selectedHighlight !== highlight;
-  selectHighlight(highlight);
-  if (changed) {
-    selectedEvidence = undefined;
+  if (selectedHighlight !== highlight || selectedOccurrence) {
+    selectHighlight(highlight);
     showLinkedEvidence(highlight.items);
     showEvidence();
   }

@@ -39,7 +39,7 @@ function stubEvidenceElements(t) {
     style: { setProperty() {} },
     setAttribute(name, value) { this.attributes.set(name, value); },
     toggleAttribute() {},
-    addEventListener() {},
+    addEventListener(type, handler) { this[type] = handler; },
     append(...nodes) {
       for (const node of nodes) {
         this.textContent += typeof node === "string" ? node : node.textContent;
@@ -110,6 +110,28 @@ test("shows confidence and comparison icons on quotes without adding tooltips", 
   assert.equal(unmatched.textContent, "pool · No source match ❌");
 
   assert.deepEqual(quotes("ungraded").map((button) => button.textContent), ["pond ⭐☆☆☆☆", "pool · No source match"]);
+});
+
+test("moves the pressed quote between occurrences and clears it on a new source selection", (t) => {
+  const element = stubEvidenceElements(t);
+  const list = element();
+  const panel = { querySelector: (selector) => selector === "ol" ? list : element() };
+  const leaf = { prediction_path: ["habitat"], value: "pond", status: "ungraded" };
+  const evidence = [{ predictionLeaf: leaf, anchor: "pond", spans: [[0, 4], [9, 13]] }];
+  const occurrences = evidenceForValue(leaf, evidence);
+  const update = renderValueEvidence(panel, leaf, occurrences, (selected) => update(selected));
+  const buttons = list.children.map((row) => row.children[0]);
+  const pressed = () => buttons.map((button) => button.attributes.get("aria-pressed"));
+
+  buttons[0].click();
+  assert.deepEqual(pressed(), ["true", "false"]);
+  buttons[1].click();
+  assert.deepEqual(pressed(), ["false", "true"]);
+  // Jumping back from the source supplies a new occurrence for the same item and span.
+  update({ index: 0, item: evidence[0], span: evidence[0].spans[0] });
+  assert.deepEqual(pressed(), ["true", "false"]);
+  update(undefined);
+  assert.deepEqual(pressed(), ["false", "false"]);
 });
 
 test("keeps evidence for a request value that is absent from the final prediction", () => {
