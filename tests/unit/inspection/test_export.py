@@ -191,8 +191,9 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     predictions = tmp_path / "predictions.jsonl"
     sources = tmp_path / "texts.jsonl.gz"
     output = tmp_path / "inspection.json"
-    text = "sample\r\ntext"
-    different_text = "sample\ntext"
+    text = "sample\r\nforest"
+    different_text = "sample\nforest"
+    habitat = {"content": "forest", "evidence_anchor": "forest", "confidence": 4}
     digest = sha256(text.encode("utf-8")).hexdigest()
     predictions.write_text(
         "\n".join(
@@ -201,7 +202,8 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
                     "file_name": name,
                     "text_hash": digest,
                     "structured": final_prediction,
-                    "structured_with_metadata": {"habitat": []},
+                    "structured_with_metadata": {"habitat": [habitat]},
+                    "reasoning_content": "The sample mentions forest.",
                     "character_end": len(text),
                 }
             )
@@ -239,6 +241,11 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
         assert document["prediction"] == final_prediction
         (request,) = document["requests"]
         assert (request["start"], request["end"]) == (0, len(document["text"]))
+        assert request["reasoning"] == "The sample mentions forest."
+        (evidence,) = request["evidence"]
+        assert evidence["confidence"] == 4
+        assert evidence["spans"] == [[document["text"].index("forest"), len(document["text"])]]
+        assert evidence["prediction_path"] == (["habitat", 0] if final_prediction else None)
 
 
 @pytest.mark.parametrize(
