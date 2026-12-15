@@ -1,0 +1,23 @@
+# @package _global_
+
+# This experiment config extracts the Faktencheck core fields (EcosystemStudyFeaturesCoreFields, see
+# https://github.com/DFKI-NLP/kibad-llm/issues/158) from whole documents in a single LLM call, after removing
+# reference lists and truncating them to 32k tokens. It matches the setup of LoRA fine-tuning with
+# configs/train.yaml (same text_trimmer, schema, and prompt template, no evidence detection since the
+# reference annotations contain no evidence), so it is used for
+# - the prompt-only baseline with the base model (default: qwen3_30b_instruct_in_process), and
+# - prediction with a trained adapter: extractor/llm=qwen3_30b_instruct_lora_in_process
+#   extractor.llm.lora_request.lora_path=path/to/adapter
+#
+# To execute this experiment run:
+# uv run -m kibad_llm.predict experiment/predict=faktencheck_core_fields_schema_trimmed pdf_directory=path/to/pdf/files
+
+defaults:
+  - override /text_trimmer: qwen3_32k
+  - override /extractor/schema: faktencheck_core
+  - override /extractor/prompt_template: faktencheck_core_v1
+  - override /extractor/llm: qwen3_30b_instruct_in_process
+
+extractor:
+  include_evidence: false
+  use_wrapped_schema_in_prompt: false

@@ -1,0 +1,24 @@
+# Configuration for running Qwen/Qwen3-30B-A3B-Instruct-2507 with a LoRA adapter trained via kibad_llm.train
+# (see configs/train.yaml and docs/USAGE.md#lora-fine-tuning) fully in-process via vLLM.
+#
+# The adapter needs to be used with the same text_trimmer, schema, and prompt template as in training, see
+# configs/experiment/predict/faktencheck_core_fields_schema_trimmed.yaml.
+#
+# Usage: extractor/llm=qwen3_30b_instruct_lora_in_process extractor.llm.lora_request.lora_path=path/to/adapter
+
+defaults:
+  - qwen3_30b_instruct_in_process
+
+vllm_kwargs:
+  enable_lora: true
+  # needs to be >= the rank r of the adapter (see lora.r in configs/train.yaml)
+  max_lora_rank: 16
+  max_loras: 1
+
+# passed to vllm.LLM.chat() with every request
+lora_request:
+  _target_: vllm.lora.request.LoRARequest
+  lora_name: kibad_lora
+  lora_int_id: 1
+  # directory of the trained adapter (adapter_dir of the training run)
+  lora_path: ???

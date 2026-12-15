@@ -1,0 +1,4 @@
+# Only remove reference lists, do not truncate. See src/kibad_llm/document_trimming.py for details.
+
+_target_: kibad_llm.document_trimming.DocumentTrimmer
+remove_references: true

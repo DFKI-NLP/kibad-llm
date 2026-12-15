@@ -239,3 +239,6 @@ NOTES.md
 
 # Codex
 /.codex
+
+# LoRA adapters (kibad_llm.train)
+/adapters/

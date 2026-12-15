@@ -1,4 +1,4 @@
-"""JSON Schema transformations for attaching extraction metadata.
+"""JSON Schema transformations for attaching extraction metadata, and for conforming values to a schema.
 
 The description builder is re-exported here for compatibility with existing callers.
 """
@@ -438,3 +438,135 @@ def wrap_terminals_with_metadata(
         return node_dict
 
     return transform(root, allow_wrap_here=True)
+
+
+def _dereference(node: Mapping[str, Any], *, root: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Follow local `$ref`s until reaching a schema node without one.
+
+    Args:
+        node: The schema node, possibly a `$ref`.
+        root: The root schema to resolve the references against.
+
+    Returns:
+        The referenced schema node (or `node` itself if it has no `$ref`).
+
+    Raises:
+        ValueError: If a reference cannot be resolved.
+    """
+    while "$ref" in node:
+        resolved = _resolve_ref(root, node["$ref"])
+        if resolved is None:
+            raise ValueError(f"Cannot resolve schema reference {node['$ref']!r}.")
+        node = resolved
+    return node
+
+
+def _matches_json_type(value: Any, node: Mapping[str, Any]) -> bool:
+    """Check whether a value fits the (resolved) `type` of a schema node.
+
+    Args:
+        value: The value to check.
+        node: A schema node without `$ref`.
+
+    Returns:
+        True if the node has no `type` or the value matches one of its types.
+    """
+    json_type = node.get("type")
+    if json_type is None:
+        return True
+    types = json_type if isinstance(json_type, list) else [json_type]
+    for t in types:
+        if t == "null" and value is None:
+            return True
+        if t == "array" and isinstance(value, list):
+            return True
+        if t == "object" and isinstance(value, Mapping):
+            return True
+        if t == "string" and isinstance(value, str):
+            return True
+        if t == "boolean" and isinstance(value, bool):
+            return True
+        if (
+            t in ("integer", "number")
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+        ):
+            return True
+    return False
+
+
+def conform_to_schema(
+    value: Any, schema: Mapping[str, Any], *, root: Mapping[str, Any] | None = None
+) -> Any:
+    """Adjust a value to the structure of a JSON schema, without changing its content.
+
+    This is meant to turn reference annotations (e.g. from the Faktencheck DB) into values that look
+    like what an LLM would generate under guided decoding with that schema:
+
+    - `None` becomes `[]` where the schema expects a non-nullable array,
+    - object keys that the schema does not define are dropped if `additionalProperties` is false,
+    - missing required object keys are added (as `[]` or `None`, see above),
+    - object keys are ordered as in the schema's `properties`.
+
+    Values are never invented or changed otherwise, so the result may still violate the schema
+    (e.g. a value outside an enum). Validate it afterwards if needed.
+
+    Args:
+        value: The value to adjust.
+        schema: The (sub)schema the value should conform to.
+        root: The root schema to resolve local `$ref`s against. Defaults to `schema`.
+
+    Returns:
+        The adjusted value (a new object, the input is not modified).
+
+    Raises:
+        ValueError: If a `$ref` cannot be resolved.
+    """
+    root = schema if root is None else root
+    node = _dereference(schema, root=root)
+
+    for combinator in ("anyOf", "oneOf"):
+        if combinator in node:
+            resolved_branches = [
+                _dereference(branch, root=root)
+                for branch in node[combinator]
+                if isinstance(branch, Mapping)
+            ]
+            matching = [b for b in resolved_branches if _matches_json_type(value, b)]
+            if value is None and not matching:
+                # no nullable branch: conform None to the first branch (e.g. to get an empty array)
+                matching = resolved_branches[:1]
+            if not matching:
+                return value
+            return conform_to_schema(value, matching[0], root=root)
+
+    json_type = node.get("type")
+    types = json_type if isinstance(json_type, list) else [json_type]
+
+    if value is None:
+        if "null" not in types and "array" in types:
+            return []
+        return None
+
+    if isinstance(value, list) and "array" in types:
+        items = node.get("items")
+        if not isinstance(items, Mapping):
+            return list(value)
+        return [conform_to_schema(item, items, root=root) for item in value]
+
+    if isinstance(value, Mapping) and "object" in types:
+        properties = node.get("properties", {})
+        required = set(node.get("required", []))
+        result: dict[str, Any] = {}
+        for key, property_schema in properties.items():
+            if key in value:
+                result[key] = conform_to_schema(value[key], property_schema, root=root)
+            elif key in required:
+                result[key] = conform_to_schema(None, property_schema, root=root)
+        if node.get("additionalProperties", True) is not False:
+            for key, item in value.items():
+                if key not in properties:
+                    result[key] = item
+        return result
+
+    return value

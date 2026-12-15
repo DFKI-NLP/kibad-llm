@@ -1,0 +1,7 @@
+defaults:
+  - default
+
+log_dir: ${paths.save_dir}/logs/${name}/train
+
+# LoRA adapters and training checkpoints are written here (not to log_dir, to keep them out of committed logs)
+adapter_save_dir: ${paths.save_dir}/adapters/${name}/${paths.timestamp}

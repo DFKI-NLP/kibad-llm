@@ -1,0 +1,10 @@
+# Remove reference lists and truncate documents to 32k tokens of the Qwen3 tokenizer (shared by all Qwen3
+# models, e.g. Qwen3-30B-A3B-Instruct-2507). For long documents (books, reports), only the beginning is kept,
+# which contains title, abstract, study area, and methods. Used for LoRA fine-tuning (configs/train.yaml) and
+# must also be used for prediction with the resulting adapter.
+# See src/kibad_llm/document_trimming.py for details.
+
+_target_: kibad_llm.document_trimming.DocumentTrimmer
+tokenizer: Qwen/Qwen3-30B-A3B-Instruct-2507
+max_tokens: 32768
+remove_references: true

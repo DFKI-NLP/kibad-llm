@@ -24,6 +24,9 @@
     - [Evaluation](#evaluation)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
+- [LoRA fine-tuning](#lora-fine-tuning)
+    - [Training](#training)
+    - [Prediction with the adapter](#prediction-with-the-adapter)
 
 > [!WARNING]
 > All commands below assume that you are in the root directory of this project (where this `USAGE.md` is located).
@@ -480,4 +483,55 @@ uv run -m kibad_llm.evaluate \
   prediction_logs=[log/path/to/(multi)run/x] \
   +hydra.callbacks.save_job_return.multirun_markdown_group_by=my_variable \
   --multirun
+```
+
+## LoRA fine-tuning
+
+`kibad_llm.train` fine-tunes an LLM on the extraction task with LoRA, using the reference annotations as targets. The default setup in [configs/train.yaml](/configs/train.yaml) trains a QLoRA adapter for `Qwen/Qwen3-30B-A3B-Instruct-2507` (the non-thinking variant of Qwen3-30B-A3B) on the Faktencheck core schema:
+
+- Each training example is one whole document. Since the reference annotations are per document, there is no chunking. Instead, the [`text_trimmer`](/configs/text_trimmer/qwen3_32k.yaml) removes reference lists and keeps the first 32k tokens (see [src/kibad_llm/document_trimming.py](/src/kibad_llm/document_trimming.py)). By a rough estimate (before removing reference lists), about 87% of the documents fit completely.
+- The prompt is rendered from the `faktencheck_core_v1` prompt template and the core schema, exactly as the extractor does at inference time. There is no evidence detection, since the references contain no evidence.
+- The target is the reference annotation from `data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`, restricted and conformed to the schema, as JSON. The loss is only computed on the target. Documents without any annotation for the schema are skipped.
+
+The training dependencies are in the `train` dependency group, so use `uv run --group train`.
+
+### Training
+
+Train on the train split, and validate (for checkpoint selection) on a random sample of 50 documents of the dev split that are not part of `dev-set-100`:
+
+```bash
+./run_in_process.sh -t "1-00:00:00" -pa "H100-SLT,H100-Trails,H100,H200,A100-80GB" \
+-u "--group train -m kibad_llm.train \
+name=lora_qwen3_30b_instruct_faktencheck_core \
+train_pdf_directory=/ds/text/kiba-d/splits/train \
+val_pdf_directory=/ds/text/kiba-d/splits/dev \
+val_exclude_pdf_directory=/ds/text/kiba-d/dev-set-100"
+```
+
+This requires an 80GB GPU. Add `fast_dev_run=true` to test the setup with a single training step on two documents, and `save_prepared_data=true` to write the prepared examples to the adapter directory for inspection. See [configs/train.yaml](/configs/train.yaml) for all options, e.g. LoRA (`lora.*`) and training hyperparameters (`training_args.*`, passed to [`trl.SFTConfig`](https://huggingface.co/docs/trl/sft_trainer#trl.SFTConfig)).
+
+The adapter is saved to `adapters/<name>/<timestamp>/adapter` (`adapter_dir` in the job return value), and the logs, including the job return value with the final training and validation metrics, to `logs/<name>/train/`.
+
+### Prediction with the adapter
+
+Predict with the same trimming, schema, and prompt template via the experiment config [faktencheck_core_fields_schema_trimmed](/configs/experiment/predict/faktencheck_core_fields_schema_trimmed.yaml), and load the adapter with the `qwen3_30b_instruct_lora_in_process` LLM:
+
+```bash
+./run_in_process.sh -t "0-12:00:00" -pa "H100-SLT,H100-Trails,H100,H200,A100-80GB" \
+-u "-m kibad_llm.predict \
+name=lora_qwen3_30b_instruct_faktencheck_core \
+experiment/predict=faktencheck_core_fields_schema_trimmed \
+extractor/llm=qwen3_30b_instruct_lora_in_process \
+extractor.llm.lora_request.lora_path=/absolute/path/to/adapters/<name>/<timestamp>/adapter \
+pdf_directory=/ds/text/kiba-d/dev-set-100"
+```
+
+Without the `extractor/llm` override, the same experiment config gives the prompt-only baseline with the base model. Evaluate both against the corrected references of `dev-set-100`:
+
+```bash
+uv run -m kibad_llm.evaluate \
+experiment/evaluate=faktencheck_core_f1_micro_flat \
+dataset.references.file=data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl \
+prediction_logs=[logs/lora_qwen3_30b_instruct_faktencheck_core/predict] \
+--multirun
 ```

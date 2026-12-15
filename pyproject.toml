@@ -56,6 +56,9 @@ cicd = [
     "llama-index-llms-openai>=0.6.8,<0.7", # for LLM (openai hosted) integration, e.g. gpt-5
     "hydra-core>=1.3.2",
     "vllm>=0.12.0,<0.13.0", # for vLLM-in-process LLM integration
+    "trl>=0.24,<1", # for LoRA fine-tuning (kibad_llm.train), see the train group
+    "peft>=0.17,<1",
+    "accelerate>=1.10,<2",
     # stub packages
     "lxml-stubs>=0.5.1",
     "scipy-stubs>=1.15.3.0",
@@ -106,6 +109,14 @@ cicd = [
     "mkdocs-section-index>=0.3.11",
     "properdocs>=1.6.7",
     "zuban>=0.9.1",
+]
+# packages for LoRA fine-tuning via `uv run --group train -m kibad_llm.train` (see docs/USAGE.md)
+train = [
+    "accelerate>=1.10,<2",
+    "bitsandbytes>=0.48,<1",
+    "liger-kernel>=0.6,<1",
+    "peft>=0.17,<1",
+    "trl>=0.24,<1",
 ]
 
 [tool.hatch.build.targets.sdist]

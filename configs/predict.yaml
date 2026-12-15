@@ -18,6 +18,10 @@ defaults:
   - hydra: default
   # The PDF reader gets the PDF path as positional argument and needs to return a string with the extracted text.
   - pdf_reader: pymupdf4llm
+  # Optionally trim the markdown before extraction (e.g. remove reference lists, truncate to a token budget).
+  # Gets the text as positional argument and needs to return the trimmed text. Must match the text_trimmer
+  # used for training when predicting with a fine-tuned model (see configs/train.yaml).
+  - text_trimmer: null
   # The extractor gets the 'text' and 'text_id' as positional parameters
   # and needs to return a dictionary with the extracted data.
   - extractor: simple

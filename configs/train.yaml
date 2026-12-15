@@ -1,0 +1,127 @@
+# @package _global_
+
+# Configuration for LoRA fine-tuning (supervised fine-tuning, SFT) of an LLM on the extraction task.
+#
+# Builds prompt-completion examples from PDFs and reference annotations: the prompt is rendered from the
+# prompt template, schema, and trimmed document exactly as the extractor does at inference time, the
+# completion is the reference annotation (conformed to the schema) as JSON. Then trains a LoRA adapter
+# with TRL's SFTTrainer (loss only on the completion) and saves it to adapter_dir.
+#
+# The defaults train QLoRA on Qwen3-30B-A3B-Instruct-2507 (non-thinking) for the Faktencheck core schema, see
+# docs/USAGE.md#lora-fine-tuning.
+#
+# HARDWARE: QLoRA (4-bit base model) with gradient checkpointing and 32k-token documents needs an 80GB GPU
+# (A100-80GB / H100 / H200).
+#
+# Usage (requires the train dependency group):
+#   uv run --group train -m kibad_llm.train \
+#     train_pdf_directory=/ds/text/kiba-d/splits/train \
+#     val_pdf_directory=/ds/text/kiba-d/splits/dev \
+#     val_exclude_pdf_directory=/ds/text/kiba-d/dev-set-100
+
+defaults:
+  - _self_
+  - paths: train
+  - hydra: default
+  # The PDF reader gets the PDF path as positional argument and needs to return a string with the extracted text.
+  - pdf_reader: pymupdf4llm
+  # Trims the markdown (remove reference lists, truncate to a token budget). Use the same for prediction!
+  - text_trimmer: qwen3_32k
+  # Reference annotations, keyed by document id (= PDF file name without extension).
+  - /dataset/references@references: faktencheck_db_converted
+  # Schema and prompt template as used by the extractor at inference time. Use the same for prediction!
+  - /extractor/schema@schema: faktencheck_core
+  - /extractor/prompt_template@prompt_template: faktencheck_core_v1
+
+print_config: True
+
+# name of the run, used in logging and as a subdir of log_dir and paths.adapter_save_dir
+name: "default"
+
+seed: 1337
+
+# directory with the training PDFs (each needs a reference annotation)
+train_pdf_directory: ???
+# Optional directory with validation PDFs (used for eval loss and checkpoint selection). Set to null to train
+# without validation (then also set training_args.eval_strategy=no and training_args.load_best_model_at_end=false).
+val_pdf_directory: null
+# PDFs in this directory are excluded from validation (e.g. /ds/text/kiba-d/dev-set-100, which is used for the
+# final evaluation and is part of the dev split)
+val_exclude_pdf_directory: null
+# random sample of this many validation PDFs (null for all)
+val_num_samples: 50
+
+# Skip documents whose reference has no annotations at all for the schema (more likely not annotated than empty).
+skip_empty_targets: true
+# Fail if a prompt-completion pair (with chat template) has more tokens. TRL would otherwise truncate from the
+# right, i.e. cut off the target. The prompt (system message with schema description) adds some thousand tokens
+# to the trimmed document.
+max_sequence_tokens: 40960
+
+# write the prepared training/validation examples as JSONL to adapter_dir (for inspection)
+save_prepared_data: False
+# only use two training and one validation document for a single training step, useful for debugging
+fast_dev_run: False
+# set to a number of cores (int) to use for PDF conversion and trimming
+pdf_reader_num_proc: null
+
+# the trained adapter is saved here (use it as extractor.llm.lora_request.lora_path for prediction)
+adapter_dir: ${paths.adapter_save_dir}/adapter
+# intermediate checkpoints (see training_args.save_*)
+checkpoint_dir: ${paths.adapter_save_dir}/checkpoints
+
+base_model: Qwen/Qwen3-30B-A3B-Instruct-2507
+
+tokenizer:
+  _target_: transformers.AutoTokenizer.from_pretrained
+  pretrained_model_name_or_path: ${base_model}
+
+model:
+  _target_: transformers.AutoModelForCausalLM.from_pretrained
+  pretrained_model_name_or_path: ${base_model}
+  dtype: bfloat16
+  # single GPU (for multi-GPU data parallel training via accelerate, remove this)
+  device_map: auto
+  # QLoRA: load the frozen base model in 4-bit. Set to null for (faster, more memory) bf16 LoRA, e.g. on H200.
+  quantization_config:
+    _target_: transformers.BitsAndBytesConfig
+    load_in_4bit: true
+    bnb_4bit_quant_type: nf4
+    bnb_4bit_compute_dtype: bfloat16
+    bnb_4bit_use_double_quant: true
+
+lora:
+  _target_: peft.LoraConfig
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  # Only the attention projections. Adapters on the MoE experts would also need LoRA support for fused MoE
+  # layers in vLLM. Note: max_lora_rank in the vLLM config needs to be >= r.
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+  task_type: CAUSAL_LM
+
+# Arguments for trl.SFTConfig (extends transformers.TrainingArguments), see
+# https://huggingface.co/docs/trl/sft_trainer#trl.SFTConfig. output_dir and seed are set from the config above.
+training_args:
+  num_train_epochs: 2
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 16
+  learning_rate: 1.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  bf16: true
+  gradient_checkpointing: true
+  # fused kernels (incl. a chunked cross-entropy loss that avoids materializing 32k x 151k logits)
+  use_liger_kernel: true
+  # no truncation by TRL (see max_sequence_tokens)
+  max_length: null
+  logging_steps: 5
+  eval_strategy: steps
+  eval_steps: 20
+  save_strategy: steps
+  save_steps: 20
+  save_total_limit: 2
+  load_best_model_at_end: true
+  metric_for_best_model: eval_loss
+  report_to: none

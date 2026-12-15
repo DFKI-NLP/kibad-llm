@@ -3,6 +3,7 @@
 Functions:
     get_git_info: Get current git commit hash, branch name, and dirty status.
     get_run_log_dir: Get the Hydra run log directory from the HydraConfig.
+    create_file_name_dataset: Create a dataset with a `file_name` column.
     convert_pdfs_to_markdown: Convert the PDF files of a dataset to markdown (cached).
     predict: Run classification based information extraction on PDF files.
     main: Helper function to inject the hydra config into [`predict`][.predict].
@@ -31,6 +32,7 @@ from omegaconf import DictConfig, OmegaConf
 from omegaconf.errors import OmegaConfBaseException
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
+from kibad_llm.document_trimming import trim_texts
 from kibad_llm.preprocessing import PREPROCESSING_VERSION
 from kibad_llm.utils.datasets import wrap_map_func
 
@@ -54,6 +56,23 @@ def _file_name_generator(file_names: list[str]):
     """
     for file_name in file_names:
         yield {"file_name": file_name}
+
+
+def create_file_name_dataset(file_names: list[str]) -> Dataset:
+    """Create a dataset with a `file_name` column.
+
+    The dataset is created via a generator, so its fingerprint (and thus the cache key of all
+    subsequent `map` calls) depends on the file names.
+
+    Args:
+        file_names: The file names, in the order they should appear in the dataset.
+
+    Returns:
+        The dataset.
+    """
+    return Dataset.from_generator(
+        generator=_file_name_generator, gen_kwargs={"file_names": file_names}
+    )
 
 
 def _get_git_branch_name(repo: git.Repo) -> str:
@@ -162,6 +181,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     """Run classification-based information extraction on PDF files.
 
     Reads all PDF files from cfg.pdf_directory, converts them to markdown,
+    optionally trims the markdown (cfg.text_trimmer, see kibad_llm.document_trimming),
     extracts structured information using an LLM model and a prompt template,
     and writes the results to cfg.output_file in JSON lines format. Caches
     intermediate results by using map from the datasets library.
@@ -197,9 +217,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     # Create the dataset based on the sorted file names. This will define the cache key.
     # IMPORTANT: This means the whole dataset will be re-processed if any file is added/removed!
     file_names = sorted(p.name for p in data_base_path.glob("*.pdf"))
-    dataset = Dataset.from_generator(
-        generator=_file_name_generator, gen_kwargs={"file_names": file_names}
-    )
+    dataset = create_file_name_dataset(file_names)
     logger.info(f"Processing {len(dataset)} PDF files from {cfg.pdf_directory} ...")
     if cfg.get("fast_dev_run", False) and len(dataset) > 0:
         logger.warning(
@@ -221,6 +239,16 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     t_delta_pdf_conversion = time.perf_counter() - t_start_pdf_conversion
 
     text_hashes = [sha256(row["text"].encode("utf-8")).hexdigest() for row in dataset]
+
+    # Optionally trim the documents (e.g. remove reference lists and truncate to a token budget). This needs to
+    # match the trimming used to train a fine-tuned model (see kibad_llm.train). Note that the text hashes
+    # above are computed from the untrimmed markdown, so they still identify the PDF conversion result.
+    if cfg.get("text_trimmer") is not None:
+        logger.info(
+            f"Text trimmer config: {OmegaConf.to_container(cfg.text_trimmer, resolve=True)}"
+        )
+        text_trimmer = instantiate(cfg.text_trimmer, _convert_="all")
+        dataset = trim_texts(dataset, text_trimmer=text_trimmer, num_proc=cfg.pdf_reader_num_proc)
 
     # Defer loading the model libraries until the extraction step.
     from kibad_llm.extractors.base import get_backend_run_metadata

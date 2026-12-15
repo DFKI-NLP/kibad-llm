@@ -8,10 +8,12 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from datasets import Dataset
+from omegaconf import open_dict
 import pytest
 
 from kibad_llm import predict as predict_module
 from kibad_llm import preprocessing
+from kibad_llm.document_trimming import DocumentTrimmer
 from kibad_llm.predict import convert_pdfs_to_markdown
 from kibad_llm.preprocessing import read_pdf_as_markdown_via_pymupdf4llm
 from tests.unit.test_preprocessing import _write_pdf_without_unicode_mapping
@@ -72,3 +74,34 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
         assert prediction["text"] == markdown
     else:
         assert "text" not in prediction
+
+
+def test_predict_applies_text_trimmer(tmp_path, cfg_predict, monkeypatch):
+    """The extractor gets the trimmed text, while the text hash identifies the untrimmed Markdown."""
+    markdown = "Content.\n## References\nMüller (2020).\n"
+    (tmp_path / "paper.pdf").touch()
+    cfg_predict.pdf_directory = str(tmp_path)
+    cfg_predict.output_dir = str(tmp_path)
+    cfg_predict.store_text_in_predictions = True
+    with open_dict(cfg_predict):
+        cfg_predict.text_trimmer = {"_target_": "kibad_llm.document_trimming.DocumentTrimmer"}
+    monkeypatch.setattr(
+        predict_module,
+        "instantiate",
+        Mock(
+            side_effect=[
+                lambda _file_name, base_path: markdown,
+                DocumentTrimmer(remove_references=True),
+                lambda text, _file_name: {"extracted_from": text},
+            ]
+        ),
+    )
+
+    result = predict_module.predict(cfg_predict)
+    prediction = json.loads(Path(result["output_file_absolute"]).read_text(encoding="utf-8"))
+
+    assert prediction["extracted_from"] == "Content.\n"
+    assert prediction["text"] == "Content.\n"
+    assert prediction["text_hash"] == sha256(markdown.encode("utf-8")).hexdigest()
+    assert prediction["text_num_chars_untrimmed"] == len(markdown)
+    assert prediction["text_num_chars"] == len("Content.\n")

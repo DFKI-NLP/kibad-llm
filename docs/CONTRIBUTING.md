@@ -54,6 +54,8 @@ High-level overview of contributor-relevant paths (local caches and other genera
 │   └── raw/                    <- Immutable source data dumps (not yet used).
 │
 ├── docs/                       <- ProperDocs source files for the published documentation site.
+├── adapters/                   <- Local/generated LoRA adapters and training checkpoints (from `kibad_llm.train`);
+│                                  never committed.
 ├── logs/                       <- Local/generated Hydra run logs and experiment metadata; created when executing
 │                                  prediction or evaluation pipelines. This top-level directory should never contain
 │                                  committed data and may be symlinked to shared storage on the cluster.
@@ -83,10 +85,12 @@ High-level overview of contributor-relevant paths (local caches and other genera
 │       ├── schema/             <- Schema types and helpers for structured outputs.
 │       ├── utils/              <- General helper modules for datasets, logging, job returns, dictionaries, and paths.
 │       ├── config.py           <- Shared project paths/constants and `.env` loading.
+│       ├── document_trimming.py <- Reference list removal and token truncation of documents before extraction.
 │       ├── evaluate.py         <- Hydra entry point for metric computation against references.
 │       ├── metric.py           <- Shared metric interface/types used by evaluators.
 │       ├── predict.py          <- Hydra entry point for PDF-to-structured-prediction runs.
-│       └── preprocessing.py    <- PDF/content preprocessing helpers used before extraction.
+│       ├── preprocessing.py    <- PDF/content preprocessing helpers used before extraction.
+│       └── train.py            <- Hydra entry point for LoRA fine-tuning on reference annotations.
 │
 ├── scripts/                    <- Repository maintenance scripts, currently focused on building documentation.
 │

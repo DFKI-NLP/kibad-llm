@@ -1,0 +1,30 @@
+# Configuration for running Qwen/Qwen3-30B-A3B-Instruct-2507 (the non-thinking variant of Qwen3-30B-A3B-2507)
+# fully in-process via vLLM. This is the base model for LoRA fine-tuning (configs/train.yaml), so it serves as
+# the prompt-only baseline for qwen3_30b_instruct_lora_in_process. See qwen3_30b_in_process.yaml for general
+# notes on in-process configs.
+#
+# Set the VLLM model download directory in your .env before running this config, e.g.
+# VLLM_DOWNLOAD_DIR=/path/to/download/dir
+#
+# HARDWARE: the bf16 weights take about 61GB, so this requires an 80GB GPU (A100-80GB / H100 / H200).
+
+_target_: kibad_llm.llms.VllmInProcess
+
+model: "Qwen/Qwen3-30B-A3B-Instruct-2507"
+
+vllm_kwargs:
+  tensor_parallel_size: 1
+  # Documents are trimmed to 32k tokens (see configs/text_trimmer/qwen3_32k.yaml), plus prompt with schema
+  # description and the answer. Supports up to 256K tokens natively.
+  max_model_len: 49152
+  gpu_memory_utilization: 0.95
+  download_dir: ${oc.env:VLLM_DOWNLOAD_DIR}
+  seed: ${seed}
+
+# Recommended sampling parameters for Qwen3-30B-A3B-Instruct-2507, see
+# https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507#best-practices
+temperature: 0.7
+top_p: 0.8
+top_k: 20
+min_p: 0.0
+max_tokens: 8192

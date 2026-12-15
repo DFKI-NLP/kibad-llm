@@ -11,6 +11,7 @@ from kibad_llm.schema.utils import (
     METADATA_SCHEMA_WITH_EVIDENCE,
     METADATA_SCHEMA_WITH_EVIDENCE_SHORTHAND,
     _schema_should_be_wrapped,
+    conform_to_schema,
     wrap_terminals_with_metadata,
 )
 from tests.conftest import WRITE_FIXTURE_DATA
@@ -458,3 +459,77 @@ def test_wrap_terminals_with_metadata_orders_properties(
 
 def test_schema_builder_legacy_import() -> None:
     from kibad_llm.schema.utils import build_schema_description
+
+
+CONFORM_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "habitat": {"type": "array", "items": {"$ref": "#/$defs/HabitatEnum"}},
+        "taxa": {"type": "array", "items": {"$ref": "#/$defs/Taxon"}},
+        "comment": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "tags": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+    },
+    "required": ["habitat", "taxa"],
+    "additionalProperties": False,
+    "$defs": {
+        "HabitatEnum": {"type": "string", "enum": ["Wald", "Moore"]},
+        "Taxon": {
+            "type": "object",
+            "properties": {
+                "species_group": {"type": "string"},
+                "scientific_name": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            },
+            "required": ["species_group"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+def test_conform_to_schema():
+    value = {
+        "comment": None,
+        "taxa": [{"collective_term": True, "species_group": "Vögel", "scientific_name": None}],
+        "habitat": None,
+        "unknown": 1,
+    }
+
+    result = conform_to_schema(value, CONFORM_SCHEMA)
+
+    # None -> [] for non-nullable arrays, unknown keys dropped, schema key order
+    assert result == {
+        "habitat": [],
+        "taxa": [{"species_group": "Vögel", "scientific_name": None}],
+        "comment": None,
+    }
+    assert list(result) == ["habitat", "taxa", "comment"]
+    # input is not modified
+    assert value["habitat"] is None
+    assert "collective_term" in value["taxa"][0]
+
+
+def test_conform_to_schema_adds_missing_required_keys():
+    assert conform_to_schema({}, CONFORM_SCHEMA) == {"habitat": [], "taxa": []}
+
+
+def test_conform_to_schema_keeps_nullable_array_none_and_values():
+    value = {"habitat": ["Wald", "unknown habitat"], "taxa": [], "tags": None}
+
+    # values are not changed, even if they violate the schema
+    assert conform_to_schema(value, CONFORM_SCHEMA) == value
+    assert conform_to_schema({"habitat": [], "taxa": [], "tags": ["a"]}, CONFORM_SCHEMA)[
+        "tags"
+    ] == ["a"]
+
+
+def test_conform_to_schema_keeps_additional_properties_if_allowed():
+    schema = {"type": "object", "properties": {"a": {"type": "array"}}}
+
+    assert conform_to_schema({"b": 1}, schema) == {"b": 1}
+
+
+def test_conform_to_schema_unresolvable_ref():
+    with pytest.raises(ValueError, match="Cannot resolve schema reference"):
+        conform_to_schema(["a"], {"type": "array", "items": {"$ref": "#/$defs/Missing"}})
+    with pytest.raises(ValueError, match="Cannot resolve schema reference"):
+        conform_to_schema("a", {"$ref": "#/$defs/Missing"})
