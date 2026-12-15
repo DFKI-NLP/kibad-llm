@@ -55,7 +55,7 @@ Evidence = {
 Path = (string | integer)[]   // Object keys and zero-based array indices
 ```
 
-`extraction` holds the request's structured output with metadata wrappers removed. The exporter links each evidence item to a final prediction once. Before rendering a document, the viewer uses `prediction_path` to look up each evidence item's comparison leaf. Both navigation directions, field colors and comparison status use that same leaf.
+`extraction` holds the request's structured output with metadata wrappers removed. Each non-null `prediction_path` on an evidence item must identify exactly one non-null prediction leaf in the document's comparison. Several evidence items can link to the same leaf. The viewer uses the same lookup for upload validation, navigation in both directions, field colors and comparison status.
 
 The exporter matches whole list entries by content, preserving occurrence order for duplicates. When aggregation collapses several entries into one, all their quotes link to that entry. A missing prediction, a discarded entry or an ambiguous match leaves `prediction_path` set to `null`. The quote remains available in the source.
 

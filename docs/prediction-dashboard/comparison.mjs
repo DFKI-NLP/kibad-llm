@@ -26,17 +26,21 @@ export function isPredictedValue(node) {
 }
 
 /**
- * Index predicted values before rendering so evidence can link to the original leaves.
+ * Resolve evidence links to the same original leaves during validation and rendering.
  * @param {Object | null} comparison Full document comparison, when available.
+ * @param {string} [fileName] Document name for reporting invalid uploads.
  * @returns {Function} Look up the original comparison leaf for an evidence item's prediction path.
+ * @throws {Error} If two selectable leaves claim the same prediction path.
  */
-export function createPredictionLookup(comparison) {
+export function createPredictionLookup(comparison, fileName = "the comparison") {
   const leaves = new Map();
 
   /** Follow the comparison tree, including both sides of a disagreement. */
   function visit(node) {
     if (isPredictedValue(node)) {
-      leaves.set(JSON.stringify(node.prediction_path), node);
+      const key = JSON.stringify(node.prediction_path);
+      if (leaves.has(key)) throw new Error(`Duplicate prediction path ${key} in ${fileName}.`);
+      leaves.set(key, node);
     } else {
       for (const child of comparisonChildren(node)) visit(child);
     }

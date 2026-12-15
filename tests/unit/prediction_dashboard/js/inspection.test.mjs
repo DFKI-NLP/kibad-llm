@@ -148,6 +148,23 @@ test("requires explicit evidence links and validates both paths against their so
   assert.throws(() => readInspection(example), /Invalid evidence path/);
 });
 
+test("allows multiple quotes per prediction path but requires a single comparison leaf", async () => {
+  const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
+  const [doc] = example.documents;
+  const { evidence } = doc.requests[0];
+  const { items } = doc.comparison.fields.habitat;
+  evidence.push({ ...evidence[0], anchor: "pond edge", spans: [] });
+  const linked = documentEvidence(readInspection(example).documents[0]);
+  assert.strictEqual(linked.at(-1).predictionLeaf, items[0]);
+  assert.strictEqual(linked[0].predictionLeaf, items[0]);
+
+  items.push(structuredClone(items[0]));
+  assert.throws(() => readInspection(example), /Duplicate prediction path.*pond-survey/);
+  items.pop();
+  delete items[0].prediction_path;
+  assert.throws(() => readInspection(example), /Invalid evidence path in pond-survey/);
+});
+
 test("accepts object records and distinguishes how missing records are represented", () => {
   const document = { file_name: "source.pdf", text: "", prediction: null, reference: null, comparison: null, requests: [] };
   const inspection = { version: 1, skipped: [], documents: [document] };

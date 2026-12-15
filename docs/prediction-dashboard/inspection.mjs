@@ -1,6 +1,6 @@
 /** Read the inspection JSON contract and look up values in the extraction tree. */
 
-import { comparisonChildren } from "./comparison.mjs";
+import { comparisonChildren, createPredictionLookup } from "./comparison.mjs";
 import validateInspectionSchema, { inspectionVersion } from "./validate-inspection-schema.mjs";
 
 /**
@@ -53,12 +53,12 @@ function comparisonMatchesSources(node, entry) {
     comparisonChildren(node).every((child) => comparisonMatchesSources(child, entry));
 }
 
-/** Check that both evidence paths identify the same scalar field when linked. */
-function validEvidencePaths({ extraction_path: path, prediction_path: target }, extraction, prediction) {
+/** Check that linked evidence resolves to the same scalar field in the validated comparison. */
+function validEvidencePaths({ extraction_path: path, prediction_path: target }, extraction, predictionAt) {
   const value = valueAtPath(extraction, path);
   if (value === undefined) return false;
   if (target === null) return true;
-  return value !== null && typeof value !== "object" && valueAtPath(prediction, target) === value &&
+  return predictionAt(target)?.value === value &&
     path.length === target.length && path.every((part, i) =>
       typeof part === "number" ? typeof target[i] === "number" : part === target[i]);
 }
@@ -82,10 +82,11 @@ export function readInspection(data) {
     if (entry.comparison !== null && !comparisonMatchesSources(entry.comparison, entry)) {
       throw new Error(`Invalid comparison in ${entry.file_name}. Re-export the saved predictions.`);
     }
+    const predictionAt = createPredictionLookup(entry.comparison, entry.file_name);
     const length = codePointLength(entry.text);
     for (const request of entry.requests) {
       const requestLength = request.end - request.start;
-      if (request.evidence.some((item) => !validEvidencePaths(item, request.extraction, entry.prediction))) {
+      if (request.evidence.some((item) => !validEvidencePaths(item, request.extraction, predictionAt))) {
         throw new Error(`Invalid evidence path in ${entry.file_name}.`);
       }
       if (requestLength < 0 || request.end > length ||
