@@ -49,25 +49,61 @@ test("keeps the surviving side of a conflict and removes unrelated fields", () =
   assert.strictEqual(reference.fields.trend, stable);
 });
 
-test("places thumbs after commas and keeps each rated alternative on its own line", (t) => {
-  /** Stub the element operations used by the comparison renderer. */
+/** Render the panel with a working Correct filter and clickable rating buttons. */
+function setupComparisonPanel(t) {
   const element = () => ({
     children: [],
     classList: { add() {} },
     dataset: {},
     append(...children) { this.children.push(...children); },
     replaceChildren(fragment) { this.children = fragment.children; },
-    querySelectorAll: () => [],
-    setAttribute() {},
+    setAttribute(name, value) { this[name] = value; },
+    getAttribute(name) { return this[name]; },
     toggleAttribute() {},
-    addEventListener() {},
+    addEventListener(type, handler) { this[type] = handler; },
   });
   globalThis.document = { createElement: element, createDocumentFragment: element };
   t.after(() => { delete globalThis.document; });
 
   const output = element();
-  const panel = { querySelector: (selector) => selector === "#comparison-result" ? output : element() };
+  const correct = element();
+  correct.dataset.comparisonFilter = "correct";
+  const elements = {
+    "#comparison-result": output,
+    ".comparison-filters": { querySelectorAll: () => [correct] },
+  };
+  const panel = { querySelector: (selector) => elements[selector] ?? element() };
   const comparisonPanel = createComparisonPanel(panel, () => {}, () => {}, () => {});
+  return { comparisonPanel, output, correct };
+}
+
+test("rating and clearing a filtered collection only changes its visible values", (t) => {
+  const { comparisonPanel, output, correct } = setupComparisonPanel(t);
+  const items = [
+    { kind: "leaf", value: "forest", prediction_path: ["habitat", 0], reference_path: ["habitat", 0], status: "correct" },
+    { kind: "leaf", value: "pond", prediction_path: ["habitat", 1], status: "missing-reference" },
+    { kind: "leaf", value: "meadow", prediction_path: ["habitat", 2], reference_path: ["habitat", 1], status: "correct" },
+  ];
+  const comparison = { kind: "object", fields: { habitat: { kind: "array", items } } };
+  const prediction = { habitat: ["forest", "pond", "meadow"] };
+  const reference = { habitat: ["forest", "meadow"] };
+  const ratings = new Map([[items[0], "accepted"], [items[1], "needs-correction"]]);
+  comparisonPanel.render({ comparison, prediction, reference }, new Map(), {
+    has: (node) => node.kind === "leaf",
+    ratingFor: (node) => ratings.get(node),
+    apply(nodes, rating) { for (const node of nodes) ratings.set(node, rating); },
+  });
+  correct.click();
+  const controls = output.children.find((child) => child.className === "rating-controls");
+  const accept = controls.children.find((button) => button.dataset.rating === "accepted");
+  accept.click();
+  assert.deepEqual(items.map((item) => ratings.get(item)), ["accepted", "needs-correction", "accepted"]);
+  accept.click();
+  assert.deepEqual(items.map((item) => ratings.get(item)), [undefined, "needs-correction", undefined]);
+});
+
+test("places thumbs after commas and keeps each rated alternative on its own line", (t) => {
+  const { comparisonPanel, output } = setupComparisonPanel(t);
   const leaf = (value) => ({ kind: "leaf", value, status: "ungraded" });
   const comparison = { kind: "object", fields: {
     taxa: { kind: "array", items: [
