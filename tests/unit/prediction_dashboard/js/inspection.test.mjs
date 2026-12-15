@@ -237,6 +237,22 @@ test("accepts a source hash mismatch flag in version 1 inspection files", () => 
   assert.throws(() => readInspection(inspection), /#\/documents\/0\/text_hash_mismatch/);
 });
 
+test("only the reference can keep extra fields in an empty comparison object", () => {
+  const record = { kind: "object", fields: {}, prediction_path: ["taxa", 0], reference_path: ["taxa", 0] };
+  const comparison = { kind: "object", fields: { taxa: { kind: "array", items: [record] } } };
+  const extra = { collective_term: false };
+  const inspection = (prediction, reference) => ({
+    version: 1, skipped: [], documents: [{
+      file_name: "source.pdf", text: "", requests: [], comparison,
+      prediction: { taxa: [prediction] }, reference: { taxa: [reference] },
+    }],
+  });
+  const full = inspection({}, extra);
+  assert.equal(readInspection(full), full);
+  assert.throws(() => readInspection(inspection(extra, {})), /Invalid comparison/);
+  assert.throws(() => readInspection(inspection({}, [])), /Invalid comparison/);
+});
+
 test("requires a valid comparison and checks paths into both sources", () => {
   const leaf = {
     kind: "leaf", value: "pond", status: "correct", prediction_path: ["habitat", 1], reference_path: ["habitat", 0],

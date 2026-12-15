@@ -24,15 +24,18 @@ function codePointLength(text) {
 }
 
 /**
- * Check that a path resolves to the value shown by a rateable comparison node.
+ * Check that a path resolves to the value shown by a comparison node.
  * @param {Object} node Comparison value with an original path.
  * @param {*} value Value resolved at that path.
- * @returns {boolean} Whether the node and source show the same value.
+ * @param {"prediction" | "reference"} source Side of the comparison being checked.
+ * @returns {boolean} Whether the source is consistent with the displayed value.
  */
-function matchesValue(node, value) {
+function matchesValue(node, value, source) {
   if (node.kind === "leaf") return node.value === value;
   if (node.kind === "object") {
-    return !Object.keys(node.fields).length && isRecord(value) && !Object.keys(value).length;
+    // A full reference can retain fields even when none of them are comparable.
+    return !Object.keys(node.fields).length && isRecord(value) &&
+      (source === "reference" || !Object.keys(value).length);
   }
   return node.kind === "array" && !node.items.length && Array.isArray(value) && !value.length;
 }
@@ -45,9 +48,8 @@ function matchesValue(node, value) {
  */
 function comparisonMatchesSources(node, entry) {
   for (const [source, path] of [["prediction", node.prediction_path], ["reference", node.reference_path]]) {
-    if (path !== undefined && (entry[source] === null || !matchesValue(node, valueAtPath(entry[source], path)))) {
-      return false;
-    }
+    if (path === undefined) continue;
+    if (entry[source] === null || !matchesValue(node, valueAtPath(entry[source], path), source)) return false;
   }
   return (typeof node.value !== "number" || Number.isFinite(node.value)) &&
     comparisonChildren(node).every((child) => comparisonMatchesSources(child, entry));

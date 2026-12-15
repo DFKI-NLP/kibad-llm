@@ -108,7 +108,9 @@ RequestMetadata = {
 
 ### Prediction, reference, and comparison
 
-`prediction` preserves the full `structured` object, or `null` if absent. `reference` contains only [comparable fields](prediction-dashboard-docs.md#selecting-comparable-fields). The exporter reads field names from concrete `BaseEcosystemStudyFeatures` subclasses in `kibad_llm.schema.types`, including dynamically created models. The only historical override is `faktencheck-core-legacy`.
+`prediction` preserves the full `structured` object, or `null` if absent. By default, `reference` contains only [comparable fields](prediction-dashboard-docs.md#selecting-comparable-fields). Passing `include_full_reference=True` to `prepare_inspection` (`--include-full-reference` on the CLI) stores the record returned by `References.for_document` before field selection. For example, a Wald record still contains only the trend columns loaded from the CSV.
+
+`compare` takes the original prediction and reference and returns the selected reference and the comparison tree. Both export modes use the same tree. The exporter reads field names from concrete `BaseEcosystemStudyFeatures` subclasses in `kibad_llm.schema.types`, including dynamically created models. The only historical override is `faktencheck-core-legacy`.
 
 An empty reference is `{}` and marks non-null predictions in covered fields as `missing-reference`. An unavailable reference is `null` and leaves all predicted values `ungraded`. When both sources are unavailable, the exporter writes `comparison: null`.
 
@@ -130,7 +132,7 @@ ComparisonLeaf = {
 }
 ```
 
-A scalar value or an empty list or object can carry `prediction_path`, `reference_path`, or both. Each path uses the original indices in its own source before list entries were aligned. The viewer checks each path against the value in that source.
+A scalar value or an empty list or object can carry `prediction_path`, `reference_path`, or both. Each path uses the original indices in its own source before list entries were aligned. The viewer checks each path against the value in that source. An empty comparison object may point to a nonempty reference object when none of its fields are comparable.
 
 ## Ratings JSON format
 

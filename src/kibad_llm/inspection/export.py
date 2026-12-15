@@ -219,6 +219,7 @@ def prepare_inspection(
     *,
     prediction_schema: str | None = None,
     record_identities: RecordIdentities | None = None,
+    include_full_reference: bool = False,
 ) -> dict[str, Any]:
     """Build inspection JSON without reading files or calling an extraction backend.
 
@@ -230,6 +231,8 @@ def prepare_inspection(
     Keyword Args:
         prediction_schema: Prediction class name or `faktencheck-core-legacy` for comparisons.
         record_identities: Optional per-list replacements for the default matching rules.
+        include_full_reference: Save all loaded reference fields, including those outside
+            the comparison. By default only comparable fields are saved.
 
     Returns:
         Versioned inspection data with inspectable documents and skipped filenames.
@@ -248,6 +251,10 @@ def prepare_inspection(
         fields = select_fields(schema, references.fields)
     elif record_identities is not None:
         raise ValueError("Record identities require a prediction schema and references")
+    elif include_full_reference:
+        raise ValueError(
+            "Including the full reference requires a prediction schema and references"
+        )
     documents: list[dict[str, Any]] = []
     skipped = []
     for filename, row in predictions.items():
@@ -282,7 +289,7 @@ def prepare_inspection(
             "file_name": filename,
             "text": text,
             "prediction": prediction,
-            "reference": selected_reference,
+            "reference": reference if include_full_reference else selected_reference,
             "requests": requests,
             "comparison": comparison,
         }

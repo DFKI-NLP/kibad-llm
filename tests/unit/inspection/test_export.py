@@ -301,17 +301,18 @@ def test_cli_rejects_malformed_record_identities(value, monkeypatch, capsys) -> 
     assert "argument --record-identities: Expected a JSON object" in capsys.readouterr().err
 
 
-def test_record_identities_require_comparison_inputs(monkeypatch, capsys) -> None:
-    """An override without a reference cannot affect an inspection."""
-    args = ["inspection", "predictions.jsonl", "--output", "out.json", "--record-identities", "{}"]
+@pytest.mark.parametrize("options", [["--record-identities", "{}"], ["--include-full-reference"]])
+def test_reference_options_require_comparison_inputs(options, monkeypatch, capsys) -> None:
+    """Reject options that have no effect without a reference."""
+    args = ["inspection", "predictions.jsonl", "--output", "out.json", *options]
     monkeypatch.setattr(sys, "argv", args)
     with pytest.raises(SystemExit, match="2"):
         main()
-    assert "--record-identities requires --reference" in capsys.readouterr().err
+    assert f"{options[0]} requires --reference" in capsys.readouterr().err
 
 
-def test_cli_pairs_records_by_an_explicit_identity(tmp_path, monkeypatch) -> None:
-    """Services with different categories only pair when the CLI passes the term override."""
+def test_cli_forwards_record_identities_and_full_reference(tmp_path, monkeypatch) -> None:
+    """Pair services by term across categories and save the extra reference field."""
     predictions = tmp_path / "predictions.jsonl"
     reference = tmp_path / "reference.jsonl"
     output = tmp_path / "inspection.json"
@@ -321,7 +322,8 @@ def test_cli_pairs_records_by_an_explicit_identity(tmp_path, monkeypatch) -> Non
         encoding="utf-8",
     )
     reference.write_text(
-        '{"zotitem_ptr_id":"sample","ecosystem_service":[{"category":"B","term":"water"}]}',
+        '{"zotitem_ptr_id":"sample","notes":"review",'
+        '"ecosystem_service":[{"category":"B","term":"water"}]}',
         encoding="utf-8",
     )
     args = [
@@ -335,6 +337,7 @@ def test_cli_pairs_records_by_an_explicit_identity(tmp_path, monkeypatch) -> Non
         "EcosystemStudyFeaturesAll",
         "--record-identities",
         '{"ecosystem_service":[["term"]]}',
+        "--include-full-reference",
         "--output",
         str(output),
     ]
@@ -343,6 +346,7 @@ def test_cli_pairs_records_by_an_explicit_identity(tmp_path, monkeypatch) -> Non
     document = json.loads(output.read_text(encoding="utf-8"))["documents"][0]
     (service,) = document["comparison"]["fields"]["ecosystem_service"]["items"]
     assert service["fields"]["term"]["status"] == "correct"
+    assert document["reference"]["notes"] == "review"
 
 
 @pytest.mark.parametrize(
@@ -411,6 +415,45 @@ def test_compares_only_annotated_fields_and_keeps_ungraded_evidence() -> None:
         assert name["prediction_path"] == ["taxa", i, "german_name"]
     evidence = document["requests"][0]["evidence"][0]
     assert evidence["prediction_path"] == plants["fields"]["german_name"]["prediction_path"]
+
+
+def test_full_reference_only_changes_the_saved_reference() -> None:
+    """Keep the original annotation for later use without changing grades or evidence."""
+    reference = {"taxa": [{"species_group": "plants", "collective_term": False}]}
+    references = References(
+        {"sample": reference}, fields={"taxa": {"species_group": {}, "collective_term": {}}}
+    )
+    taxon = {"species_group": "plants", "german_name": "Eiche"}
+    name = {"content": "Eiche", "evidence_anchor": "Eiche"}
+    row = {
+        "text": "Eiche",
+        "structured": {"taxa": [taxon]},
+        "structured_with_metadata": {"taxa": [{**taxon, "german_name": name}]},
+    }
+    predictions: Rows = {"sample.pdf": row}
+    default = prepare_inspection(
+        predictions, references=references, prediction_schema="faktencheck-core-legacy"
+    )
+    full = prepare_inspection(
+        predictions,
+        references=references,
+        prediction_schema="faktencheck-core-legacy",
+        include_full_reference=True,
+    )
+    (document,) = default["documents"]
+    assert document["reference"] == {"taxa": [{"species_group": "plants"}]}
+    assert full["documents"] == [{**document, "reference": reference}]
+    (record,) = document["comparison"]["fields"]["taxa"]["items"]
+    assert record["fields"]["species_group"]["status"] == "correct"
+    assert record["fields"]["german_name"]["status"] == "ungraded"
+    (evidence,) = document["requests"][0]["evidence"]
+    assert evidence["prediction_path"] == ["taxa", 0, "german_name"]
+
+
+def test_full_reference_requires_references() -> None:
+    """Reject a request for the full reference when no dataset was supplied."""
+    with pytest.raises(ValueError, match="full reference requires"):
+        prepare_inspection({}, include_full_reference=True)
 
 
 def test_only_the_document_comparison_grades_evidence() -> None:

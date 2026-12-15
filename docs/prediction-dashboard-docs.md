@@ -18,8 +18,11 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 
 - **Source Markdown.** Embedded text takes precedence. If any row lacks text, supply `--texts` with `file_name` and `text` fields or the export stops. The exporter skips rows without matching text in the archive and writes no file if every row is skipped.
 - **Reference data.** To compare values, supply `--reference PATH`, `--reference-format FORMAT` and `--prediction-schema SCHEMA` together. The format determines [how the exporter reads the reference](#matching-documents).
+- **Keep the full reference.** By default, the file includes only [comparable reference fields](#selecting-comparable-fields). Add `--include-full-reference` to keep each document's complete record as loaded, including fields outside the comparison. Matching, grades and evidence links stay the same.
 - **Prediction schema.** Use the [class name](/src/kibad_llm/schema/types.py) before `.model_json_schema` in the run's schema configuration. For a multi-pass run, choose the class covering all passes.
 - **Record matching.** Optionally add `--record-identities JSON` to [choose which fields identify corresponding records](#customizing-record-matching) in a comparison.
+
+Choose whether to include the full reference **before rating**. Ratings identify the inspection file by its SHA-256 digest. If adding fields changes the file, the dashboard cannot load the original ratings against it.
 
 This example compares an Environment extraction with the full Faktencheck database export.
 
@@ -135,7 +138,7 @@ The exporter joins predictions and source text by exact filename. For the refere
 
 ### Selecting comparable fields
 
-Only fields requested by the prediction schema **and** covered by the reference dataset count for pairing and grading. Other prediction fields remain **Ungraded** and retain their evidence. Other reference fields are omitted. For example, an Environment run can compare `climate` without reporting missing taxa.
+Only fields requested by the prediction schema **and** covered by the reference dataset count for pairing and grading. Other prediction fields remain **Ungraded** and retain their evidence. For example, an Environment run can compare `climate` without reporting missing taxa, even when the file includes the full reference.
 
 - **Prediction schema.** The exporter includes fields from every allowed record variant, even those absent from the predictions. Legacy Core covers `habitat`, `biodiversity_level`, `taxa` (scientific name, German name, species group) and `ecosystem_type` (category and term).
 - **Faktencheck.** A field counts as covered if its full path occurs in any retained row, even with a `null` value. The corrected Core reference covers `taxa.species_group` but omits both names, so taxa pair by species group and predicted names remain ungraded.

@@ -79,6 +79,11 @@ def main() -> None:
         "--reference-format", choices=REFERENCE_FORMATS, help="Reference dataset format"
     )
     parser.add_argument(
+        "--include-full-reference",
+        action="store_true",
+        help="Save all loaded reference fields without changing matching or grading",
+    )
+    parser.add_argument(
         "--prediction-schema",
         type=_prediction_schema,
         metavar="SCHEMA",
@@ -103,6 +108,8 @@ def main() -> None:
         parser.error(
             "--record-identities requires --reference, --reference-format and --prediction-schema"
         )
+    if args.include_full_reference and args.reference is None:
+        parser.error("--include-full-reference requires --reference")
     inputs = (args.predictions, args.texts, args.reference)
     if any(path is not None and args.output.resolve() == path.resolve() for path in inputs):
         parser.error("--output must be separate from the input files")
@@ -125,6 +132,7 @@ def main() -> None:
             references,
             prediction_schema=args.prediction_schema,
             record_identities=args.record_identities,
+            include_full_reference=args.include_full_reference,
         )
         skipped = inspection["skipped"]
         if skipped:
