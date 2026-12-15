@@ -58,13 +58,14 @@ Overlapping quotes have a double underline, with stripes for four or more distin
 
 Each status tells you whether a value occurs in the final prediction, the reference or both. A value can be marked **Missing reference** even when its quote appears in the source. See [How predictions and references are compared](#how-predictions-and-references-are-compared) for the matching rules and an example.
 
-In **Prediction review**, use the status buttons to filter values. The buttons and their values share the same border styles.
+In **Prediction review**, **All** shows the full prediction and the comparable reference values. The other buttons show only values with the selected status.
 
 - **Correct** values appear in both the prediction and the reference and have solid borders.
 - **Missing prediction** values appear only in the reference and have dashed borders.
 - **Missing reference** values appear only in the prediction and have dotted borders.
+- **Ungraded** predictions have no comparison border. This filter appears when a document contains both graded values and non-null ungraded predictions. You can still follow their evidence and rate them manually.
 
-With **Show tooltips** enabled, hover or focus a bordered value to see its status. When a document has no reference, its values are ungraded.
+With **Show tooltips** enabled, hover or focus a value to see its status. When a document has no reference, all its predictions are ungraded and the filters stay hidden.
 
 ### Inspect saved request details
 

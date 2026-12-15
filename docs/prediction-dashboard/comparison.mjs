@@ -58,7 +58,10 @@ export function createPredictionLookup(comparison, fileName = "the comparison") 
  * @returns {Object | undefined} Filtered subtree, if it contains a matching leaf.
  */
 export function filterComparison(node, status) {
-  if (node.kind === "leaf") return node.status === status ? node : undefined;
+  if (node.kind === "leaf") {
+    if (status === "ungraded" && !isPredictedValue(node)) return undefined;
+    return node.status === status ? node : undefined;
+  }
   if (node.kind === "object") {
     const fields = Object.entries(node.fields).flatMap(([key, child]) => {
       const match = filterComparison(child, status);

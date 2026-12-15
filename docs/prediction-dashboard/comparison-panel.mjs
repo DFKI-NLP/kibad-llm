@@ -1,8 +1,14 @@
 /** Render the combined prediction and reference view. */
 
 import { createAssessmentControls } from "./assessment-controls.mjs";
-import { comparisonStatuses, filterComparison, isPredictedValue } from "./comparison.mjs";
+import { comparisonChildren, comparisonStatuses, filterComparison, isPredictedValue } from "./comparison.mjs";
 import { revealJumpTarget } from "./navigation.mjs";
+
+/** Check the full tree without creating a filtered copy. */
+function hasLeaf(node, matches) {
+  if (node.kind === "leaf") return matches(node);
+  return comparisonChildren(node).some((child) => hasLeaf(child, matches));
+}
 
 /**
  * Render a leaf as a button when it belongs to the saved prediction.
@@ -97,12 +103,14 @@ function appendComparison(container, node, linkPrediction, ratings, name = "Pred
 export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSaveRating) {
   const filters = panel.querySelector(".comparison-filters");
   const filterButtons = filters.querySelectorAll("button");
+  const ungradedFilter = panel.querySelector('[data-comparison-filter="ungraded"]');
   const unavailable = panel.querySelector("#comparison-unavailable");
   const hint = panel.querySelector("#comparison-hint");
   const output = panel.querySelector("#comparison-result");
   const targets = new Map();
   let evidenceColors;
   let comparison;
+  let hasReference;
   let selected;
   let assessment;
   let ratingControls;
@@ -154,6 +162,12 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
       appendComparison(content, view, (button, leaf) => {
         const target = { button, leaf };
         targets.set(leaf, target);
+        if (leaf.status === "ungraded") {
+          button.dataset.tooltip = hasReference
+            ? "Ungraded · Only fields shared by the prediction schema and reference dataset are compared."
+            : "Ungraded · No reference is available for this document.";
+          button.setAttribute("aria-description", button.dataset.tooltip);
+        }
         if (leaf === selected?.leaf) {
           selected = target;
           button.setAttribute("aria-current", "true");
@@ -184,9 +198,12 @@ export function createComparisonPanel(panel, onSelectValue, refreshTooltip, onSa
     assessment = ratings;
     evidenceColors = colorsByLeaf;
     selected = undefined;
-    const hasReference = documentData.reference !== null;
+    hasReference = documentData.reference !== null;
     filters.hidden = !hasReference;
     unavailable.hidden = hasReference;
+    ungradedFilter.hidden = !hasReference ||
+      !hasLeaf(comparison, (leaf) => leaf.status === "ungraded" && isPredictedValue(leaf)) ||
+      !hasLeaf(comparison, (leaf) => leaf.status !== "ungraded");
     showFilter("all");
   }
 

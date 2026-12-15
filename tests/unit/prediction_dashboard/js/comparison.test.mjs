@@ -49,7 +49,7 @@ test("keeps the surviving side of a conflict and removes unrelated fields", () =
   assert.strictEqual(reference.fields.trend, stable);
 });
 
-/** Render the panel with a working Correct filter and clickable rating buttons. */
+/** Render the panel with working comparison filters and clickable rating buttons. */
 function setupComparisonPanel(t) {
   const element = () => ({
     children: [],
@@ -66,16 +66,54 @@ function setupComparisonPanel(t) {
   t.after(() => { delete globalThis.document; });
 
   const output = element();
-  const correct = element();
-  correct.dataset.comparisonFilter = "correct";
+  const [all, correct, ungraded] = ["all", "correct", "ungraded"].map((status) => {
+    const button = element();
+    button.dataset.comparisonFilter = status;
+    return button;
+  });
+  const filters = { querySelectorAll: () => [all, correct, ungraded] };
   const elements = {
     "#comparison-result": output,
-    ".comparison-filters": { querySelectorAll: () => [correct] },
+    ".comparison-filters": filters,
+    '[data-comparison-filter="ungraded"]': ungraded,
   };
   const panel = { querySelector: (selector) => elements[selector] ?? element() };
   const comparisonPanel = createComparisonPanel(panel, () => {}, () => {}, () => {});
-  return { comparisonPanel, output, correct };
+  return { comparisonPanel, output, filters, all, correct, ungraded };
 }
+
+test("shows Ungraded only for mixed comparisons and keeps nulls out of that filter", (t) => {
+  const { comparisonPanel, output, filters, all, correct, ungraded } = setupComparisonPanel(t);
+  const group = { kind: "leaf", value: "plants", status: "correct", prediction_path: ["group"], reference_path: ["group"] };
+  const name = { kind: "leaf", value: "fern", status: "ungraded", prediction_path: ["name"] };
+  const empty = { kind: "leaf", value: null, status: "ungraded", prediction_path: ["empty"] };
+  const render = (fields, reference = { group: "plants" }) =>
+    comparisonPanel.render({ comparison: { kind: "object", fields }, reference }, new Map());
+  const values = () => output.children.filter((child) => child.type === "button");
+
+  render({ group, name, empty });
+  assert.equal(ungraded.hidden, false);
+  assert.deepEqual(values().map((button) => button.textContent), ['"plants"', '"fern"']);
+  ungraded.click();
+  const [button] = values();
+  assert.equal(button.textContent, '"fern"');
+  assert.equal(button.dataset.comparisonStatus, undefined);
+  assert.match(button.dataset.tooltip, /Ungraded.*schema.*reference/);
+  assert.equal(button["aria-description"], button.dataset.tooltip);
+  assert.ok(!output.children.some((child) => child.textContent === "null"));
+  correct.click();
+  assert.deepEqual(values().map((entry) => entry.textContent), ['"plants"']);
+  all.click();
+  assert.equal(values().length, 2);
+
+  render({ group, empty });
+  assert.equal(ungraded.hidden, true);
+  render({ name }, {});
+  assert.equal(ungraded.hidden, true);
+  render({ name }, null);
+  assert.equal(filters.hidden, true);
+  assert.match(values()[0].dataset.tooltip, /No reference/);
+});
 
 test("rating and clearing a filtered collection only changes its visible values", (t) => {
   const { comparisonPanel, output, correct } = setupComparisonPanel(t);
