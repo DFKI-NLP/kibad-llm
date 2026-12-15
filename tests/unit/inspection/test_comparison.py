@@ -169,6 +169,33 @@ def test_record_identity_override_applies_only_to_the_named_list(identities) -> 
     assert len(default["fields"]["taxa"]["items"]) == 2
 
 
+def test_composite_identity_makes_the_fallback_unique() -> None:
+    """Pair by category and term before matching the remaining ambiguous term."""
+    prediction = {
+        "ecosystem_service": [
+            {"category": "A", "term": "water", "details": "first"},
+            {"category": "B", "term": "water", "details": "second"},
+        ]
+    }
+    reference = {
+        "ecosystem_service": [
+            {"category": "C", "term": "water"},
+            {"category": "A", "term": "water", "details": "other"},
+        ]
+    }
+    view = build_comparison(
+        prediction,
+        reference,
+        record_identities={"ecosystem_service": (("category", "term"), ("term",))},
+    )
+    assert view is not None
+    first, second = view["fields"]["ecosystem_service"]["items"]
+    assert first["fields"]["category"]["status"] == "correct"
+    assert first["fields"]["term"]["reference_path"] == ["ecosystem_service", 1, "term"]
+    assert second["fields"]["term"]["reference_path"] == ["ecosystem_service", 0, "term"]
+    assert second["fields"]["category"]["kind"] == "alternatives"
+
+
 def test_empty_lists_do_not_identify_records() -> None:
     """An empty species list cannot identify a relationship with a different effect."""
     view = build_comparison(

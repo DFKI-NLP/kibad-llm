@@ -310,25 +310,18 @@ def test_record_identities_require_comparison_inputs(monkeypatch, capsys) -> Non
     assert "--record-identities requires --reference" in capsys.readouterr().err
 
 
-def test_cli_tries_composite_identities_before_fallbacks(tmp_path, monkeypatch) -> None:
-    """A composite match can make a previously ambiguous term unique on both sides."""
+def test_cli_pairs_records_by_an_explicit_identity(tmp_path, monkeypatch) -> None:
+    """Services with different categories only pair when the CLI passes the term override."""
     predictions = tmp_path / "predictions.jsonl"
     reference = tmp_path / "reference.jsonl"
     output = tmp_path / "inspection.json"
-    services = [
-        {"category": "A", "term": "water", "details": "first"},
-        {"category": "B", "term": "water", "details": "second"},
-    ]
-    row = {
-        "file_name": "sample.pdf",
-        "text": "source",
-        "structured": {"ecosystem_service": services},
-        "structured_with_metadata": {},
-    }
-    predictions.write_text(json.dumps(row), encoding="utf-8")
+    predictions.write_text(
+        '{"file_name":"sample.pdf","text":"water","structured_with_metadata":{},'
+        '"structured":{"ecosystem_service":[{"category":"A","term":"water"}]}}',
+        encoding="utf-8",
+    )
     reference.write_text(
-        '{"zotitem_ptr_id":"sample","ecosystem_service":['
-        '{"category":"C","term":"water"},{"category":"A","term":"water","details":"other"}]}',
+        '{"zotitem_ptr_id":"sample","ecosystem_service":[{"category":"B","term":"water"}]}',
         encoding="utf-8",
     )
     args = [
@@ -341,18 +334,15 @@ def test_cli_tries_composite_identities_before_fallbacks(tmp_path, monkeypatch) 
         "--prediction-schema",
         "EcosystemStudyFeaturesAll",
         "--record-identities",
-        '{"ecosystem_service":[["category","term"],["term"]]}',
+        '{"ecosystem_service":[["term"]]}',
         "--output",
         str(output),
     ]
     monkeypatch.setattr(sys, "argv", args)
     main()
     document = json.loads(output.read_text(encoding="utf-8"))["documents"][0]
-    first, second = document["comparison"]["fields"]["ecosystem_service"]["items"]
-    assert first["fields"]["category"]["status"] == "correct"
-    assert first["fields"]["term"]["reference_path"] == ["ecosystem_service", 1, "term"]
-    assert second["fields"]["term"]["reference_path"] == ["ecosystem_service", 0, "term"]
-    assert second["fields"]["category"]["kind"] == "alternatives"
+    (service,) = document["comparison"]["fields"]["ecosystem_service"]["items"]
+    assert service["fields"]["term"]["status"] == "correct"
 
 
 @pytest.mark.parametrize(
@@ -379,58 +369,34 @@ def test_validate_explicit_identities_against_schema_and_reference(overrides, er
         )
 
 
-def test_cli_compares_only_annotated_fields_and_keeps_ungraded_evidence(
-    tmp_path, monkeypatch
-) -> None:
-    """Align partial references by covered fields without losing evidence or indices.
-
-    Args:
-        tmp_path: Temporary directory for the inputs and exported document.
-        monkeypatch: Fixture for setting the CLI arguments.
-    """
-    predictions = tmp_path / "predictions.jsonl"
-    reference = tmp_path / "reference.jsonl"
-    output = tmp_path / "inspection.json"
+def test_compares_only_annotated_fields_and_keeps_ungraded_evidence() -> None:
+    """Align partial references by covered fields without losing evidence or indices."""
+    references = References(
+        {"sample": {"taxa": [{"species_group": "birds"}, {"species_group": "plants"}]}},
+        fields={"taxa": {"species_group": {}}, "habitat": {}},
+    )
     taxa = [
         {"species_group": "plants", "german_name": "Eiche"},
         {"species_group": "birds", "german_name": "Amsel"},
     ]
     row = {
-        "file_name": "sample.pdf",
         "text": "Eiche",
         "structured": {"taxa": taxa, "habitat": ["forest"]},
-        "structured_with_metadata_list": [
-            {
-                "taxa": [
-                    {
-                        "species_group": "plants",
-                        "german_name": {"content": "Eiche", "evidence_anchor": "Eiche"},
-                    }
-                ]
-            }
-        ],
+        "structured_with_metadata": {
+            "taxa": [
+                {
+                    "species_group": "plants",
+                    "german_name": {"content": "Eiche", "evidence_anchor": "Eiche"},
+                }
+            ]
+        },
     }
-    predictions.write_text(json.dumps(row), encoding="utf-8")
-    reference.write_text(
-        '{"zotitem_ptr_id":"sample","taxa":[{"species_group":"birds"},{"species_group":"plants"}]}\n'
-        '{"zotitem_ptr_id":"other","habitat":null}\n',
-        encoding="utf-8",
+    result = prepare_inspection(
+        {"sample.pdf": row},
+        references=references,
+        prediction_schema="EcosystemStudyFeaturesCoreFields",
     )
-    args = [
-        "inspection",
-        str(predictions),
-        "--reference",
-        str(reference),
-        "--reference-format",
-        "faktencheck",
-        "--prediction-schema",
-        "EcosystemStudyFeaturesCoreFields",
-        "--output",
-        str(output),
-    ]
-    monkeypatch.setattr(sys, "argv", args)
-    main()
-    document = json.loads(output.read_text(encoding="utf-8"))["documents"][0]
+    (document,) = result["documents"]
     assert document["prediction"] == row["structured"]
     fields = document["comparison"]["fields"]
     # An absent annotation in one row differs from an entirely unannotated field.
