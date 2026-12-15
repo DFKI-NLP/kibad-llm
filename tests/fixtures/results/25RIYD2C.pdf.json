@@ -2,81 +2,72 @@
     "file_name": "25RIYD2C.pdf",
     "character_start": 0,
     "character_end": 9270,
-    "response_content": "{\n  \"habitat\": [\n    {\n      \"content\": \"Wald\",\n      \"evidence_anchor\": \"Wiesen, Moore und Wälder\"\n    },\n    {\n      \"content\": \"Agrar- und Offenland\",\n      \"evidence_anchor\": \"Wiesen, Moore und Wälder\"\n    },\n    {\n      \"content\": \"Boden\",\n      \"evidence_anchor\": \"Wiesen, Moore und Wälder\"\n    }\n  ],\n  \"taxa\": [\n    {\n      \"species_group\": {\n        \"content\": \"Andere\",\n        \"evidence_anchor\": \"Mehr als 1.200 seltene und gefährdete Pflanzen und Tiere\"\n      }\n    }\n  ],\n  \"biodiversity_level\": [\n    {\n      \"content\": \"Artenvielfalt\",\n      \"evidence_anchor\": \"Leuchtturmprojekt zur Erhaltung der biologischen Vielfalt in Deutschland benannt\"\n    }\n  ],\n  \"ecosystem_type\": []\n}",
+    "response_content": "{\n  \"habitat\": [\n    {\n      \"content\": \"Agrar- und Offenland\",\n      \"evidence_anchor\": \"\\\"Wiesen, Moore und Wälder\\\"\"\n    },\n    {\n      \"content\": \"Wald\",\n      \"evidence_anchor\": \"\\\"Wiesen, Moore und Wälder\\\"\"\n    }\n  ],\n  \"taxa\": [],\n  \"biodiversity_level\": [\n    {\n      \"content\": \"Artenvielfalt\",\n      \"evidence_anchor\": \"\\\"Leuchtturmprojekt zur Erhaltung der biologischen Vielfalt\\\"\"\n    }\n  ],\n  \"ecosystem_type\": [\n    {\n      \"category\": {\n        \"content\": \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\",\n        \"evidence_anchor\": \"\\\"Grenzstreifen wurde zum Refugium für mehr als 1.200 seltene und gefährdete Pflanzen und Tiere\\\"\"\n      }\n    }\n  ]\n}",
     "structured": {
         "biodiversity_level": [
             "Artenvielfalt"
         ],
-        "ecosystem_type": [],
-        "habitat": [
-            "Wald",
-            "Agrar- und Offenland",
-            "Boden"
-        ],
-        "taxa": [
+        "ecosystem_type": [
             {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": "Andere"
+                "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+                "term": null
             }
-        ]
+        ],
+        "habitat": [
+            "Agrar- und Offenland",
+            "Wald"
+        ],
+        "taxa": []
     },
     "structured_with_metadata": {
         "biodiversity_level": [
             {
                 "content": "Artenvielfalt",
-                "evidence_anchor": "Leuchtturmprojekt zur Erhaltung der biologischen Vielfalt in Deutschland benannt",
+                "evidence_anchor": "\"Leuchtturmprojekt zur Erhaltung der biologischen Vielfalt\"",
                 "evidence_num_matches": 1,
-                "first_evidence_end": 2904,
-                "first_evidence_snippet": "\"Nationalen Meilensteine am laufenden\nBand Strategie zur Biologischen Vielfalt\" als Leuchtturmprojekt zur Erhaltung der\nbiologischen Vielfalt in Deutschland benannt.\n\n\n\n» 29. Juli 2009: Bei der Novellierung des Bundesnaturschutzgesetztes wird",
-                "first_evidence_start": 2824
+                "first_evidence_end": 2881.0,
+                "first_evidence_snippet": "\"Nationalen Meilensteine am laufenden\nBand Strategie zur Biologischen Vielfalt\" als Leuchtturmprojekt zur Erhaltung der\nbiologischen Vielfalt in Deutschland benannt.\n\n\n\n» 29. Juli 2009: Bei der Novellierung",
+                "first_evidence_start": 2824.0
             }
         ],
-        "ecosystem_type": [],
+        "ecosystem_type": [
+            {
+                "category": {
+                    "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+                    "evidence_anchor": "\"Grenzstreifen wurde zum Refugium für mehr als 1.200 seltene und gefährdete Pflanzen und Tiere\"",
+                    "evidence_num_matches": 1,
+                    "first_evidence_end": 6470,
+                    "first_evidence_snippet": "streng bewacht. Gleichzeitig gab sie der Natur\neine Atempause: Der Grenzstreifen wurde zum Refugium für mehr als 1.200 seltene und\ngefährdete Pflanzen und Tiere. Der BUND hat seit dem Fall der Mauer hier eines",
+                    "first_evidence_start": 6377
+                },
+                "term": null
+            }
+        ],
         "habitat": [
             {
-                "content": "Wald",
-                "evidence_anchor": "Wiesen, Moore und Wälder",
-                "evidence_num_matches": 1,
-                "first_evidence_end": 5563.0,
-                "first_evidence_snippet": "**So wirkt Ihre Hilfe am Grünen Band**\n\n\nOhne Schutz verschwinden Wiesen, Moore und Wälder, verdrängt von Beton und\nMonokulturen. Ihre Spende rettet sie. Beispiele,",
-                "first_evidence_start": 5539.0
-            },
-            {
                 "content": "Agrar- und Offenland",
-                "evidence_anchor": "Wiesen, Moore und Wälder",
+                "evidence_anchor": "\"Wiesen, Moore und Wälder\"",
                 "evidence_num_matches": 1,
-                "first_evidence_end": 5563.0,
+                "first_evidence_end": 5563,
                 "first_evidence_snippet": "**So wirkt Ihre Hilfe am Grünen Band**\n\n\nOhne Schutz verschwinden Wiesen, Moore und Wälder, verdrängt von Beton und\nMonokulturen. Ihre Spende rettet sie. Beispiele,",
-                "first_evidence_start": 5539.0
+                "first_evidence_start": 5539
             },
             {
-                "content": "Boden",
-                "evidence_anchor": "Wiesen, Moore und Wälder",
+                "content": "Wald",
+                "evidence_anchor": "\"Wiesen, Moore und Wälder\"",
                 "evidence_num_matches": 1,
-                "first_evidence_end": 5563.0,
+                "first_evidence_end": 5563,
                 "first_evidence_snippet": "**So wirkt Ihre Hilfe am Grünen Band**\n\n\nOhne Schutz verschwinden Wiesen, Moore und Wälder, verdrängt von Beton und\nMonokulturen. Ihre Spende rettet sie. Beispiele,",
-                "first_evidence_start": 5539.0
+                "first_evidence_start": 5539
             }
         ],
-        "taxa": [
-            {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": {
-                    "content": "Andere",
-                    "evidence_anchor": "Mehr als 1.200 seltene und gefährdete Pflanzen und Tiere",
-                    "evidence_num_matches": 0,
-                    "first_evidence_end": null,
-                    "first_evidence_snippet": null,
-                    "first_evidence_start": null
-                }
-            }
-        ]
+        "taxa": []
     },
-    "reasoning_content": "We need to extract info about biodiversity study; but this markdown is about chronicle of \"Grünes Band Deutschland\" and mentions habitats etc. The schema: habitat, taxa, biodiversity_level, ecosystem_type. Need to provide JSON with only those fields present. The text refers to \"Grünes Band\" as a protected area, mentions habitats: \"Wiesen, Moore, Wälder\" and natural refugial area for species. ergo habitat up to list of habitats: Wiesen, Moore, Wälder. Those are among allowed values: \"Urbane Räume\" (?), \"Boden\", \"Wald\" etc. Allowed for habitat: Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald. \"Wiesen\" not in list. \"Moore\" not. \"Wald\" available. But we could use \"Wald\" for forest, \"Boden\" maybe for ground? \"Agrar- und Offenland\" maybe for meadows. The rule: content values must be among those allowed. We must choose valid ones.\n\nThe document says \"Wiesen, Moore und Wälder\". The allowed: \"Boden\" might refer to soils. Might be used for \"Moore\" but not exactly. Hard to map.\n\nFor taxa: mentions \"mehr als 1.200 seltene und gefährdete Pflanzen und Tiere\" but no specific species names. So taxa list may be empty? Should include species or groups. We need smallest possible. Since no specific names, we might consider 'Pflanzen und Tiere' not a group allowed. Allowed groups: Amphibien und Reptilien; Andere; Andere Pflanzen; Andere Wirbellose; Archaeen; Bakterien; Fische; Flechten; Gefäßpflanzen; Insekten; Moose; Pilze; Protisten; Protozoen; Säugetiere; Vögel.\n\nWe can pick 'Andere Pflanzen' and 'Andere Tiere', but 'Andere' category for plants and animals? There is 'Andere Pflanzen' but not 'Andere Tiere' group. We can choose 'Andere' maybe includes all other taxa. But schema expects species_group content to be one of allowed values. Allowed list includes 'Andere' distinct from 'Andere Pflanzen' etc. So we can set species_group as 'Andere'. That covers unspecified species.\n\nOption: content: 'Andere' evidence: quote \"mehr als 1.200 seltene und gefährdete Pflanzen und Tiere\".\n\nBut species_group cannot combine with scientific_name, so we may just use generic.\n\nThus taxa list will have one object with species_group and evidence.\n\nBiodiversity_level: maybe \"Artenvielfalt\"? The text refers to protecting biodiversity of area; no mention of other levels.\n\nEcosystem_type: The text references no specific ecosystem types categories. So maybe empty.\n\nWe must produce JSON with valid structure. We can omit empty arrays? The schema expects arrays for habitat etc. We can provide arrays with entries.\n\nLet's create JSON:\n\n{\n \"habitat\": [ ... ],\n \"taxa\": [ ... ],\n \"biodiversity_level\": [ ... ],\n \"ecosystem_type\": [ ... ]\n}\n\nIf some are empty we set empty array.\n\nNow selecting habitats.\n\nPossible combination: Use \"Wald\" for forest, \"Boden\" maybe for moors? \"Agrar- und Offenland\" for meadows.\n\nWe can create three habitat objects:\n\n- Wald\n- Bauern- und Offenland? Actually it's \"Agrar- und Offenland\"\n- Boden\n\nEvidence: quote \"Wiesen, Moore und Wälder\" maybe for Wiesen=Agrar- und Offenland, Moore=Boden? Actually moores are wetlands on soil. Could use Boden.\n\nThus we provide three.\n\nFor each, evidence_anchor string.\n\nTaxa: one with species_group \"Andere\".\n\nEvidence anchor: \"mehr als 1.200 seltene und gefährdete Pflanzen und Tiere\".\n\nBiodiversity_level maybe not mentioned; but we can include \"Artenvielfalt\" with evidence: \"Erhaltung der biologischen Vielfalt\". Quote: \"Erhaltung der biologischen Vielfalt in Deutschland benannt\". The text: \"Bemann ... als Leuchtturmprojekt zur Erhaltung der biologischen Vielfalt in Deutschland benannt.\" So use \"Artenvielfalt\" evidence.\n\nEcosystem_type: none; set empty array.\n\nNow produce JSON.",
+    "reasoning_content": "We need to extract info per schema: habitats, taxa, biodiversity_level, ecosystem_type. The text describes the Grüne Band (green band) as a land strip along former inner German border. It mentions that the area hosts more than 1200 rare and endangered plants and animals. Habitats: Wiesen (meadows), Moore (moors), Wälder (forests). Also \"Flächen\" along border, likely farmland ergo \"Agrar- und Offenland\"? But unknown. We should see: \"Vor dem Schutz verteigen Wiesen, Moore und Wälder\" mentions that without protection these habitats vanish. So habitats: Wiesen (meadows), Moore (moors), Wälder (forests). According to allowed content values, must use exactly those names: 'Innengewässer und Auen'? No. 'Agrar- und Offenland', 'Binnengewässer und Auen', 'Boden', 'Küsten und Küstengewässer', 'Urbane Räume', 'Wald'. There's no 'Wiesen' or 'Moore' as values, so we must choose one of the allowed ones. The area comprises meadows and moors within forest? The allowed: 'Wald' for forest. No 'Moore' or 'Wiesen'. 'Agrar- und Offenland' maybe for farmland? But 'Wiesen' and 'Moore' are types of land use. Maybe best: classify as 'Agrar- und Offenland' for meadow, 'Wald' for forest. And 'Boden' possibly ground? Not needed. So habitat: [Agrar- und Offenland; Wald]. Provide evidence anchor each. Use quotes from text: \"Wiesen, Moore und Wälder\" is a phrase. So quote: \"Wiesen, Moore und Wälder\". For each we provide evidence, but each is from same quote, we can use same anchor.\n\nTaxa: mention \"1.200 seltene und gefährdete Pflanzen und Tiere\". No specific taxa names. So taxa empty. biodiversity_level: The concept of \"biologische Vielfalt\" is mentioned, but no specific metrics. We have \"artstrag\" but mention \"biologische Vielfalt\" so level \"Artenvielfalt\" or \"Funktionelle Diversität\"? Probably just \"Artenvielfalt\" as generic. Evidence: \"biologischen Vielfalt\" maybe. The phrase \"Leuchtturmprojekt zur Erhaltung der biologischen Vielfalt\" appears. So use that. Category 'Artenvielfalt', evidence anchor: \"biologischen Vielfalt\" (heavy quoting). Could also include \"biologische Vielfalt\". So one object.\n\nEcosystem_type: The literal \"Grüne Band\" land strip along border; text might classify as a \"Grenzstreifen\", but categories limited. This could be considered \"Biotope\" within \"I Biotoptypengruppen der Meere und Küsten\"? No. \"II Biotoptypengruppen der Binnengewässer\"? No. \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\"? Yes, maybe. So category: III... but term? Not listed: \"Tat\"? There's only terms for specific. 'Boden' improbable.\n\nBut given categories of ecosystem types: we can choose 'III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes'. Then term: maybe \"Feldgehölze, Gebüsche, Hecken und Gehölzkulturen\"? Not relevant. But maybe \"Feldgehölze\" not accurate. Actually I think it's 'Wa' product categories with nested terms. But we can not find exact term. But if no term, we can still provide category only (optionally term missing). Allowed term values include many, but not \"Grenzstreifen\". Maybe we could provide category 'III' and no term. Provide evidence anchor from \"Grenzstreifen\" phrase. maybe not.\n\nThe schema requires category field in each ecosystem_type entry, with content. I think we need at least one ecosystem_type object: category I Biotoptypengruppen der Meere und Küsten - no; II - no; III - yes. Also evidence anchor: the phrase \"Grenzstreifen\" appears? The text: \"Die innerdeutsche Grenze wurde ... ... ... Das Grenzstreifen wurde zum Refugium für mehr als 1.200 seltene ...\". So anchor: \"Grenzstreifen wurde zum Refugium ...\". Use that.\n\nAlso maybe 'Boden' is a habitat content for the entire area connecting to \"Boden\" not allowed? Category 'Boden' not allowed. Well.\n\nLet's produce JSON.\n\nFields:\n\nhabitat: array of objects each with content and evidence_anchor.\n\n- content: \"Agrar- und Offenland\", evidence_anchor: \"Wiesen, Moore und Wälder\" (quote) but must be exact sentence? We'll just take string: \"Wiesen, Moore und Wälder\" as anchor: The phrase that references the habitats. We'll use the same.\n\n- content: \"Wald\", anchor the same.\n\nWe may also add \"Boden\"? not allowed. So just those two.\n\nTaxa: empty array.\n\nbiodiversity_level: array with one object: content: \"Artenvielfalt\", anchor: \"biologischen Vielfalt\" phrase: \"Leuchtturmprojekt zur Erhaltung der biologischen Vielfalt\" from text. We'll use that.\n\necosystem_type: array with one object: category: content \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\", evidence_anchor: \"Grenzstreifen wurde zum Refugium\". Term probably omitted (since not a listed term). But must have term field if present but can be omitted? The description says 0..1 so we can omit. Same for description. Provide evidence_anchor.\n\nNow produce final JSON.",
     "messages": null,
     "messages_formatted": null,
     "errors": [],
-    "errors_long": []
+    "errors_long": [],
+    "backend_metadata": null,
+    "text_hash": "008ca6032715add19e6a0a2cd9ff3ba5c507082bbff3c0c9480ffec38edbe0cd"
 }

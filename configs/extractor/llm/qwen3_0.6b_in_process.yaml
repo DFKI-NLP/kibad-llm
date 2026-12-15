@@ -1,0 +1,36 @@
+# Tiny GPU model for fast development and iteration on low-VRAM NVIDIA GPUs (~4 GB is enough).
+# Output quality is NOT meaningful; this is for exercising the pipeline (chat template,
+# reasoning parsing, JSON-schema guided decoding) without the large production models.
+#
+# Qwen3-0.6B is a hybrid thinking model from the same family as qwen3_30b, so it uses the
+# same code paths (reasoning parser + structured outputs applied after the </think> block).
+# For slightly more sensible output at ~2x the VRAM/latency, swap in "Qwen/Qwen3-1.7B".
+#
+# Use with `extractor/llm=qwen3_0.6b_in_process`.
+
+_target_: kibad_llm.llms.VllmInProcess
+
+model: "Qwen/Qwen3-0.6B"
+
+# See https://docs.vllm.ai/en/v0.12.0/api/vllm/entrypoints/llm/ for details.
+vllm_kwargs:
+  tensor_parallel_size: 1
+  # Native context is 32K. Lower this (e.g. 8192) on very small GPUs.
+  max_model_len: 32768
+  reasoning_parser: "qwen3"
+  # Keep this low so the GPU stays usable for other things; raise it for more KV cache.
+  gpu_memory_utilization: 0.5
+  download_dir: ${oc.env:VLLM_DOWNLOAD_DIR,null}
+  seed: ${seed}
+
+# SamplingParams; see https://huggingface.co/Qwen/Qwen3-0.6B#best-practices
+temperature: 0.6
+top_p: 0.95
+top_k: 20
+# Tiny models can think in circles; cap generation so iterations stay fast.
+max_tokens: 4096
+
+# Thinking is on by default to match the production reasoning path. If the model never
+# closes its </think> block within max_tokens (no JSON output), disable thinking:
+# chat_template_kwargs:
+#   enable_thinking: false

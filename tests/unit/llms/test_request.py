@@ -1,6 +1,7 @@
 """Tests for prompt rendering and default request preparation."""
 
 from llama_index.core.base.llms.types import MessageRole
+from omegaconf import DictConfig, OmegaConf
 import pytest
 
 from kibad_llm.llms.base import prepare_request
@@ -79,6 +80,71 @@ def test_prepare_request_can_omit_schema_bindings(schema) -> None:
     assert request.current_messages == [
         SimpleChatMessage(role=MessageRole.USER, content="Source {schema} {schema_description}")
     ]
+
+
+def test_prepare_request_renders_modular_yaml_prompt() -> None:
+    """Render YAML fragments like their inline equivalents alongside built-in fields."""
+    modular_prompt = OmegaConf.create(
+        """
+        persona: You extract study findings.
+        task: |-
+          Give one supporting quote.
+          Preserve the original wording.
+        max_findings: 3
+        system_message: |-
+          {persona}
+          {task}
+          {schema_description}
+        user_message: |-
+          Maximum findings: {max_findings}
+          {document}
+        """
+    )
+    assert isinstance(modular_prompt, DictConfig)
+    inline_prompt = {
+        "system_message": (
+            "You extract study findings.\n"
+            "Give one supporting quote.\n"
+            "Preserve the original wording.\n"
+            "{schema_description}"
+        ),
+        "user_message": "Maximum findings: 3\n{document}",
+    }
+    document = "# Study\nThe observed habitat was a wetland."
+    schema = {"type": "object", "properties": {"habitat": {"type": "string"}}}
+
+    assert prepare_request(modular_prompt, document=document, schema=schema) == prepare_request(
+        inline_prompt, document=document, schema=schema
+    )
+
+
+def test_prepare_request_rejects_unused_template_settings() -> None:
+    """An escaped placeholder leaves its setting unused even when other fragments are bound."""
+    template = {
+        "system_message": "{instructions}",
+        "user_message": "{document}\n{{output_format}}",
+        "instructions": "Extract study findings.",
+        "output_format": "JSON",
+    }
+
+    with pytest.raises(
+        TypeError,
+        match=r"^Inline prompt_template contains unrecognized settings 'output_format'\.$",
+    ):
+        prepare_request(template, document="Source", schema=None)
+
+
+@pytest.mark.parametrize("field", ["document", "schema", "schema_description"])
+def test_prepare_request_rejects_duplicate_builtin_binding(field: str) -> None:
+    """Reject a fragment setting that uses a built-in inline field name."""
+    template = {
+        "system_message": f"Use {{{field}}}.",
+        "user_message": "{document}",
+        field: "Configured value",
+    }
+
+    with pytest.raises(ValueError, match=rf"\{{{field}\}}.*already bound"):
+        prepare_request(template, document="Source", schema={"type": "object"})
 
 
 def test_prepare_request_requires_a_template() -> None:

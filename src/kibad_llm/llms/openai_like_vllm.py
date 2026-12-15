@@ -29,22 +29,37 @@ class OpenAILikeVllm(LLM):
 
     Attributes:
         model: Underlying llama-index [`OpenAILike`][llama_index.llms.openai_like.OpenAILike].
+        default_extra_body: `extra_body` taken from the `additional_kwargs` passed at initialization.
+            It is merged into the `extra_body` of every request (request values take precedence).
 
     Methods:
         call_llm_chat_with_guided_decoding: Call an OpenAILike chat LLM with optional json schema for guided decoding.
         get_reasoning_from_chat_response: Extract reasoning from a chat response.
     """
 
-    def __init__(self, *args, **kwargs) -> None:
-        """Initialize the underlying OpenAILike client.
+    def __init__(
+        self,
+        *,
+        additional_kwargs: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Initialize the underlying OpenAILike client using keyword arguments only.
+
+        LlamaIndex gives `additional_kwargs` precedence over request options. Store the
+        configured `extra_body` separately so it can be merged with each request's
+        guided decoding schema.
 
         Args:
-            *args (Any): Forward everything to
-                [`OpenAILike`][llama_index.llms.openai_like.OpenAILike].
-            **kwargs (Any): Forward everything to
+            additional_kwargs: Default request options. All entries except `extra_body` are
+                forwarded to the client.
+            **kwargs: Other options passed to
                 [`OpenAILike`][llama_index.llms.openai_like.OpenAILike].
         """
-        self.model = OpenAILike(*args, **kwargs)
+        additional_kwargs = dict(additional_kwargs or {})
+        self.default_extra_body: dict[str, Any] = dict(
+            additional_kwargs.pop("extra_body", None) or {}
+        )
+        self.model = OpenAILike(additional_kwargs=additional_kwargs, **kwargs)
 
     def call_llm_chat_with_guided_decoding(
         self,
@@ -62,7 +77,8 @@ class OpenAILikeVllm(LLM):
                 by `response_format` or `extra_body["structured_outputs"]`. Pass by keyword.
 
         Keyword Args:
-            extra_body (dict): Optionally containing `structured_outputs`.
+            extra_body (dict): Optionally containing `structured_outputs`. Merged over
+                `default_extra_body`.
 
         Returns:
             [`ChatResponse`][llama_index.core.base.llms.types.ChatResponse] holding the model's
@@ -76,6 +92,11 @@ class OpenAILikeVllm(LLM):
             UserWarning: If the `request_kwargs` contain `structured_outputs` in the `extra_body`,
                 and a `json_schema` is supplied, warn that `json_schema` overwrites `structured_outputs`.
         """
+        if self.default_extra_body:
+            request_kwargs["extra_body"] = {
+                **self.default_extra_body,
+                **(request_kwargs.get("extra_body") or {}),
+            }
         if json_schema is not None:
             # vllm hosted models require json schema guided decoding via extra_body
             if "extra_body" not in request_kwargs:

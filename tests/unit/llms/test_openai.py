@@ -1,16 +1,40 @@
 import copy
 import json
+from unittest.mock import Mock
 
 from pydantic import BaseModel
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
-from kibad_llm.llms.openai import make_openai_strict_json_schema
+from kibad_llm.llms.openai import OpenAI, make_openai_strict_json_schema
 from tests.conftest import WRITE_FIXTURE_DATA
 from tests.unit.schema import (
     ALL_MODELS,
     camel_case_to_snake_case,
 )
+
+
+def test_init_rejects_positional_arguments(monkeypatch) -> None:
+    """Reject a positional model before constructing the LlamaIndex client."""
+    client = Mock()
+    monkeypatch.setattr("kibad_llm.llms.openai.OpenAIResponses", client)
+
+    with pytest.raises(TypeError, match="positional argument"):
+        OpenAI("gpt-5")  # type: ignore[call-arg]
+
+    client.assert_not_called()
+
+
+def test_init_forwards_keyword_arguments(monkeypatch) -> None:
+    """Pass all named options through to the underlying client."""
+    client = Mock()
+    monkeypatch.setattr("kibad_llm.llms.openai.OpenAIResponses", client)
+    options = {"model": "gpt-5", "timeout": 30, "reasoning_options": {"summary": "auto"}}
+
+    backend = OpenAI(**options)
+
+    client.assert_called_once_with(**options)
+    assert backend.model is client.return_value
 
 
 @pytest.mark.parametrize("model_cls", list(ALL_MODELS))

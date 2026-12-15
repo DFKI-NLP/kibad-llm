@@ -1,0 +1,5 @@
+# @package _global_
+
+defaults:
+  - override /dataset: predictions_only
+  - override /metric: prediction_usage

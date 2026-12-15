@@ -13,7 +13,6 @@ import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.llms.base import LLM
-from kibad_llm.schema.description import build_schema_description
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
 pytestmark = pytest.mark.usefixtures("llm_chat_replay")
@@ -226,10 +225,6 @@ def test_extractor_preserves_confidence_in_jsonl(
                 "enum": [1, 2, 3, 4, 5],
                 "description": confidence_description,
             }
-            expected_system_message = cfg.extractor.prompt_template.system_message.format(
-                schema_description=build_schema_description(json_schema)
-            )
-            assert messages[0].content == expected_system_message
             assert confidence_description in messages[0].content
             score = next(scores)
             wrapped = {
