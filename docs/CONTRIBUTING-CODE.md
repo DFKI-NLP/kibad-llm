@@ -43,8 +43,8 @@ Use the commands in [Local checks and CI commands](CONTRIBUTING.md#local-checks-
 
 ### JavaScript logic tests
 
-- Put browser-free eval-dashboard JavaScript logic tests under `tests/unit/eval_dashboard/js/`.
-- If you change files under `docs/eval-dashboard/assets/js/` or `tests/unit/eval_dashboard/js/`, run the relevant eval-dashboard JavaScript logic tests locally.
+- Put browser-free JavaScript tests under `tests/unit/eval_dashboard/js/` or `tests/unit/prediction_dashboard/js/` for the corresponding dashboard.
+- When changing either dashboard or its tests, run the relevant tests locally. `just node-test` runs both suites.
 
 ### Fixture regeneration
 

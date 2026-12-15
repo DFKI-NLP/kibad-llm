@@ -161,7 +161,7 @@ PRs need to pass CI/CD. This currently includes:
 
 - all pre-commit hooks,
 - all `"not slow"` Python tests, and
-- the browser-free eval-dashboard JavaScript logic tests run with Node.js.
+- the browser-free JavaScript tests for the Evaluation and Prediction dashboards.
 
 If you state in a PR, review, or commit message that a branch is "CI-ready", "passes local CI", or complies with this document's testing expectations, run the full local CI-equivalent command set from [Local checks and CI commands](#local-checks-and-ci-commands). Running only a changed-area subset of checks is useful for iteration, but is not enough for such a claim.
 
@@ -299,15 +299,15 @@ uv run --group cicd pytest
 just pytest
 ```
 
-To run the eval-dashboard JavaScript logic tests:
+To run both dashboards' JavaScript tests with Node.js:
 
 ```bash
-node --test tests/unit/eval_dashboard/js/*.test.mjs
+node --test tests/unit/eval_dashboard/js/*.test.mjs tests/unit/prediction_dashboard/js/*.test.mjs
 # or
 just node-test
 ```
 
-This requires a working Node.js installation. The dashboard runtime modules in `docs/eval-dashboard/assets/js/` are treated as ES modules via the colocated `package.json` file.
+CI uses Node.js 20. To run just the Prediction dashboard tests, see [Run the dashboard tests](CONTRIBUTING-PREDICTION-DASHBOARD.md#run-the-dashboard-tests).
 
 To run link checking on the docs:
 
@@ -328,7 +328,7 @@ Use this exact command set before claiming local CI readiness or `CONTRIBUTING.m
 uv run --group cicd prek run -a
 # the '-m "not slow"' bit is residue, to be cleaned up by a future polishing pr
 uv run --group cicd pytest -m "not slow"
-node --test tests/unit/eval_dashboard/js/*.test.mjs
+node --test tests/unit/eval_dashboard/js/*.test.mjs tests/unit/prediction_dashboard/js/*.test.mjs
 uv run --group cicd properdocs build
 lychee --config lychee.toml --root-dir ./site "site/**/*.html"
 # or run all of the above with just one line
