@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createComparisonPanel } from "../../../../docs/prediction-dashboard/comparison-panel.mjs";
 import { evidenceButtons } from "../../../../docs/prediction-dashboard/details.mjs";
 import {
   documentEvidence, evidenceForValue, groupEvidenceByQuote,
@@ -196,23 +195,7 @@ test("lists every matching occurrence in source order followed by unmatched anch
   assert.deepEqual(evidenceForValue(pond, evidence), []);
 });
 
-test("links duplicate records to their own quotes and restores All for a hidden target", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const [all, correct] = ["all", "correct"].map((comparisonFilter) => ({
-    dataset: { comparisonFilter },
-    setAttribute(name, value) { this[name] = value; },
-    getAttribute(name) { return this[name]; },
-    addEventListener(type, handler) { this[type] = handler; },
-  }));
-  /** Supply only the DOM operations used by the comparison panel and jump handler. */
-  const element = () => ({
-    dataset: {}, classList: { add() {} },
-    querySelector: element, querySelectorAll: () => [all, correct],
-    append() {}, replaceChildren() {}, contains() { return true; },
-    setAttribute() {}, removeAttribute() {}, addEventListener() {}, focus() {}, scrollIntoView() {},
-  });
-  globalThis.document = { createElement: element, createDocumentFragment: element };
-  t.after(() => { delete globalThis.document; });
+test("links duplicate records to their own quotes in both directions", () => {
   const prediction = { organism_trends: [{ Trend: "increase" }, { Trend: "increase" }] };
   const reference = { organism_trends: [{ Trend: "increase" }] };
   const paths = [0, 1].map((i) => ["organism_trends", i, "Trend"]);
@@ -234,17 +217,9 @@ test("links duplicate records to their own quotes and restores All for a hidden 
   const evidence = documentEvidence(doc);
   assert.deepEqual(evidence.map(({ predictionLeaf }) => predictionLeaf.status), ["correct", "missing-reference"]);
 
-  let selected;
-  const panel = createComparisonPanel(element(), (leaf) => { selected = leaf; }, () => {});
-  panel.render(doc, new Map());
-  correct.click();
-  assert.equal(correct.getAttribute("aria-pressed"), "true");
   for (const [i, item] of items.entries()) {
     const leaf = item.fields.Trend;
+    assert.strictEqual(evidence[i].predictionLeaf, leaf);
     assert.deepEqual(evidenceForValue(leaf, evidence).map(({ index }) => index), [i]);
-    assert.equal(panel.reveal(evidence[i].predictionLeaf), true);
-    assert.strictEqual(selected, leaf);
-    assert.equal(all.getAttribute("aria-pressed"), String(i === 1));
   }
-  t.mock.timers.tick(1700);
 });

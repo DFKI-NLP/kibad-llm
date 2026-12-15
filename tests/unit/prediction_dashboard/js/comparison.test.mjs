@@ -5,6 +5,7 @@ import test from "node:test";
 
 import { createComparisonPanel } from "../../../../docs/prediction-dashboard/comparison-panel.mjs";
 import { createPredictionLookup, filterComparison } from "../../../../docs/prediction-dashboard/comparison.mjs";
+import { documentEvidence } from "../../../../docs/prediction-dashboard/document.mjs";
 
 test("indexes only selectable prediction leaves, including predictions in disagreements", () => {
   const prediction = { kind: "leaf", value: false, prediction_path: ["present"], status: "missing-reference" };
@@ -49,18 +50,22 @@ test("keeps the surviving side of a conflict and removes unrelated fields", () =
   assert.strictEqual(reference.fields.trend, stable);
 });
 
-/** Render the panel with working comparison filters and clickable rating buttons. */
-function setupComparisonPanel(t) {
+/** Render the panel with working filters, value selection and rating buttons. */
+function setupComparisonPanel(t, onSelectValue = () => {}) {
   const element = () => ({
     children: [],
     classList: { add() {} },
     dataset: {},
     append(...children) { this.children.push(...children); },
     replaceChildren(fragment) { this.children = fragment.children; },
+    contains(child) { return this.children.includes(child); },
     setAttribute(name, value) { this[name] = value; },
     getAttribute(name) { return this[name]; },
+    removeAttribute(name) { delete this[name]; },
     toggleAttribute() {},
     addEventListener(type, handler) { this[type] = handler; },
+    focus() {},
+    scrollIntoView() {},
   });
   globalThis.document = { createElement: element, createDocumentFragment: element };
   t.after(() => { delete globalThis.document; });
@@ -78,18 +83,53 @@ function setupComparisonPanel(t) {
     '[data-comparison-filter="ungraded"]': ungraded,
   };
   const panel = { querySelector: (selector) => elements[selector] ?? element() };
-  const comparisonPanel = createComparisonPanel(panel, () => {}, () => {}, () => {});
-  return { comparisonPanel, output, filters, all, correct, ungraded };
+  const comparisonPanel = createComparisonPanel(panel, onSelectValue, () => {}, () => {});
+  const values = () => output.children.filter((child) => child.type === "button");
+  return { comparisonPanel, output, values, filters, all, correct, ungraded };
 }
 
+test("clears a hidden selection and restores All when following its quote", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let selected;
+  const { comparisonPanel, values, all, correct } = setupComparisonPanel(t, (leaf) => { selected = leaf; });
+  const first = {
+    kind: "leaf", value: "increase", prediction_path: ["trends", 0], reference_path: ["trends", 0], status: "correct",
+  };
+  const second = { kind: "leaf", value: "increase", prediction_path: ["trends", 1], status: "missing-reference" };
+  const comparison = { kind: "object", fields: { trends: { kind: "array", items: [first, second] } } };
+  const doc = { comparison, reference: { trends: ["increase"] }, requests: [{
+    start: 0, extraction: { trends: ["increase", "increase"] }, evidence: [
+      { extraction_path: ["trends", 0], prediction_path: ["trends", 0], anchor: "grew", spans: [[0, 4]] },
+      { extraction_path: ["trends", 1], prediction_path: ["trends", 1], anchor: "rose", spans: [[9, 13]] },
+    ],
+  }] };
+  const [grew, rose] = documentEvidence(doc);
+  comparisonPanel.render(doc, new Map());
+
+  values()[1].click();
+  assert.strictEqual(selected, second);
+  correct.click();
+  assert.equal(correct.getAttribute("aria-pressed"), "true");
+  assert.equal(values().length, 1);
+  assert.equal(selected, undefined);
+
+  assert.equal(comparisonPanel.reveal(grew.predictionLeaf), true);
+  assert.strictEqual(selected, first);
+  assert.equal(all.getAttribute("aria-pressed"), "false");
+  assert.equal(comparisonPanel.reveal(rose.predictionLeaf), true);
+  assert.strictEqual(selected, second);
+  assert.equal(all.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(values().map((button) => button.getAttribute("aria-current")), [undefined, "true"]);
+  t.mock.timers.tick(1700);
+});
+
 test("shows Ungraded only for mixed comparisons and keeps nulls out of that filter", (t) => {
-  const { comparisonPanel, output, filters, all, correct, ungraded } = setupComparisonPanel(t);
+  const { comparisonPanel, output, values, filters, all, correct, ungraded } = setupComparisonPanel(t);
   const group = { kind: "leaf", value: "plants", status: "correct", prediction_path: ["group"], reference_path: ["group"] };
   const name = { kind: "leaf", value: "fern", status: "ungraded", prediction_path: ["name"] };
   const empty = { kind: "leaf", value: null, status: "ungraded", prediction_path: ["empty"] };
   const render = (fields, reference = { group: "plants" }) =>
     comparisonPanel.render({ comparison: { kind: "object", fields }, reference }, new Map());
-  const values = () => output.children.filter((child) => child.type === "button");
 
   render({ group, name, empty });
   assert.equal(ungraded.hidden, false);
