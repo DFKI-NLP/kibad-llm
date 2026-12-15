@@ -15,9 +15,9 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
   --output inspection.json
 ```
 
-- **Source Markdown.** Omit `--texts` if the predictions already contain the source Markdown. Otherwise, supply a JSONL archive with `file_name` and `text` fields. The exporter looks up missing source text by filename and lists predictions without usable source text as skipped.
+- **Source Markdown.** Embedded text takes precedence. If any row lacks text, supply `--texts` with `file_name` and `text` fields or the export stops. The exporter skips rows without matching text in the archive and writes no file if every row is skipped.
 - **Reference data.** To compare values, supply `--reference PATH`, `--reference-format FORMAT` and `--prediction-schema SCHEMA` together. The format determines [how the exporter reads the reference](#matching-documents).
-- **Prediction schema.** Use the exact class name from [`kibad_llm.schema.types`](/src/kibad_llm/schema/types.py) for the final document prediction. For example, if the run's `_target_` is `kibad_llm.schema.types.EcosystemStudyFeaturesEnvironment.model_json_schema`, pass `EcosystemStudyFeaturesEnvironment`. For a multi-pass run, choose the class covering all passes.
+- **Prediction schema.** Use the [class name](/src/kibad_llm/schema/types.py) before `.model_json_schema` in the run's schema configuration. For a multi-pass run, choose the class covering all passes.
 - **Record matching.** Optionally add `--record-identities JSON` to [choose which fields identify corresponding records](#customizing-record-matching) in a comparison.
 
 This example compares an Environment extraction with the full Faktencheck database export.
@@ -31,7 +31,7 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
   --output inspection.json
 ```
 
-The exporter uses the class definition in your current checkout. For Core runs before the addition of `ecosystem_type.description` (including 034 and 035), use `faktencheck-core-legacy` to preserve the original fields.
+The exporter uses the schema in your current checkout. For Core runs before the addition of `ecosystem_type.description` (including 034 and 035), use `faktencheck-core-legacy`.
 
 | Example prediction                                     | `--reference-format` | `--prediction-schema`              |
 | ------------------------------------------------------ | -------------------- | ---------------------------------- |
@@ -39,7 +39,7 @@ The exporter uses the class definition in your current checkout. For Core runs b
 | Full extraction or all seven subgroups combined        | `faktencheck`        | `EcosystemStudyFeaturesAll`        |
 | Organism Trends on the Wald dataset (runs 036 and 039) | `organism-trends`    | `EcosystemStudyOrganismTrendsV1`   |
 
-The dashboard expects a version 1 inspection JSON. To update a file made with a preview version, regenerate it from the saved predictions and source text. [Inspection JSON format](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format)
+To reproduce a comparison, keep the export command, checkout revision and original inputs together. The [version 1 inspection file](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format) stores the results but omits the schema choice, dataset-wide coverage and matching options. Regenerate files made with preview versions.
 
 ## Review a document
 
@@ -60,16 +60,18 @@ Overlapping quotes have a double underline, with stripes for four or more distin
 
 ### Compare with a reference
 
-Each status tells you whether a value occurs in the final prediction, the reference or both. A value can be marked **Missing reference** even when its quote appears in the source. See [How predictions and references are compared](#how-predictions-and-references-are-compared) for the matching rules and an example.
+**Prediction review** compares values within [matched fields and records](#how-predictions-and-references-are-compared). Check the source even for a match. The reference itself can be incomplete or wrong.
 
-In **Prediction review**, **All** shows the full prediction and the comparable reference values. The other buttons show only values with the selected status.
+| Status                 | Meaning                                 | Border |
+| ---------------------- | --------------------------------------- | ------ |
+| **Correct**            | Both sides agree                        | Solid  |
+| **Missing prediction** | Only the reference supplies this value  | Dashed |
+| **Missing reference**  | Only the prediction supplies this value | Dotted |
+| **Ungraded**           | No comparison applies                   | None   |
 
-- **Correct** values appear in both the prediction and the reference and have solid borders.
-- **Missing prediction** values appear only in the reference and have dashed borders.
-- **Missing reference** values appear only in the prediction and have dotted borders.
-- **Ungraded** predictions have no comparison border. This filter appears when a document contains both graded values and non-null ungraded predictions. You can still follow their evidence and rate them manually.
+Hover or focus a value with **Show tooltips** enabled to see its status. **All** shows the full prediction and comparable reference values. Filters affect only **Prediction review**. Following evidence to a hidden value restores **All**.
 
-With **Show tooltips** enabled, hover or focus a value to see its status. When a document has no reference, all its predictions are ungraded and the filters stay hidden.
+Without a reference, all predictions are ungraded and filters stay hidden. The **Ungraded** filter appears when a document has both graded values and non-null ungraded predictions. It excludes `null`.
 
 ### Inspect saved request details
 
@@ -77,84 +79,94 @@ Open **Request totals** to see saved errors, token usage, and how many requests 
 
 ## Assess predictions and references
 
-Open the dashboard over HTTPS or localhost and turn on **Manual assessment**. In **Prediction review**, use 👍 to accept a value or 👎 to mark it as needing correction. The thumbs appear at the end of the line, after any comma. Judge each value against the source document and the extraction task. Select the same thumb again to clear the rating.
+Open the dashboard over HTTPS or localhost and turn on **Manual assessment**. Judge each value against the source and extraction task. Use 👍 to accept it or 👎 to mark it for correction. Select the same thumb again to clear the rating. Ratings leave the prediction, reference and comparison unchanged.
 
-A value shared by the prediction and reference receives one rating for both. When the two values differ, the alternatives appear on separate lines in assessment mode.
-
-The thumbs next to an opening bracket or brace rate the scalar values displayed inside it under the current comparison filter. When all displayed values in a collection share a rating, the dashboard shows it at the highest matching collection. Hover or focus a child's controls to edit its rating. Ratings cover existing values only, so empty lists and objects have zero rating targets.
+- A match receives one rating for both sides. [Alternatives](#interpreting-disagreements) appear on separate lines and can be rated independently.
+- Thumbs beside an opening bracket or brace rate all values visible inside it under the current filter, including displayed `null` values. Empty lists and objects have no rating targets.
+- When all displayed values in a collection have the same rating, it appears on the outermost such collection. Hover or focus an individual value's controls to edit it.
 
 ### Save and restore ratings
 
-The browser saves a local draft when browser storage is available. Tabs in the same browser that open the same inspection share ratings. Edits to different values are saved independently. For the same value, the last edit wins.
+When browser storage is available, tabs in the same browser on the same dashboard site share a draft for the same inspection file. Edits to different values are independent. For the same value, the last edit wins.
 
-To keep a portable copy, choose **Download ratings** under **Manual assessment JSON**. The download includes ratings for every document in the inspection.
+Choose **Download ratings** to save ratings for all documents, especially if local saving fails. Keep the original inspection JSON. To restore ratings, open that exact file, enable **Manual assessment** and choose **Upload ratings**.
 
-Keep the original inspection JSON alongside the ratings. To restore a download, open that exact file with **Upload file**, enable **Manual assessment**, then choose **Upload ratings**.
-
-The dashboard validates the whole upload before replacing the draft for the entire inspection. Values omitted from the upload become unrated, including values outside the current view. The dashboard asks for confirmation if the upload would change or clear any current ratings.
+The dashboard validates the whole upload and asks before changing or clearing existing ratings. The upload replaces the entire draft, so omitted values become unrated even outside the current view.
 
 ## How predictions and references are compared
 
-**Prediction review** combines the final prediction and the reference for each document into one view. The exporter pairs corresponding records and compares their fields individually. **Correct** means the two sides agree. Since the reference itself can be incomplete or incorrect, check the source when assessing either side.
-
-An [evaluation experiment](USAGE.md#evaluation) may use different reference data, fields, preprocessing or matching rules. Counting dashboard statuses can therefore give different results from the reported metrics.
+The exporter compares the final saved prediction with the reference for each document. An [evaluation experiment](USAGE.md#evaluation) may use different data, preprocessing or matching rules, so counting dashboard statuses can give different results from published metrics.
 
 ### Matching documents
 
-The exporter removes the final extension from the prediction's filename and looks up the resulting ID in the reference. For example, `study.1.pdf` matches `study.1`.
+Only prediction rows with source text enter the review. A row without a final prediction can still show **Missing prediction** for reference values. A document found only in the reference contributes no grades.
 
-| Reference format  | ID field         | When the ID is absent                                                                                                                                          |
-| ----------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `faktencheck`     | `zotitem_ptr_id` | The reference is unavailable. Predicted values remain ungraded.                                                                                                |
-| `organism-trends` | `Key`            | The Wald CSV lists only documents with annotated trends. The exporter treats the reference as empty and marks non-null predicted values **Missing reference**. |
+The exporter joins predictions and source text by exact filename. For the reference it removes the final extension, so `study.1.pdf` matches `study.1`. Repeated IDs in a JSONL file keep the last row.
+
+| Reference                         | Document ID      | If the ID is absent                                                                                                                      |
+| --------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Faktencheck JSONL (`faktencheck`) | `zotitem_ptr_id` | Reference unavailable. All predictions remain **Ungraded**.                                                                              |
+| Wald CSV (`organism-trends`)      | `Key`            | The file lists only documents with annotated trends. Assume no trends and mark predicted values in covered fields **Missing reference**. |
 
 ### Selecting comparable fields
 
-The exporter compares fields requested by the prediction schema and annotated by the reference dataset. It omits unrelated reference fields. For example, an Environment run can match `climate` in the full Faktencheck export without reporting missing taxa.
+Only fields requested by the prediction schema **and** covered by the reference dataset count for pairing and grading. Other prediction fields remain **Ungraded** and retain their evidence. Other reference fields are omitted. For example, an Environment run can compare `climate` without reporting missing taxa.
 
-For Faktencheck, a key appearing anywhere in the JSONL file counts as annotated, even if its value is `null`. This applies to nested keys too. The corrected Core file contains `taxa.species_group` but omits both taxon names. The exporter pairs records by the covered fields and leaves predicted names ungraded. A missing value for a covered field in an individual document still counts as a disagreement. For Organism Trends, the five selected CSV columns determine coverage even if a column is entirely blank.
+- **Prediction schema.** The exporter includes fields from every allowed record variant, even those absent from the predictions. Legacy Core covers `habitat`, `biodiversity_level`, `taxa` (scientific name, German name, species group) and `ecosystem_type` (category and term).
+- **Faktencheck.** A field counts as covered if its full path occurs in any retained row, even with a `null` value. The corrected Core reference covers `taxa.species_group` but omits both names, so taxa pair by species group and predicted names remain ungraded.
+- **Organism Trends.** Each CSV row contributes one record under `organism_trends`, grouped by `Key` in file order. Blank cells are omitted from records. The columns `Hauptgruppe_RoteListen`, `Untergruppe_RoteListen`, `Lebensraum`, `Antwortvariable` and `Trend` all count as covered even if entirely blank.
 
 ### Matching values and records
 
-Within each list, the exporter first pairs equal entries regardless of their positions. It ignores field order and fields set to `null` when matching whole records. It pairs duplicates in order, once per occurrence. If the prediction lists `forest` twice and the reference lists it once, the first occurrence is **Correct** and the second is **Missing reference**.
-
-For unpaired records, the exporter tries the identifying fields below in order by default. At each step, all required values must be present and nonempty. Their combination must identify exactly one remaining record on each side.
+1. **Pair equal entries first.** Positions in the list can differ. The exporter pairs duplicates in order, once per occurrence. If the prediction lists `forest` twice and the reference once, the first is **Correct** and the second **Missing reference**.
+1. **Try the identifiers below in order.** Each group must identify exactly one remaining record on each side. All its fields must match and be nonempty (`false` and `0` count as present). Each pair drops out before the next attempt.
+1. **Compare fields within pairs.** Unpaired records stay separate, even if some values coincide. The dashboard keeps prediction order and appends unmatched reference entries.
 
 | List              | First try                                                                      | Then try                             |
 | ----------------- | ------------------------------------------------------------------------------ | ------------------------------------ |
 | `ecosystem_type`  | `term`                                                                         | No further match                     |
 | `taxa`            | `scientific_name`                                                              | `german_name`                        |
 | `organism_trends` | `Hauptgruppe_RoteListen`, `Lebensraum`, `Antwortvariable` and `Trend` together | The same combination without `Trend` |
+| Other lists       | Equal entries only                                                             | No further match                     |
 
-Records that remain ambiguous appear separately. The dashboard keeps the prediction order and appends unmatched reference entries.
+Text must match exactly, including case and spaces. Booleans differ from numbers. Whole-record equality ignores field order and fields set to `null`, but preserves the order of lists inside the record.
+
+For example, if two predicted taxa still share the same German name as one reference taxon after matching scientific names, all three stay separate. Even the shared name gets a missing status on each side.
+
+### Interpreting disagreements
+
+For a comparable field such as a trend or start year, two different non-null scalar values appear as alternatives, prediction first. Two trend records can pair by organism group, habitat and response variable alone. Those three fields are **Correct** even if the trend differs.
+
+| Prediction       | Reference        | What you see and can rate                                                                          |
+| ---------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
+| `decline`        | `increase`       | `decline` is **Missing reference** and `increase` is **Missing prediction**. Rate each separately. |
+| `null` or absent | `1991`           | Only `1991`, marked **Missing prediction**.                                                        |
+| `1991`           | `null` or absent | Only `1991`, marked **Missing reference**.                                                         |
+| `null`           | `null`           | One ungraded `null` in **All**, with a single rating for both sides.                               |
+
+An explicit `null` opposite an absent field also appears in **All**, with a rating for the side that supplied it. You cannot follow evidence from a `null` value.
+
+### Example
+
+Choose **Load example** and select `pond-survey.pdf`. This example assumes the dataset covers all fields shown, even where this document lacks a reference value.
+
+- **Habitat.** The prediction lists only `pond margin`. The reference lists `open water` first. The dashboard marks `pond margin` **Correct** and `open water` **Missing prediction**.
+- **Taxa.** The records pair by their German name, `Wasserkäfer`. Only the prediction includes `insects`, so it is **Missing reference**. If the entire dataset omitted `taxa.species_group`, it would be **Ungraded**.
+- **Ecosystem type.** Follow the quote for `pond`. The word appears in the source but gets ❌ because the reference lacks that term.
 
 ### Customizing record matching
 
-Use `--record-identities` with a JSON object to replace the rules for specific lists. Each inner array groups fields that must match together. The exporter tries the groups in order after pairing equal entries. Lists you omit keep their defaults.
+Use `--record-identities` to replace the identifiers for specific lists. Each inner array groups fields that must match together. Equal entries still pair first. Omitted lists keep their defaults.
 
-For example, add this option to a comparison of `EcosystemStudyFeaturesAll` with the full Faktencheck export.
+For example, with `EcosystemStudyFeaturesAll` and the full Faktencheck export, add this option.
 
 ```bash
 --record-identities '{"conservation_area":[["name"]],"ecosystem_service":[["category","term"],["term"]]}'
 ```
 
-This pairs conservation areas by name, so you can see disagreements about `success` side by side. For ecosystem services, it tries category and term together, then term alone for the remaining records.
+This pairs conservation areas by name to expose disagreements about `success`. For ecosystem services it tries category and term together, then term alone.
 
 - Use `'{"taxa":[["scientific_name"]]}'` to remove the German name fallback.
-- Use `'{"taxa":[]}'` to pair only taxa that agree on all [comparable fields](#selecting-comparable-fields).
+- Use `'{"taxa":[]}'` to pair only taxa equal on all [comparable fields](#selecting-comparable-fields).
 
-Every field you specify must appear in both the prediction schema and the reference dataset. For example, the corrected Core file omits `taxa.scientific_name`, so the exporter rejects an explicit rule using that field. The default rules skip unavailable fields automatically. Changing the rules leaves the fields being graded and the links from evidence to predictions unchanged.
-
-### Interpreting disagreements
-
-When a field has different values on the two sides, the dashboard shows both alternatives, prediction first.
-
-For example, suppose two paired records agree on the organism group, habitat and response variable, but the prediction says `decline` and the reference says `increase`. The three shared values are **Correct**. The trend appears as `"decline" | "increase"`, with `decline` marked **Missing reference** and `increase` marked **Missing prediction**.
-
-### Example
-
-Choose **Load example** and select `pond-survey.pdf`.
-
-- **Habitat.** The prediction lists `pond margin`. The reference lists `open water` followed by `pond margin`. The dashboard marks `pond margin` **Correct** despite its different position and `open water` **Missing prediction**.
-- **Taxa.** The records match by their German name, `Wasserkäfer`. Only the prediction includes the species group `insects`, so that value is marked **Missing reference**.
-- **Ecosystem type.** Select `pond` and follow its quote. The word appears in the source. The quote shows ❌ because the reference has no corresponding ecosystem term.
+Each group must contain at least one field. Fields must be distinct within a group and covered by both schema and dataset. Defaults skip unavailable identifiers. An explicit rule using `taxa.scientific_name` with the corrected Core file fails. Overrides can change pairings and grades while leaving field coverage and evidence links unchanged.
