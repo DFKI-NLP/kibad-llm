@@ -16,7 +16,8 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 ```
 
 - **Source Markdown.** Omit `--texts` if the predictions already contain the source Markdown. Otherwise, supply a JSONL archive with `file_name` and `text` fields. The exporter looks up missing source text by filename and lists predictions without usable source text as skipped.
-- **Reference data.** To compare values, supply `--reference PATH`, `--reference-format FORMAT` and `--prediction-schema SCHEMA` together. The format determines [how the exporter reads the reference](#matching-documents). Choose the schema used for the final document prediction, including all passes of a multi-pass run.
+- **Reference data.** To compare values, supply `--reference PATH`, `--reference-format FORMAT` and `--prediction-schema SCHEMA` together. The format determines [how the exporter reads the reference](#matching-documents).
+- **Prediction schema.** Use the exact class name from [`kibad_llm.schema.types`](/src/kibad_llm/schema/types.py) for the final document prediction. For example, if the run's `_target_` is `kibad_llm.schema.types.EcosystemStudyFeaturesEnvironment.model_json_schema`, pass `EcosystemStudyFeaturesEnvironment`. For a multi-pass run, choose the class covering all passes.
 
 This example compares an Environment extraction with the full Faktencheck database export.
 
@@ -24,16 +25,18 @@ This example compares an Environment extraction with the full Faktencheck databa
 uv run python -m kibad_llm.inspection predictions.jsonl.gz \
   --texts source-texts.jsonl.gz \
   --reference data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
-  --reference-format faktencheck --prediction-schema faktencheck-environment \
+  --reference-format faktencheck \
+  --prediction-schema EcosystemStudyFeaturesEnvironment \
   --output inspection.json
 ```
 
-| Reference file                                       | `--reference-format` | `--prediction-schema`                                                                                                                                                                       |
-| ---------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Faktencheck JSONL, including the corrected Core file | `faktencheck`        | `faktencheck-core` for current Core or `faktencheck-core-legacy` for Core without ecosystem descriptions (runs 034 and 035)                                                                 |
-| Faktencheck JSONL                                    | `faktencheck`        | `faktencheck-all` for the full schema or all seven subgroups combined                                                                                                                       |
-| Faktencheck JSONL                                    | `faktencheck`        | `faktencheck-environment`, `faktencheck-spatial`, `faktencheck-temporal`, `faktencheck-study`, `faktencheck-biodiversity`, `faktencheck-drivers` or `faktencheck-measures` for one subgroup |
-| Wald CSV                                             | `organism-trends`    | `organism-trends`                                                                                                                                                                           |
+The exporter uses the class definition in your current checkout. For Core runs before the addition of `ecosystem_type.description` (including 034 and 035), use `faktencheck-core-legacy` to preserve the original fields.
+
+| Example prediction                                     | `--reference-format` | `--prediction-schema`              |
+| ------------------------------------------------------ | -------------------- | ---------------------------------- |
+| Current Core                                           | `faktencheck`        | `EcosystemStudyFeaturesCoreFields` |
+| Full extraction or all seven subgroups combined        | `faktencheck`        | `EcosystemStudyFeaturesAll`        |
+| Organism Trends on the Wald dataset (runs 036 and 039) | `organism-trends`    | `EcosystemStudyOrganismTrendsV1`   |
 
 The dashboard expects a version 1 inspection JSON. To update a file made with a preview version, regenerate it from the saved predictions and source text. [Inspection JSON format](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format)
 

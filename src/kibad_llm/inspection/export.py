@@ -5,7 +5,7 @@ from hashlib import sha256
 from typing import Any
 
 from kibad_llm.inspection.comparison import build_comparison, prediction_paths
-from kibad_llm.inspection.fields import PREDICTION_SCHEMAS, select_fields
+from kibad_llm.inspection.fields import prediction_fields, select_fields
 from kibad_llm.inspection.references import References
 from kibad_llm.schema.metadata import (
     find_anchor_match_spans,
@@ -200,19 +200,19 @@ def prepare_inspection(
         references: Optional reference dataset loaded for these predictions.
 
     Keyword Args:
-        prediction_schema: Name of the schema used for the run, required for comparisons.
+        prediction_schema: Prediction class name or `faktencheck-core-legacy` for comparisons.
 
     Returns:
         Versioned inspection data with inspectable documents and skipped filenames.
 
     Raises:
-        ValueError: If a prediction needs a source archive or contains invalid data.
+        ValueError: If source text is required or the prediction or schema is invalid.
         KeyError: If a request lacks its structured extraction with metadata.
     """
     if (references is None) != (prediction_schema is None):
         raise ValueError("Supply the prediction schema and references together")
     fields = (
-        select_fields(PREDICTION_SCHEMAS[prediction_schema], references.fields)
+        select_fields(prediction_fields(prediction_schema), references.fields)
         if prediction_schema is not None and references is not None
         else None
     )

@@ -1,14 +1,26 @@
 """Command-line entry point for exporting an inspection JSON file."""
 
 import argparse
+from difflib import get_close_matches
 import json
 from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
 
 from kibad_llm.dataset.json import read_and_preprocess
-from kibad_llm.inspection.fields import PREDICTION_SCHEMAS
+from kibad_llm.inspection.fields import PREDICTION_SCHEMA_NAMES
 from kibad_llm.inspection.references import REFERENCE_FORMATS, load_references
+
+
+def _prediction_schema(name: str) -> str:
+    """Suggest a close match without listing every model in an argument error."""
+    if name in PREDICTION_SCHEMA_NAMES:
+        return name
+    matches = get_close_matches(name, PREDICTION_SCHEMA_NAMES, n=1, cutoff=0.85)
+    hint = (
+        f"Did you mean {matches[0]!r}?" if matches else "Use a class from kibad_llm.schema.types."
+    )
+    raise argparse.ArgumentTypeError(f"Unknown prediction schema {name!r}. {hint}")
 
 
 def _write_json(output: Path, inspection: dict) -> None:
@@ -54,8 +66,10 @@ def main() -> None:
     )
     parser.add_argument(
         "--prediction-schema",
-        choices=PREDICTION_SCHEMAS,
-        help="Fields requested for the final document prediction",
+        type=_prediction_schema,
+        metavar="SCHEMA",
+        help="Prediction class in kibad_llm.schema.types (e.g. EcosystemStudyFeaturesCoreFields) "
+        "or faktencheck-core-legacy for Core runs before #667",
     )
     parser.add_argument("--output", type=Path, required=True, help="Inspection JSON destination")
     args = parser.parse_args()

@@ -245,8 +245,8 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     "options",
     [
         ["--reference", "ref.jsonl", "--reference-format", "faktencheck"],
-        ["--reference", "ref.jsonl", "--prediction-schema", "faktencheck-core"],
-        ["--reference-format", "faktencheck", "--prediction-schema", "faktencheck-core"],
+        ["--reference", "ref.jsonl", "--prediction-schema", "EcosystemStudyFeaturesAll"],
+        ["--reference-format", "faktencheck", "--prediction-schema", "EcosystemStudyFeaturesAll"],
     ],
 )
 def test_comparison_requires_all_three_options(options, monkeypatch, capsys):
@@ -263,6 +263,24 @@ def test_comparison_requires_all_three_options(options, monkeypatch, capsys):
     with pytest.raises(SystemExit, match="2"):
         main()
     assert "must be supplied together" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("name", "hint"),
+    [
+        ("EcosystemStudyFeaturesCore", "EcosystemStudyFeaturesCoreFields"),
+        ("faktencheck-core", "kibad_llm.schema.types"),
+    ],
+)
+def test_unknown_prediction_schema(name, hint, monkeypatch, capsys) -> None:
+    """Suggest close class names without steering current Core runs to the legacy schema."""
+    monkeypatch.setattr(sys, "argv", ["inspection", "--prediction-schema", name])
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    error = capsys.readouterr().err
+    assert "--prediction-schema" in error
+    assert name in error
+    assert hint in error
 
 
 def test_cli_compares_only_annotated_fields_and_keeps_ungraded_evidence(
@@ -310,7 +328,7 @@ def test_cli_compares_only_annotated_fields_and_keeps_ungraded_evidence(
         "--reference-format",
         "faktencheck",
         "--prediction-schema",
-        "faktencheck-core",
+        "EcosystemStudyFeaturesCoreFields",
         "--output",
         str(output),
     ]
@@ -346,7 +364,7 @@ def test_only_the_document_comparison_grades_evidence() -> None:
     predictions: Rows = {"sample.pdf": row}
     references = References({"sample": habitat}, fields={"habitat": {}})
     graded = prepare_inspection(
-        predictions, references=references, prediction_schema="faktencheck-core"
+        predictions, references=references, prediction_schema="EcosystemStudyFeaturesCoreFields"
     )["documents"][0]
     ungraded = prepare_inspection(predictions)["documents"][0]
     assert graded["requests"] == ungraded["requests"]
@@ -360,7 +378,7 @@ def test_export_distinguishes_empty_reference_from_unavailable_reference() -> No
     result = prepare_inspection(
         {"known.pdf": row, "unknown.pdf": row},
         references=references,
-        prediction_schema="faktencheck-core",
+        prediction_schema="EcosystemStudyFeaturesCoreFields",
     )
     known, unknown = result["documents"]
     assert known["reference"] == {}

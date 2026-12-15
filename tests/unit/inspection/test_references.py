@@ -54,7 +54,7 @@ def test_faktencheck_supports_different_schemas_for_the_same_file(tmp_path: Path
             {"doc.1.pdf": row}, references=references, prediction_schema=schema
         )["documents"][0]
 
-    core = inspect("faktencheck-core")
+    core = inspect("EcosystemStudyFeaturesCoreFields")
     assert core["reference"] == {
         "habitat": "forest",
         "taxa": [{"german_name": "moss"}, {"scientific_name": "plant", "species_group": "plants"}],
@@ -65,7 +65,7 @@ def test_faktencheck_supports_different_schemas_for_the_same_file(tmp_path: Path
     legacy = inspect("faktencheck-core-legacy")
     assert legacy["reference"]["ecosystem_type"] == [{"category": "water", "term": "pond"}]
 
-    environment = inspect("faktencheck-environment")
+    environment = inspect("EcosystemStudyFeaturesEnvironment")
     assert environment["reference"] == {
         "habitat": "forest",
         "climate": ["maritim"],
@@ -74,7 +74,11 @@ def test_faktencheck_supports_different_schemas_for_the_same_file(tmp_path: Path
     }
     assert environment["comparison"]["fields"]["climate"]["items"][0]["status"] == "correct"
     assert "taxa" not in environment["comparison"]["fields"]
-    assert inspect("faktencheck-all")["reference"] == core["reference"] | environment["reference"]
+    assert (
+        inspect("EcosystemStudyFeaturesAll")["reference"]
+        == core["reference"] | environment["reference"]
+    )
+    assert inspect("EcosystemStudyFeaturesClimate")["reference"] == {"climate": ["maritim"]}
 
 
 def test_organism_trends_groups_records_and_supplies_empty_references(tmp_path: Path) -> None:
@@ -108,7 +112,9 @@ def test_organism_trends_groups_records_and_supplies_empty_references(tmp_path: 
     prediction = {"organism_trends": [{"Untergruppe_RoteListen": "owls"}]}
     row = {"text": "source", "structured": prediction, "structured_with_metadata": {}}
     document = prepare_inspection(
-        {"no-trends.pdf": row}, references=references, prediction_schema="organism-trends"
+        {"no-trends.pdf": row},
+        references=references,
+        prediction_schema="EcosystemStudyOrganismTrendsV1",
     )["documents"][0]
     trend = document["comparison"]["fields"]["organism_trends"]["items"][0]
     assert trend["fields"]["Untergruppe_RoteListen"]["status"] == "missing-reference"
