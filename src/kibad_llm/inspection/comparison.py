@@ -236,7 +236,7 @@ def _compare(
     if isinstance(value, dict) and (missing_side or isinstance(reference, dict)):
         left: dict[str, Any] = prediction or {}
         right: dict[str, Any] = reference or {}
-        fields = {
+        children = {
             key: _compare(
                 left.get(key),
                 right.get(key),
@@ -248,7 +248,7 @@ def _compare(
             )
             for key in dict.fromkeys((*left, *right))
         }
-        return {"kind": "object", "fields": fields, **({} if fields else paths)}
+        return {"kind": "object", "fields": children, **({} if children else paths)}
 
     if (
         prediction is not None
@@ -276,18 +276,18 @@ def _compare(
     return {"kind": "leaf", "value": value, "status": status, **paths}
 
 
-def build_comparison(
+def compare(
     prediction: dict[str, Any] | None,
     reference: dict[str, Any] | None,
     *,
     fields: Fields | None = None,
     record_identities: RecordIdentities | None = None,
-) -> dict[str, Any] | None:
-    """Build the review tree, preserving paths into both original sources.
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Pair records on shared fields and keep the full prediction for review.
 
     Args:
         prediction: Saved prediction, or None when no final prediction is available.
-        reference: Selected reference records, or None when no reference is available.
+        reference: Loaded reference for the document, or None if unavailable.
 
     Keyword Args:
         fields: Fields shared by the schema and dataset. Omit to compare all fields.
@@ -295,16 +295,19 @@ def build_comparison(
             sequence keeps only exact matches for that list.
 
     Returns:
-        A JSON-ready comparison tree, or None when both inputs are unavailable.
+        The reference restricted to comparable fields and a comparison tree with
+        paths into the original records. Both are None when neither input is available.
     """
     if prediction is None and reference is None:
-        return None
-    return _compare(
+        return None, None
+    selected_reference = select_fields(reference, fields) if fields is not None else reference
+    comparison = _compare(
         prediction,
-        reference,
+        selected_reference,
         reference is not None,
         () if prediction is not None else None,
         () if reference is not None else None,
         fields,
         DEFAULT_RECORD_IDENTITIES | (record_identities or {}),
     )
+    return selected_reference, comparison

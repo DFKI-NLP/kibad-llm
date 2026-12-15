@@ -5,7 +5,7 @@ import json
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
-from kibad_llm.inspection.comparison import build_comparison, prediction_paths
+from kibad_llm.inspection.comparison import compare, prediction_paths
 
 
 def test_dashboard_example_matches_exporter() -> None:
@@ -13,7 +13,8 @@ def test_dashboard_example_matches_exporter() -> None:
     path = PROJ_ROOT / "docs" / "prediction-dashboard" / "example.json"
     example = json.loads(path.read_text(encoding="utf-8"))
     for document in example["documents"]:
-        actual = build_comparison(document["prediction"], document["reference"])
+        reference, actual = compare(document["prediction"], document["reference"])
+        assert reference == document["reference"]
         assert actual == document["comparison"], document["file_name"]
 
 
@@ -68,7 +69,7 @@ def test_ambiguous_or_conflicting_records_have_no_prediction_link() -> None:
 
 def test_pairs_reordered_values_once_and_preserves_prediction_indices():
     """Pair repeated values one-to-one and keep their original prediction paths."""
-    view = build_comparison(
+    _, view = compare(
         {"habitat": ["forest", "pond", "forest", "meadow"]},
         {"habitat": ["pond", "river", "forest"]},
     )
@@ -99,24 +100,38 @@ def test_pairs_reordered_values_once_and_preserves_prediction_indices():
 def test_distinguishes_unavailable_reference_empty_reference_and_absent_prediction():
     """Show the statuses for unavailable, empty, and populated references."""
     prediction = {"habitat": ["forest"], "species_group": None}
-    assert _leaves(build_comparison(prediction, None)) == [
+    _, unavailable = compare(prediction, None)
+    assert _leaves(unavailable) == [
         ("forest", "ungraded"),
         (None, "ungraded"),
     ]
-    assert _leaves(build_comparison(prediction, {})) == [
+    _, empty = compare(prediction, {})
+    assert _leaves(empty) == [
         ("forest", "missing-reference"),
         (None, "ungraded"),
     ]
-    assert _leaves(build_comparison(None, prediction)) == [
+    _, reference_only = compare(None, prediction)
+    assert _leaves(reference_only) == [
         ("forest", "missing-prediction"),
         (None, "ungraded"),
     ]
-    assert build_comparison(None, None) is None
+    assert compare(None, None) == (None, None)
+
+
+def test_pairs_original_records_by_shared_fields_only() -> None:
+    """Extra fields on either side cannot prevent a species group match."""
+    selected, view = compare(
+        {"taxa": [{"species_group": "plants", "german_name": "Eiche"}]},
+        {"taxa": [{"species_group": "plants", "collective_term": False}]},
+        fields={"taxa": {"species_group": {}}},
+    )
+    assert selected == {"taxa": [{"species_group": "plants"}]}
+    assert _leaves(view) == [("plants", "correct"), ("Eiche", "ungraded")]
 
 
 def test_pairs_equal_records_despite_object_key_order_and_null_fields():
     """Treat reordered fields and omitted nulls as equivalent during alignment."""
-    view = build_comparison(
+    _, view = compare(
         {"records": [{"group": "plants", "rank": "family", "name": None}]},
         {"records": [{"rank": "family", "group": "plants"}]},
     )
@@ -125,7 +140,7 @@ def test_pairs_equal_records_despite_object_key_order_and_null_fields():
 
 def test_prefers_scientific_name_and_uses_unique_german_name_as_fallback():
     """Pair taxa by scientific name first, then use an unambiguous German name."""
-    view = build_comparison(
+    _, view = compare(
         {"taxa": [{"scientific_name": "A", "german_name": "fern"}, {"german_name": "pine"}]},
         {
             "taxa": [
@@ -155,7 +170,7 @@ def test_record_identity_override_applies_only_to_the_named_list(identities) -> 
         "taxa": [{"german_name": "Farn", "scientific_name": "B"}, oak],
         "ecosystem_type": [{"term": "pond", "category": "freshwater"}],
     }
-    view = build_comparison(prediction, reference, record_identities={"taxa": identities})
+    _, view = compare(prediction, reference, record_identities={"taxa": identities})
     assert view is not None
     exact, predicted, expected = view["fields"]["taxa"]["items"]
     assert _leaves(exact) == [("Quercus", "correct")]
@@ -164,7 +179,7 @@ def test_record_identity_override_applies_only_to_the_named_list(identities) -> 
     assert _leaves(view["fields"]["ecosystem_type"])[0] == ("pond", "correct")
 
     # A later export still uses the original German name fallback.
-    default = build_comparison(prediction, reference)
+    _, default = compare(prediction, reference)
     assert default is not None
     assert len(default["fields"]["taxa"]["items"]) == 2
 
@@ -183,7 +198,7 @@ def test_composite_identity_makes_the_fallback_unique() -> None:
             {"category": "A", "term": "water", "details": "other"},
         ]
     }
-    view = build_comparison(
+    _, view = compare(
         prediction,
         reference,
         record_identities={"ecosystem_service": (("category", "term"), ("term",))},
@@ -198,7 +213,7 @@ def test_composite_identity_makes_the_fallback_unique() -> None:
 
 def test_empty_lists_do_not_identify_records() -> None:
     """An empty species list cannot identify a relationship with a different effect."""
-    view = build_comparison(
+    _, view = compare(
         {"ecosystem_service_trends": [{"Arten": [], "Einfluss": "pos"}]},
         {"ecosystem_service_trends": [{"Arten": [], "Einfluss": "neg"}]},
         record_identities={"ecosystem_service_trends": (("Arten",),)},
@@ -209,7 +224,7 @@ def test_empty_lists_do_not_identify_records() -> None:
 
 def test_does_not_guess_at_an_ambiguous_compound_pairing():
     """Keep ambiguous records on their original sides of the comparison."""
-    view = build_comparison(
+    _, view = compare(
         {"taxa": [{"german_name": "fern", "scientific_name": name} for name in ("A", "B")]},
         {"taxa": [{"german_name": "fern", "scientific_name": "C"}]},
     )
@@ -229,7 +244,7 @@ def test_aligns_exact_and_differing_wald_trends():
         "Antwortvariable": "abundance",
     }
     shared = {**fern, "Trend": "increase"}
-    view = build_comparison(
+    _, view = compare(
         {"organism_trends": [{**fern, "Trend": "decline"}, shared]},
         {"organism_trends": [shared, {**fern, "Trend": "stable"}]},
     )
@@ -255,7 +270,7 @@ def test_aligns_exact_and_differing_wald_trends():
 
 def test_aligns_ecosystem_terms_and_keeps_conflicting_json_types_separate():
     """Pair ecosystem terms and show conflicts between different JSON types."""
-    view = build_comparison(
+    _, view = compare(
         {"ecosystem_type": [{"term": "pond", "category": ["water"]}], "flag": True},
         {"ecosystem_type": [{"term": "pond", "category": "water"}], "flag": 1},
     )
@@ -270,10 +285,11 @@ def test_aligns_ecosystem_terms_and_keeps_conflicting_json_types_separate():
 
 def test_preserves_paths_for_displayed_nulls_and_empty_collections():
     """Keep actual empty values addressable on the side where they are present."""
-    view = build_comparison(
+    _, comparison = compare(
         {"empty": [], "no_value": None, "prediction_only": {}},
         {"empty": [], "no_value": None, "reference_only": {}},
-    )["fields"]
+    )
+    view = comparison["fields"]
     assert view["empty"] == {
         "kind": "array",
         "items": [],

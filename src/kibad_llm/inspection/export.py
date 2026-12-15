@@ -4,11 +4,7 @@ from collections.abc import Hashable, Iterator, Mapping
 from hashlib import sha256
 from typing import Any
 
-from kibad_llm.inspection.comparison import (
-    RecordIdentities,
-    build_comparison,
-    prediction_paths,
-)
+from kibad_llm.inspection.comparison import RecordIdentities, compare, prediction_paths
 from kibad_llm.inspection.fields import Fields, prediction_fields, select_fields
 from kibad_llm.inspection.references import References
 from kibad_llm.schema.metadata import (
@@ -271,8 +267,9 @@ def prepare_inspection(
             raise ValueError(f"{filename}: structured prediction must be a JSON object or null")
 
         reference = references.for_document(filename) if references is not None else None
-        if reference is not None and fields is not None:
-            reference = select_fields(reference, fields)
+        selected_reference, comparison = compare(
+            prediction, reference, fields=fields, record_identities=record_identities
+        )
         try:
             requests = [
                 _request(text, request, prediction, text_hash_mismatch=text_hash_mismatch)
@@ -285,11 +282,9 @@ def prepare_inspection(
             "file_name": filename,
             "text": text,
             "prediction": prediction,
-            "reference": reference,
+            "reference": selected_reference,
             "requests": requests,
-            "comparison": build_comparison(
-                prediction, reference, fields=fields, record_identities=record_identities
-            ),
+            "comparison": comparison,
         }
         if text_hash_mismatch:
             document["text_hash_mismatch"] = True
