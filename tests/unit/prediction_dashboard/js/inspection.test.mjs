@@ -82,7 +82,7 @@ test("keeps the latest jump highlighted across source and prediction targets", (
   assert.equal(active.size, 0);
 });
 
-test("opens the bundled example and rejects wrong versions and invalid spans", async () => {
+test("opens the bundled example and counts overlapping quotes and fields", async () => {
   const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
   assert.equal(readInspection(example), example);
   const overlap = example.documents.find(({ file_name }) => file_name === "pond-margin-overlap.pdf");
@@ -90,12 +90,6 @@ test("opens the bundled example and rejects wrong versions and invalid spans", a
   const pond = evidenceSegments(Array.from(overlap.text), quotes).find(({ text }) => text === "pond");
   assert.equal(pond.quoteCount, 4);
   assert.equal(new Set(pond.items.map((index) => quotes[index].path.join("."))).size, 3);
-  assert.throws(() => readInspection({ ...example, version: 2 }), /version 1/);
-  const oldExport = structuredClone(example);
-  delete oldExport.documents[0].prediction;
-  assert.throws(() => readInspection(oldExport), /#\/documents\/0\/prediction/);
-  example.documents[0].requests[0].evidence[0].spans[0] = [1, 2000];
-  assert.throws(() => readInspection(example), /Invalid extraction request in pond-survey/);
 });
 
 test("keeps the standalone validator in sync with the JSON Schema", async () => {
@@ -107,62 +101,103 @@ test("keeps the standalone validator in sync with the JSON Schema", async () => 
   assert.ok(validator.includes(`// Schema SHA-256: ${digest}\n`), "Regenerate the inspection validator.");
 });
 
-test("rejects malformed request and evidence fields with a schema location", async () => {
-  const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
-  const request = example.documents[0].requests[0];
-  const evidence = request.evidence[0];
-  const mutations = [
-    [request, "reasoning", [], /#\/documents\/0\/requests\/0\/reasoning/],
-    [evidence, "confidence", "high", /\/evidence\/0\/confidence/],
-    [evidence, "reference_match", true, /\/evidence\/0/],
-    [evidence, "extraction_path", ["habitat", -1], /\/evidence\/0\/extraction_path\/1/],
-    [evidence, "spans", [[0, 1, 2]], /\/evidence\/0\/spans\/0/],
-  ];
-  for (const [object, key, value, location] of mutations) {
-    const original = Object.getOwnPropertyDescriptor(object, key);
-    object[key] = value;
-    assert.throws(() => readInspection(example), location);
-    if (original) Object.defineProperty(object, key, original);
-    else delete object[key];
+/** A request's first habitat moves to index 1. Another field has the same value. */
+function evidenceInspection() {
+  const prediction = { habitat: ["forest", "pond"], other: ["pond"] };
+  const fields = {};
+  for (const [name, values] of Object.entries(prediction)) {
+    const items = values.map((value, i) => ({
+      kind: "leaf", value, status: "ungraded", prediction_path: [name, i],
+    }));
+    fields[name] = { kind: "array", items };
   }
-  assert.equal(readInspection(example), example);
+  const item = { extraction_path: ["habitat", 0], prediction_path: ["habitat", 1], anchor: "pond", spans: [[0, 4]] };
+  const request = { start: 0, end: 4, extraction: { habitat: ["pond"] }, evidence: [item] };
+  const doc = {
+    file_name: "source.pdf", text: "pond", prediction, reference: null,
+    comparison: { kind: "object", fields }, requests: [request],
+  };
+  return { inspection: { version: 1, skipped: [], documents: [doc] }, request, item, habitat: fields.habitat.items };
+}
+
+test("rejects unsupported versions and missing predictions", () => {
+  const { inspection } = evidenceInspection();
+  assert.throws(() => readInspection({ ...inspection, version: 2 }), /version 1/);
+  delete inspection.documents[0].prediction;
+  assert.throws(() => readInspection(inspection), /#\/documents\/0\/prediction/);
 });
 
-test("requires explicit evidence links and validates both paths against their sources", async () => {
-  const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
-  const [doc] = example.documents;
-  const [item] = doc.requests[0].evidence;
-  delete item.prediction_path;
-  assert.throws(() => readInspection(example), /evidence\/0/);
-  item.prediction_path = null;
-  assert.equal(readInspection(example), example);
-  item.prediction_path = ["habitat", 1];
-  assert.throws(() => readInspection(example), /Invalid evidence path/);
-  item.prediction_path = ["habitat", "0"];
-  assert.throws(() => readInspection(example), /Invalid evidence path/);
-  item.prediction_path = ["habitat", 0];
-  item.extraction_path = ["taxa", 0, "german_name"];
-  assert.throws(() => readInspection(example), /Invalid evidence path/);
-  item.prediction_path = null;
-  item.extraction_path = ["nonexistent"];
-  assert.throws(() => readInspection(example), /Invalid evidence path/);
+test("rejects malformed request and evidence fields with a schema location", () => {
+  const malformed = evidenceInspection();
+  malformed.request.reasoning = [];
+  assert.throws(() => readInspection(malformed.inspection), /#\/documents\/0\/requests\/0\/reasoning/);
+  for (const [change, location] of [
+    [{ confidence: "high" }, /\/evidence\/0\/confidence/],
+    [{ reference_match: true }, /\/evidence\/0/],
+    [{ extraction_path: ["habitat", -1] }, /\/evidence\/0\/extraction_path\/1/],
+    [{ spans: [[0, 1, 2]] }, /\/evidence\/0\/spans\/0/],
+  ]) {
+    const { inspection, item } = evidenceInspection();
+    Object.assign(item, change);
+    assert.throws(() => readInspection(inspection), location);
+  }
 });
 
-test("allows multiple quotes per prediction path but requires a single comparison leaf", async () => {
-  const example = JSON.parse(await readFile(new URL("example.json", dashboard), "utf8"));
-  const [doc] = example.documents;
-  const { evidence } = doc.requests[0];
-  const { items } = doc.comparison.fields.habitat;
-  evidence.push({ ...evidence[0], anchor: "pond edge", spans: [] });
-  const linked = documentEvidence(readInspection(example).documents[0]);
-  assert.strictEqual(linked.at(-1).predictionLeaf, items[0]);
-  assert.strictEqual(linked[0].predictionLeaf, items[0]);
+test("rejects evidence extending past the request", () => {
+  const { inspection, item } = evidenceInspection();
+  item.spans = [[0, 5]];
+  assert.throws(() => readInspection(inspection), /Invalid extraction request in source/);
+});
 
-  items.push(structuredClone(items[0]));
-  assert.throws(() => readInspection(example), /Duplicate prediction path.*pond-survey/);
-  items.pop();
-  delete items[0].prediction_path;
-  assert.throws(() => readInspection(example), /Invalid evidence path in pond-survey/);
+test("allows several quotes to follow a value to a new index in the same field", () => {
+  const { inspection, request, item, habitat } = evidenceInspection();
+  request.evidence.push({ ...item, anchor: "pond edge", spans: [] });
+  const [first, second] = documentEvidence(readInspection(inspection).documents[0]);
+  assert.strictEqual(first.predictionLeaf, habitat[1]);
+  assert.strictEqual(second.predictionLeaf, habitat[1]);
+});
+
+test("rejects an equal value in a different field", () => {
+  const { inspection, item } = evidenceInspection();
+  item.prediction_path = ["other", 0];
+  assert.throws(() => readInspection(inspection), /Invalid evidence path/);
+});
+
+test("rejects an equal value at a different path depth", () => {
+  const { inspection, request, item } = evidenceInspection();
+  request.extraction = { habitat: "pond" };
+  item.extraction_path = ["habitat"];
+  assert.throws(() => readInspection(inspection), /Invalid evidence path/);
+});
+
+test("rejects a different value, an out-of-range index or a string index", () => {
+  for (const index of [0, 2, "1"]) {
+    const { inspection, item } = evidenceInspection();
+    item.prediction_path = ["habitat", index];
+    assert.throws(() => readInspection(inspection), /Invalid evidence path/, JSON.stringify(item.prediction_path));
+  }
+});
+
+test("requires an explicit null for unlinked evidence and a valid extraction path", () => {
+  const missing = evidenceInspection();
+  delete missing.item.prediction_path;
+  assert.throws(() => readInspection(missing.inspection), /evidence\/0/);
+  const unlinked = evidenceInspection();
+  unlinked.item.prediction_path = null;
+  assert.equal(readInspection(unlinked.inspection), unlinked.inspection);
+  const invalid = evidenceInspection();
+  invalid.item.prediction_path = null;
+  invalid.item.extraction_path = ["nonexistent"];
+  assert.throws(() => readInspection(invalid.inspection), /Invalid evidence path/);
+});
+
+test("requires exactly one comparison leaf for a linked prediction path", () => {
+  const duplicate = evidenceInspection();
+  duplicate.habitat.push({ ...duplicate.habitat[1] });
+  assert.throws(() => readInspection(duplicate.inspection), /Duplicate prediction path.*source/);
+  const { inspection, habitat } = evidenceInspection();
+  delete habitat[1].prediction_path;
+  assert.throws(() => readInspection(inspection), /Invalid evidence path in source/);
 });
 
 test("accepts object records and distinguishes how missing records are represented", () => {
