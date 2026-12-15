@@ -241,7 +241,8 @@ class DocumentTrimmer:
         if not hasattr(self, "_tokenizer"):
             from transformers import AutoTokenizer
 
-            self._tokenizer = AutoTokenizer.from_pretrained(
+            # the tokenizer is configured, a revision can be pinned via tokenizer_kwargs
+            self._tokenizer = AutoTokenizer.from_pretrained(  # nosec B615
                 self.tokenizer_name, **self.tokenizer_kwargs
             )
         return self._tokenizer
@@ -272,7 +273,9 @@ class DocumentTrimmer:
         if self.remove_references:
             text = remove_reference_sections(text)
         if self.max_tokens is not None:
-            text = truncate_to_max_tokens(text, tokenizer=self.tokenizer, max_tokens=self.max_tokens)
+            text = truncate_to_max_tokens(
+                text, tokenizer=self.tokenizer, max_tokens=self.max_tokens
+            )
         return text
 
 

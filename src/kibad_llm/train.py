@@ -98,7 +98,8 @@ def list_pdf_file_names(
             raise ValueError(
                 f"Cannot sample {num_samples} PDF files from {pdf_directory}, only {len(file_names)} available."
             )
-        file_names = sorted(random.Random(seed).sample(file_names, num_samples))
+        # reproducible data sampling, not for security purposes
+        file_names = sorted(random.Random(seed).sample(file_names, num_samples))  # nosec B311
     return file_names
 
 
@@ -155,7 +156,9 @@ def build_prompt(
         The messages as dicts with `role` and `content` (the format expected by TRL).
     """
     request = prepare_request(prompt_template, document=document, schema=schema)
-    return [{"role": message.role.value, "content": message.content} for message in request.messages]
+    return [
+        {"role": message.role.value, "content": message.content} for message in request.messages
+    ]
 
 
 def prepare_sft_dataset(
@@ -280,7 +283,9 @@ def _check_sequence_lengths(
     stats = {"max": max(lengths), "mean": round(sum(lengths) / len(lengths))}
     logger.info(f"Sequence lengths ({split}): {stats}")
     if max_tokens is not None:
-        too_long = {f: n for f, n in zip(dataset["file_name"], lengths, strict=True) if n > max_tokens}
+        too_long = {
+            f: n for f, n in zip(dataset["file_name"], lengths, strict=True) if n > max_tokens
+        }
         if too_long:
             raise ValueError(
                 f"{len(too_long)} {split} examples have more than max_sequence_tokens={max_tokens} tokens: "
@@ -345,7 +350,9 @@ def train(cfg: DictConfig) -> dict[str, Any]:
     pdf_reader = instantiate(cfg.pdf_reader, _convert_="all")
     text_trimmer = None
     if cfg.get("text_trimmer") is not None:
-        logger.info(f"Text trimmer config: {OmegaConf.to_container(cfg.text_trimmer, resolve=True)}")
+        logger.info(
+            f"Text trimmer config: {OmegaConf.to_container(cfg.text_trimmer, resolve=True)}"
+        )
         text_trimmer = instantiate(cfg.text_trimmer, _convert_="all")
     tokenizer = instantiate(cfg.tokenizer, _convert_="all")
 

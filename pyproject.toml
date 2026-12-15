@@ -59,6 +59,7 @@ cicd = [
     "trl>=0.24,<1", # for LoRA fine-tuning (kibad_llm.train), see the train group
     "peft>=0.17,<1",
     "accelerate>=1.10,<2",
+    "liger-kernel>=0.6,<0.8.5", # to test its compatibility with the pinned transformers version
     # stub packages
     "lxml-stubs>=0.5.1",
     "scipy-stubs>=1.15.3.0",
@@ -114,7 +115,8 @@ cicd = [
 train = [
     "accelerate>=1.10,<2",
     "bitsandbytes>=0.48,<1",
-    "liger-kernel>=0.6,<1",
+    # 0.8.5 requires transformers>=5, but vllm<0.13 pins transformers<5
+    "liger-kernel>=0.6,<0.8.5",
     "peft>=0.17,<1",
     "trl>=0.24,<1",
 ]

@@ -21,7 +21,7 @@ from kibad_llm.train import (
 CORE_SCHEMA = EcosystemStudyFeaturesCoreFields.model_json_schema(by_alias=False)
 PROMPT_TEMPLATE = {
     "system_message": "Extrahiere nach Schema:\n{schema_description}",
-    "user_message": "Dokument:\n{document}",
+    "user_message": "Document:\n{document}",
 }
 # shaped like an entry of data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl
 DB_REFERENCE = {
@@ -126,7 +126,7 @@ def test_build_prompt():
     assert [m["role"] for m in messages] == ["system", "user"]
     assert messages[0]["content"].startswith("Extrahiere nach Schema:\n")
     assert "Habitat" in messages[0]["content"] or "habitat" in messages[0]["content"]
-    assert messages[1]["content"] == "Dokument:\nDer Text."
+    assert messages[1]["content"] == "Document:\nDer Text."
 
 
 def test_prepare_sft_dataset(tmp_path):
@@ -145,7 +145,7 @@ def test_prepare_sft_dataset(tmp_path):
     # b has an empty reference and is skipped
     assert dataset["file_name"] == ["a.pdf", "c.pdf"]
     example = dataset[0]
-    assert example["prompt"][1] == {"role": "user", "content": "Dokument:\nText von a.pdf.\n\n"}
+    assert example["prompt"][1] == {"role": "user", "content": "Document:\nText von a.pdf.\n\n"}
     assert len(example["completion"]) == 1
     assert example["completion"][0]["role"] == "assistant"
     assert json.loads(example["completion"][0]["content"]) == reference_to_target(
@@ -186,7 +186,7 @@ def test_prepare_sft_dataset_missing_reference(tmp_path):
 
 
 def test_sequence_lengths(tmp_path, tiny_tokenizer_path):
-    tokenizer = AutoTokenizer.from_pretrained(tiny_tokenizer_path)
+    tokenizer = AutoTokenizer.from_pretrained(tiny_tokenizer_path)  # nosec B615  # local directory
     dataset = prepare_sft_dataset(
         ["a.pdf"],
         pdf_directory=tmp_path,
@@ -206,3 +206,22 @@ def test_sequence_lengths(tmp_path, tiny_tokenizer_path):
     }
     with pytest.raises(ValueError, match="1 train examples have more than max_sequence_tokens"):
         _check_sequence_lengths(dataset, tokenizer, max_tokens=lengths[0] - 1, split="train")
+
+
+def test_liger_kernel_supports_model(tiny_qwen3_moe_path):
+    """liger-kernel (training_args.use_liger_kernel) works with the installed transformers and Qwen3-MoE.
+
+    The trainer imports liger-kernel only when training starts, so an incompatible version (e.g. one
+    requiring a newer transformers than vllm allows) would otherwise only fail on the cluster. Applying the
+    kernels only patches the model, so this works without a GPU.
+    """
+    from liger_kernel.transformers import _apply_liger_kernel_to_instance
+    from transformers import AutoModelForCausalLM
+
+    model = AutoModelForCausalLM.from_pretrained(
+        tiny_qwen3_moe_path
+    )  # nosec B615  # local directory
+
+    _apply_liger_kernel_to_instance(model=model)
+
+    assert model.forward.__func__.__module__ == "liger_kernel.transformers.model.qwen3_moe"

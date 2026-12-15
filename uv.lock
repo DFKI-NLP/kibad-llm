@@ -2525,6 +2525,7 @@ cicd = [
     { name = "datasets" },
     { name = "gitpython" },
     { name = "hydra-core" },
+    { name = "liger-kernel" },
     { name = "llama-index-llms-openai" },
     { name = "llama-index-llms-openai-like" },
     { name = "lxml-stubs" },
@@ -2630,6 +2631,7 @@ cicd = [
     { name = "datasets", specifier = "<4.0.0" },
     { name = "gitpython", specifier = ">=3.1.45" },
     { name = "hydra-core", specifier = ">=1.3.2" },
+    { name = "liger-kernel", specifier = ">=0.6,<0.8.5" },
     { name = "llama-index-llms-openai", specifier = ">=0.6.8,<0.7" },
     { name = "llama-index-llms-openai-like", specifier = ">=0.5.3,<0.6" },
     { name = "lxml-stubs", specifier = ">=0.5.1" },
@@ -2690,7 +2692,7 @@ cicd = [
 train = [
     { name = "accelerate", specifier = ">=1.10,<2" },
     { name = "bitsandbytes", specifier = ">=0.48,<1" },
-    { name = "liger-kernel", specifier = ">=0.6,<1" },
+    { name = "liger-kernel", specifier = ">=0.6,<0.8.5" },
     { name = "peft", specifier = ">=0.17,<1" },
     { name = "trl", specifier = ">=0.24,<1" },
 ]
@@ -2797,15 +2799,15 @@ wheels = [
 
 [[package]]
 name = "liger-kernel"
-version = "0.8.6"
+version = "0.8.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "torch" },
     { name = "triton" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f7/96/3b329624060f0d05c633063a3717e8c37b3b96c40b17e3961911f8673702/liger_kernel-0.8.6.tar.gz", hash = "sha256:0c342b62269d6bdc322a5666bed80325710b7bbc017188d98600f645b042409e", size = 6902047, upload-time = "2026-12-04T00:06:44.808Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c2/a9/6689c0790bc680fac910d6203246f9f7fb382a7614424eef9080cc5025f4/liger_kernel-0.8.4.tar.gz", hash = "sha256:e4ef9b7a30c69f207ffbe37fdf95e391ba72ac5b4ee0a333f55732c47e661750", size = 6800691, upload-time = "2026-09-30T20:46:10.682Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/da/82/0aaa4d689e33962c0ce7a740b874b6cb1646dc4e8c77ef6cd93d9621f405/liger_kernel-0.8.6-py3-none-any.whl", hash = "sha256:6e7153a0efdca904780cc96c50ef3a8267736fb374c9f0ac7a353f522d3e0217", size = 936534, upload-time = "2026-12-04T00:06:43.582Z" },
+    { url = "https://files.pythonhosted.org/packages/58/9f/c54c1285491e530c898de7be389368265660a2292afc18777f5d6c37f0ad/liger_kernel-0.8.4-py3-none-any.whl", hash = "sha256:9a5f184020080917111aba265ccf260547d7d93274829d6f02196d387a6a4111", size = 900182, upload-time = "2026-09-30T20:46:08.42Z" },
 ]
 
 [[package]]

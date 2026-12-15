@@ -14,7 +14,7 @@ from kibad_llm.document_trimming import (
 
 @pytest.fixture(scope="module")
 def tokenizer(tiny_tokenizer_path):
-    return AutoTokenizer.from_pretrained(tiny_tokenizer_path)
+    return AutoTokenizer.from_pretrained(tiny_tokenizer_path)  # nosec B615  # local directory
 
 
 @pytest.mark.parametrize(
@@ -102,7 +102,9 @@ def test_truncate_to_max_tokens_invalid_max_tokens(tokenizer):
 
 def test_document_trimmer(tiny_tokenizer_path):
     trimmer = DocumentTrimmer(tokenizer=str(tiny_tokenizer_path), max_tokens=10)
-    text = "Die Artenvielfalt im Moor wurde untersucht. " * 10 + "\n## References\nMüller (2020).\n"
+    text = (
+        "Die Artenvielfalt im Moor wurde untersucht. " * 10 + "\n## References\nMüller (2020).\n"
+    )
 
     trimmed = trimmer(text)
 
