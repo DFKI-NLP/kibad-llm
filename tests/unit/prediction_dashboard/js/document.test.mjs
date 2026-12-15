@@ -173,39 +173,55 @@ test("lists every matching occurrence in source order followed by unmatched anch
   assert.deepEqual(evidenceForValue(pond, evidence), []);
 });
 
-test("links duplicate records to their own quotes and statuses in both directions", (t) => {
+test("links duplicate records to their own quotes and restores All for a hidden target", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
+  const [all, correct] = ["all", "correct"].map((comparisonFilter) => ({
+    dataset: { comparisonFilter },
+    setAttribute(name, value) { this[name] = value; },
+    getAttribute(name) { return this[name]; },
+    addEventListener(type, handler) { this[type] = handler; },
+  }));
   /** Supply only the DOM operations used by the comparison panel and jump handler. */
   const element = () => ({
     dataset: {}, classList: { add() {} },
-    querySelector: element, querySelectorAll: () => [],
+    querySelector: element, querySelectorAll: () => [all, correct],
     append() {}, replaceChildren() {}, contains() { return true; },
     setAttribute() {}, removeAttribute() {}, addEventListener() {}, focus() {}, scrollIntoView() {},
   });
   globalThis.document = { createElement: element, createDocumentFragment: element };
   t.after(() => { delete globalThis.document; });
   const prediction = { organism_trends: [{ Trend: "increase" }, { Trend: "increase" }] };
+  const reference = { organism_trends: [{ Trend: "increase" }] };
   const paths = [0, 1].map((i) => ["organism_trends", i, "Trend"]);
   const items = paths.map((prediction_path, i) => ({ kind: "object", fields: {
-    Trend: { kind: "leaf", prediction_path, value: "increase", status: i ? "missing-reference" : "correct" },
+    Trend: {
+      kind: "leaf", prediction_path, value: "increase",
+      ...(i === 0 ? { status: "correct", reference_path: paths[0] } : { status: "missing-reference" }),
+    },
   } }));
   const comparison = { kind: "object", fields: { organism_trends: { kind: "array", items } } };
-  const evidence = documentEvidence({ comparison, requests: [{
-    start: 0, extraction: prediction,
-    evidence: paths.map((path, i) => ({
-      extraction_path: path, prediction_path: path, anchor: i ? "rose" : "grew", spans: [[5 * i, 5 * i + 4]],
-    })),
-  }] });
+  const text = "grew and rose";
+  const doc = { text, prediction, reference, comparison, requests: [{
+    start: 0, end: text.length, extraction: prediction,
+    evidence: [
+      { extraction_path: paths[0], prediction_path: paths[0], anchor: "grew", spans: [[0, 4]] },
+      { extraction_path: paths[1], prediction_path: paths[1], anchor: "rose", spans: [[9, 13]] },
+    ],
+  }] };
+  const evidence = documentEvidence(doc);
   assert.deepEqual(evidence.map(({ predictionLeaf }) => predictionLeaf.status), ["correct", "missing-reference"]);
 
   let selected;
   const panel = createComparisonPanel(element(), (leaf) => { selected = leaf; }, () => {});
-  panel.render({ prediction, comparison, reference: {} }, new Map());
+  panel.render(doc, new Map());
+  correct.click();
+  assert.equal(correct.getAttribute("aria-pressed"), "true");
   for (const [i, item] of items.entries()) {
     const leaf = item.fields.Trend;
     assert.deepEqual(evidenceForValue(leaf, evidence).map(({ index }) => index), [i]);
     assert.equal(panel.reveal(evidence[i].predictionLeaf), true);
     assert.strictEqual(selected, leaf);
+    assert.equal(all.getAttribute("aria-pressed"), String(i === 1));
   }
   t.mock.timers.tick(1700);
 });
