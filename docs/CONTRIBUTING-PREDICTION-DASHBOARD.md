@@ -91,6 +91,8 @@ RequestMetadata = {
 
 ### Prediction, reference, and comparison
 
+For the matching rules and a worked example, see [How predictions and references are compared](prediction-dashboard-docs.md#how-predictions-and-references-are-compared).
+
 `prediction` holds the saved `structured` object, or `null` when no final prediction was saved. `reference` holds the reference records for the document. An empty reference is `{}` and marks non-null prediction leaves as `missing-reference`. An unavailable reference is `null` and leaves predicted values `ungraded`. When both sources are unavailable, the exporter writes `comparison: null`.
 
 ```typescript

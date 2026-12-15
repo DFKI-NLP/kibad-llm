@@ -16,7 +16,7 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 ```
 
 - **Source Markdown.** Omit `--texts` if the predictions already contain the source Markdown. Otherwise, supply a JSONL archive with `file_name` and `text` fields. The exporter looks up missing source text by filename and lists predictions without usable source text as skipped.
-- **Reference data.** Supply both `--reference PATH` and `--reference-format FORMAT` to enable comparisons. Use `faktencheck-core` to compare only Core fields from a Faktencheck JSONL file, or `organism-trends` for the Wald CSV.
+- **Reference data.** Supply both `--reference PATH` and `--reference-format FORMAT` to enable comparisons. Use `faktencheck-core` for a Faktencheck JSONL file or `organism-trends` for the Wald CSV. The format determines [how the exporter handles missing documents](#matching-documents).
 
 The dashboard expects a version 1 inspection JSON. To update a file made with a preview version, regenerate it from the saved predictions and source text. [Inspection JSON format](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format)
 
@@ -38,6 +38,8 @@ Under **Field colors**, choose **Light** for light fills with dark text, **Dark*
 Overlapping quotes have a double underline, with stripes for four or more distinct quotes. Selecting evidence outlines the selected quotes in place of their underlines. With **Show tooltips** enabled, hover or focus a highlight to preview its linked fields and any overlap.
 
 ### Compare with a reference
+
+Each status tells you whether a value occurs in the final prediction, the reference or both. A value can be marked **Missing reference** even when its quote appears in the source. See [How predictions and references are compared](#how-predictions-and-references-are-compared) for the matching rules and an example.
 
 In **Prediction review**, use the status buttons to filter values. The buttons and their values share the same border styles.
 
@@ -68,3 +70,48 @@ To keep a portable copy, choose **Download ratings** under **Manual assessment J
 Keep the original inspection JSON alongside the ratings. To restore a download, open that exact file with **Upload file**, enable **Manual assessment**, then choose **Upload ratings**.
 
 The dashboard validates the whole upload before replacing the draft for the entire inspection. Values omitted from the upload become unrated, including values outside the current view. The dashboard asks for confirmation if the upload would change or clear any current ratings.
+
+## How predictions and references are compared
+
+**Prediction review** combines the final prediction and the reference for each document into one view. The exporter pairs corresponding records and compares their fields individually. **Correct** means the two sides agree. Since the reference itself can be incomplete or incorrect, check the source when assessing either side.
+
+An [evaluation experiment](USAGE.md#evaluation) may use different reference data, fields, preprocessing or matching rules. Counting dashboard statuses can therefore give different results from the reported metrics.
+
+### Matching documents
+
+The exporter removes the final extension from the prediction's filename and looks up the resulting ID in the reference. For example, `study.1.pdf` matches `study.1`.
+
+| Reference format   | ID field         | When the ID is absent                                                                                                                                          |
+| ------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `faktencheck-core` | `zotitem_ptr_id` | The reference is unavailable. Predicted values remain ungraded.                                                                                                |
+| `organism-trends`  | `Key`            | The Wald CSV lists only documents with annotated trends. The exporter treats the reference as empty and marks non-null predicted values **Missing reference**. |
+
+For Faktencheck Core, the exporter keeps only Core fields from the database, including within taxon and ecosystem records.
+
+### Matching values and records
+
+Within each list, the exporter first pairs equal entries regardless of their positions. It ignores field order and fields set to `null` when matching whole records. It pairs duplicates in order, once per occurrence. If the prediction lists `forest` twice and the reference lists it once, the first occurrence is **Correct** and the second is **Missing reference**.
+
+For unpaired records, the exporter tries the identifying fields below in order. At each step, all required values must be present and nonempty. Their combination must identify exactly one remaining record on each side.
+
+| List              | First try                                                                      | Then try                             |
+| ----------------- | ------------------------------------------------------------------------------ | ------------------------------------ |
+| `ecosystem_type`  | `term`                                                                         | No further match                     |
+| `taxa`            | `scientific_name`                                                              | `german_name`                        |
+| `organism_trends` | `Hauptgruppe_RoteListen`, `Lebensraum`, `Antwortvariable` and `Trend` together | The same combination without `Trend` |
+
+Records that remain ambiguous appear separately. The dashboard keeps the prediction order and appends unmatched reference entries.
+
+### Interpreting disagreements
+
+When a field has different values on the two sides, the dashboard shows both alternatives, prediction first.
+
+For example, suppose two paired records agree on the organism group, habitat and response variable, but the prediction says `decline` and the reference says `increase`. The three shared values are **Correct**. The trend appears as `"decline" | "increase"`, with `decline` marked **Missing reference** and `increase` marked **Missing prediction**.
+
+### Example
+
+Choose **Load example** and select `pond-survey.pdf`.
+
+- **Habitat.** The prediction lists `pond margin`. The reference lists `open water` followed by `pond margin`. The dashboard marks `pond margin` **Correct** despite its different position and `open water` **Missing prediction**.
+- **Taxa.** The records match by their German name, `Wasserkäfer`. Only the prediction includes the species group `insects`, so that value is marked **Missing reference**.
+- **Ecosystem type.** Select `pond` and follow its quote. The word appears in the source. The quote shows ❌ because the reference has no corresponding ecosystem term.
