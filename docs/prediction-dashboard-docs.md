@@ -4,6 +4,7 @@ Review saved predictions alongside their source Markdown and any reference data.
 
 - **Try the example.** Choose **Load example**, then select `pond-survey.pdf` to explore comparison statuses or `pond-margin-overlap.pdf` to see overlapping evidence.
 - **Review your own predictions.** Prepare an `inspection.json` file, then open it with **Upload file**. [Export an inspection file](#export-an-inspection-file)
+- **Check the method.** See [how evidence is matched](#how-evidence-is-matched) and [how predictions and references are compared](#how-predictions-and-references-are-compared).
 
 ## Export an inspection file
 
@@ -43,20 +44,20 @@ To reproduce a comparison, keep the export command, checkout revision and origin
 
 ## Review a document
 
-Choose a file under **Document**. **Source Markdown** shows the full text with matched evidence highlighted. **(text mismatch)** beside the filename means the available Markdown differs from the text used to make the prediction, so some highlights may be incomplete.
+Choose a file under **Document**. **Source Markdown** highlights matched quotes. If the filename shows **(text mismatch)**, check the [source text and request boundaries](#how-evidence-is-matched) before interpreting missing highlights.
 
 ### Trace evidence
 
-1. Select a source highlight and expand a quote under **Evidence at this selection**. Choose an entry to jump to its saved value in **Prediction review** when available.
-1. Select a predicted value to see its saved evidence, then choose an occurrence to jump back to the source. If a quote appears more than once, the dashboard lists each occurrence in source order and marks the one you selected.
+1. Select a highlight and expand a quote under **Evidence at this selection**. Choose an entry to jump to its linked prediction, if available.
+1. Select a predicted value to see its evidence. Choose an occurrence to return to the source. Repeated matches appear in source order with your selection marked.
 
-Both evidence lists show confidence on a five-star scale. For example, ⭐⭐⭐☆☆ means 3 out of 5. Scores outside the 1–5 scale appear as numbers. A ✅ means the predicted value matches the reference, and a ❌ means the value is missing from the reference. Ungraded values have no comparison icon.
+Both evidence lists show the [model's confidence](USAGE.md#prediction-confidence) in each request's extracted value. Integer scores from 1 to 5 appear as stars (⭐⭐⭐☆☆ means 3). Other scores appear as numbers. Scores stay separate across requests and do not affect matching or grading.
 
-Quotes marked **No source match** also appear under **Evidence without a source match**.
+The icon reports the linked final value's comparison status. ✅ means **Correct** and ❌ means **Missing reference**. Ungraded and unlinked entries have no icon.
 
-Under **Field colors**, choose **Light** for light fills with dark text, **Dark** (the default) for dark fills with white text, or **None** for neutral source highlights and underlined prediction values. The **Source Markdown** legend lists fields with matched evidence in all three modes.
+Under **Field colors**, choose **Dark** (default), **Light** or **None**. **None** uses neutral highlights and underlined predictions. The legend lists fields with matched evidence in every mode.
 
-Overlapping quotes have a double underline, with stripes for four or more distinct quotes. Selecting evidence outlines the selected quotes in place of their underlines. With **Show tooltips** enabled, hover or focus a highlight to preview its linked fields and any overlap.
+Overlapping quotes have a double underline, with stripes for four or more distinct quotes. Selection outlines the quotes. With **Show tooltips** enabled, hover or focus a highlight to preview its fields and overlap.
 
 ### Compare with a reference
 
@@ -75,7 +76,7 @@ Without a reference, all predictions are ungraded and filters stay hidden. The *
 
 ### Inspect saved request details
 
-Open **Request totals** to see saved errors, token usage, and how many requests reported each total. Open **Saved reasoning** to see the reasoning saved with individual requests. These panels appear when the corresponding data is available.
+**Saved reasoning** shows the reasoning recorded for each model request. **Request totals** counts messages, so one request can contribute several errors. Totals include only requests that reported the relevant data. For tokens, the dashboard uses each request's reported total or sums the first complete pair (input and output, then prompt and completion).
 
 ## Assess predictions and references
 
@@ -92,6 +93,30 @@ When browser storage is available, tabs in the same browser on the same dashboar
 Choose **Download ratings** to save ratings for all documents, especially if local saving fails. Keep the original inspection JSON. To restore ratings, open that exact file, enable **Manual assessment** and choose **Upload ratings**.
 
 The dashboard validates the whole upload and asks before changing or clearing existing ratings. The upload replaces the entire draft, so omitted values become unrated even outside the current view.
+
+## How evidence is matched
+
+The exporter searches for each quote and separately links the extracted value to the final prediction. Check the passage yourself to decide whether it supports that value. Only nonblank quotes appear, so scores saved without quotes are absent.
+
+### Finding the quote in the source
+
+The exporter searches the request's text range or the whole document if no range was saved. It trims whitespace and one pair of common surrounding quotation marks. Matching is case-sensitive and literal, except that any run of whitespace can replace another. Each quote matches all non-overlapping occurrences, even inside words. Different quotes can overlap.
+
+For example, `“pond margin”` matches across a line break. In `pond-survey.pdf`, one saved `pond margin` quote has two possible locations and one confidence score. Unmatched quotes remain under **Evidence without a source match**.
+
+**Text mismatch** means the Markdown differs from the text used for prediction. Highlights can shift or disappear because the exporter reuses the saved ranges, clipping them at the end of the available text. Without a saved text hash, it cannot detect changes.
+
+### Linking a quote to the final prediction
+
+Each request is matched separately. The extracted value must be non-null and equal the final value in the same field. List entries may move, but the [whole record must match](#matching-values-and-records), including fields excluded from grading. [Record identifiers](#customizing-record-matching) apply only to reference comparisons.
+
+| Identical entries in one request and the final prediction | How the quotes link                                       |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| Equal counts (e.g. 2 and 2)                               | Pair in occurrence order. Each copy keeps its own quotes. |
+| One final copy (e.g. 3 and 1)                             | All quotes link to that copy.                             |
+| Any other unequal counts (e.g. 3 and 2)                   | No links. The exporter cannot tell which copies survived. |
+
+Quotes for discarded values or missing predictions remain available without a link.
 
 ## How predictions and references are compared
 
