@@ -1,6 +1,18 @@
 """Verify the comparison rules and paths exported for prediction review."""
 
+import json
+
+from kibad_llm.config import PROJ_ROOT
 from kibad_llm.inspection.comparison import build_comparison, prediction_paths
+
+
+def test_dashboard_example_matches_exporter() -> None:
+    """Keep the comparisons shown in Load example consistent with the exporter."""
+    path = PROJ_ROOT / "docs" / "prediction-dashboard" / "example.json"
+    example = json.loads(path.read_text(encoding="utf-8"))
+    for document in example["documents"]:
+        actual = build_comparison(document["prediction"], document["reference"])
+        assert actual == document["comparison"], document["file_name"]
 
 
 def _leaves(node):
