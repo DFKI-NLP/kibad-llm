@@ -48,7 +48,7 @@ Choose a file under **Document**. **Source Markdown** highlights matched quotes.
 
 ### Trace evidence
 
-1. Select a highlight and expand a quote under **Evidence at this selection**. Choose an entry to jump to its linked prediction, if available.
+1. Select a highlight and expand a quote under **Evidence at this location**. Choose an entry to jump to its linked prediction, if available.
 1. Select a predicted value to see its evidence. Choose an occurrence to return to the source. Repeated matches appear in source order with your selection marked.
 
 Both evidence lists show the [model's confidence](USAGE.md#prediction-confidence) in each request's extracted value. Integer scores from 1 to 5 appear as stars (⭐⭐⭐☆☆ means 3). Other scores appear as numbers. Scores stay separate across requests and do not affect matching or grading.
