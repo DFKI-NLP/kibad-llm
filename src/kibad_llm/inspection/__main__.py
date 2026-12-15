@@ -7,6 +7,7 @@ import sys
 from tempfile import NamedTemporaryFile
 
 from kibad_llm.dataset.json import read_and_preprocess
+from kibad_llm.inspection.fields import PREDICTION_SCHEMAS
 from kibad_llm.inspection.references import REFERENCE_FORMATS, load_references
 
 
@@ -48,11 +49,21 @@ def main() -> None:
         "--texts", type=Path, help="Source JSONL file if text is stored separately"
     )
     parser.add_argument("--reference", type=Path, help="Optional evaluation reference file")
-    parser.add_argument("--reference-format", choices=REFERENCE_FORMATS)
+    parser.add_argument(
+        "--reference-format", choices=REFERENCE_FORMATS, help="Reference dataset format"
+    )
+    parser.add_argument(
+        "--prediction-schema",
+        choices=PREDICTION_SCHEMAS,
+        help="Fields requested for the final document prediction",
+    )
     parser.add_argument("--output", type=Path, required=True, help="Inspection JSON destination")
     args = parser.parse_args()
-    if (args.reference is None) != (args.reference_format is None):
-        parser.error("--reference and --reference-format must be supplied together")
+    comparison = (args.reference, args.reference_format, args.prediction_schema)
+    if any(comparison) and not all(comparison):
+        parser.error(
+            "--reference, --reference-format and --prediction-schema must be supplied together"
+        )
     inputs = (args.predictions, args.texts, args.reference)
     if any(path is not None and args.output.resolve() == path.resolve() for path in inputs):
         parser.error("--output must be separate from the input files")
@@ -69,7 +80,9 @@ def main() -> None:
             if args.reference is not None
             else None
         )
-        inspection = prepare_inspection(predictions, texts, references)
+        inspection = prepare_inspection(
+            predictions, texts, references, prediction_schema=args.prediction_schema
+        )
         skipped = inspection["skipped"]
         if skipped:
             print(

@@ -16,7 +16,24 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 ```
 
 - **Source Markdown.** Omit `--texts` if the predictions already contain the source Markdown. Otherwise, supply a JSONL archive with `file_name` and `text` fields. The exporter looks up missing source text by filename and lists predictions without usable source text as skipped.
-- **Reference data.** Supply both `--reference PATH` and `--reference-format FORMAT` to enable comparisons. Use `faktencheck-core` for a Faktencheck JSONL file or `organism-trends` for the Wald CSV. The format determines [how the exporter handles missing documents](#matching-documents).
+- **Reference data.** To compare values, supply `--reference PATH`, `--reference-format FORMAT` and `--prediction-schema SCHEMA` together. The format determines [how the exporter reads the reference](#matching-documents). Choose the schema used for the final document prediction, including all passes of a multi-pass run.
+
+This example compares an Environment extraction with the full Faktencheck database export.
+
+```bash
+uv run python -m kibad_llm.inspection predictions.jsonl.gz \
+  --texts source-texts.jsonl.gz \
+  --reference data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
+  --reference-format faktencheck --prediction-schema faktencheck-environment \
+  --output inspection.json
+```
+
+| Reference file                                       | `--reference-format` | `--prediction-schema`                                                                                                                                                                       |
+| ---------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Faktencheck JSONL, including the corrected Core file | `faktencheck`        | `faktencheck-core` for current Core or `faktencheck-core-legacy` for Core without ecosystem descriptions (runs 034 and 035)                                                                 |
+| Faktencheck JSONL                                    | `faktencheck`        | `faktencheck-all` for the full schema or all seven subgroups combined                                                                                                                       |
+| Faktencheck JSONL                                    | `faktencheck`        | `faktencheck-environment`, `faktencheck-spatial`, `faktencheck-temporal`, `faktencheck-study`, `faktencheck-biodiversity`, `faktencheck-drivers` or `faktencheck-measures` for one subgroup |
+| Wald CSV                                             | `organism-trends`    | `organism-trends`                                                                                                                                                                           |
 
 The dashboard expects a version 1 inspection JSON. To update a file made with a preview version, regenerate it from the saved predictions and source text. [Inspection JSON format](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format)
 
@@ -81,12 +98,16 @@ An [evaluation experiment](USAGE.md#evaluation) may use different reference data
 
 The exporter removes the final extension from the prediction's filename and looks up the resulting ID in the reference. For example, `study.1.pdf` matches `study.1`.
 
-| Reference format   | ID field         | When the ID is absent                                                                                                                                          |
-| ------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `faktencheck-core` | `zotitem_ptr_id` | The reference is unavailable. Predicted values remain ungraded.                                                                                                |
-| `organism-trends`  | `Key`            | The Wald CSV lists only documents with annotated trends. The exporter treats the reference as empty and marks non-null predicted values **Missing reference**. |
+| Reference format  | ID field         | When the ID is absent                                                                                                                                          |
+| ----------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `faktencheck`     | `zotitem_ptr_id` | The reference is unavailable. Predicted values remain ungraded.                                                                                                |
+| `organism-trends` | `Key`            | The Wald CSV lists only documents with annotated trends. The exporter treats the reference as empty and marks non-null predicted values **Missing reference**. |
 
-For Faktencheck Core, the exporter keeps only fields in the current Core schema, including within taxon and ecosystem records. For example, an ecosystem description can appear as **Missing prediction** if the model used an older schema that omitted this field.
+### Selecting comparable fields
+
+The exporter compares fields requested by the prediction schema and annotated by the reference dataset. It omits unrelated reference fields. For example, an Environment run can match `climate` in the full Faktencheck export without reporting missing taxa.
+
+For Faktencheck, a key appearing anywhere in the JSONL file counts as annotated, even if its value is `null`. This applies to nested keys too. The corrected Core file contains `taxa.species_group` but omits both taxon names. The exporter pairs records by the covered fields and leaves predicted names ungraded. A missing value for a covered field in an individual document still counts as a disagreement. For Organism Trends, the five selected CSV columns determine coverage even if a column is entirely blank.
 
 ### Matching values and records
 

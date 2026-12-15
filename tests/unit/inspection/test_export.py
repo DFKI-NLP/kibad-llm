@@ -241,6 +241,98 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
         assert (request["start"], request["end"]) == (0, len(document["text"]))
 
 
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--reference", "ref.jsonl", "--reference-format", "faktencheck"],
+        ["--reference", "ref.jsonl", "--prediction-schema", "faktencheck-core"],
+        ["--reference-format", "faktencheck", "--prediction-schema", "faktencheck-core"],
+    ],
+)
+def test_comparison_requires_all_three_options(options, monkeypatch, capsys):
+    """Report incomplete comparisons before trying to open any input files.
+
+    Args:
+        options: Incomplete reference and schema arguments.
+        monkeypatch: Fixture for setting the CLI arguments.
+        capsys: Fixture for reading the argument error.
+    """
+    monkeypatch.setattr(
+        sys, "argv", ["inspection", "predictions.jsonl", "--output", "out.json", *options]
+    )
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert "must be supplied together" in capsys.readouterr().err
+
+
+def test_cli_compares_only_annotated_fields_and_keeps_ungraded_evidence(
+    tmp_path, monkeypatch
+) -> None:
+    """Align partial references by covered fields without losing evidence or indices.
+
+    Args:
+        tmp_path: Temporary directory for the inputs and exported document.
+        monkeypatch: Fixture for setting the CLI arguments.
+    """
+    predictions = tmp_path / "predictions.jsonl"
+    reference = tmp_path / "reference.jsonl"
+    output = tmp_path / "inspection.json"
+    taxa = [
+        {"species_group": "plants", "german_name": "Eiche"},
+        {"species_group": "birds", "german_name": "Amsel"},
+    ]
+    row = {
+        "file_name": "sample.pdf",
+        "text": "Eiche",
+        "structured": {"taxa": taxa, "habitat": ["forest"]},
+        "structured_with_metadata_list": [
+            {
+                "taxa": [
+                    {
+                        "species_group": "plants",
+                        "german_name": {"content": "Eiche", "evidence_anchor": "Eiche"},
+                    }
+                ]
+            }
+        ],
+    }
+    predictions.write_text(json.dumps(row), encoding="utf-8")
+    reference.write_text(
+        '{"zotitem_ptr_id":"sample","taxa":[{"species_group":"birds"},{"species_group":"plants"}]}\n'
+        '{"zotitem_ptr_id":"other","habitat":null}\n',
+        encoding="utf-8",
+    )
+    args = [
+        "inspection",
+        str(predictions),
+        "--reference",
+        str(reference),
+        "--reference-format",
+        "faktencheck",
+        "--prediction-schema",
+        "faktencheck-core",
+        "--output",
+        str(output),
+    ]
+    monkeypatch.setattr(sys, "argv", args)
+    main()
+    document = json.loads(output.read_text(encoding="utf-8"))["documents"][0]
+    assert document["prediction"] == row["structured"]
+    fields = document["comparison"]["fields"]
+    # An absent annotation in one row differs from an entirely unannotated field.
+    assert fields["habitat"]["items"][0]["status"] == "missing-reference"
+    plants, birds = fields["taxa"]["items"]
+    for i, record in enumerate((plants, birds)):
+        group = record["fields"]["species_group"]
+        assert group["status"] == "correct"
+        assert group["reference_path"] == ["taxa", 1 - i, "species_group"]
+        name = record["fields"]["german_name"]
+        assert name["status"] == "ungraded"
+        assert name["prediction_path"] == ["taxa", i, "german_name"]
+    evidence = document["requests"][0]["evidence"][0]
+    assert evidence["prediction_path"] == plants["fields"]["german_name"]["prediction_path"]
+
+
 def test_only_the_document_comparison_grades_evidence() -> None:
     """Keep request evidence independent of the optional reference."""
     habitat = {"habitat": ["forest"]}
@@ -252,8 +344,10 @@ def test_only_the_document_comparison_grades_evidence() -> None:
         },
     }
     predictions: Rows = {"sample.pdf": row}
-    references = References({"sample": habitat})
-    graded = prepare_inspection(predictions, references=references)["documents"][0]
+    references = References({"sample": habitat}, fields={"habitat": {}})
+    graded = prepare_inspection(
+        predictions, references=references, prediction_schema="faktencheck-core"
+    )["documents"][0]
     ungraded = prepare_inspection(predictions)["documents"][0]
     assert graded["requests"] == ungraded["requests"]
     assert graded["comparison"]["fields"]["habitat"]["items"][0]["status"] == "correct"
@@ -262,8 +356,12 @@ def test_only_the_document_comparison_grades_evidence() -> None:
 def test_export_distinguishes_empty_reference_from_unavailable_reference() -> None:
     """Keep availability even when both documents have identical comparison trees."""
     row = {"text": "source", "structured": {"habitat": []}, "structured_with_metadata": {}}
-    references = References({"known": {}})
-    result = prepare_inspection({"known.pdf": row, "unknown.pdf": row}, references=references)
+    references = References({"known": {}}, fields={"habitat": {}})
+    result = prepare_inspection(
+        {"known.pdf": row, "unknown.pdf": row},
+        references=references,
+        prediction_schema="faktencheck-core",
+    )
     known, unknown = result["documents"]
     assert known["reference"] == {}
     assert unknown["reference"] is None

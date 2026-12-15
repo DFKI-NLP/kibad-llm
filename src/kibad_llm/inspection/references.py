@@ -7,14 +7,10 @@ from typing import Any
 
 from kibad_llm.dataset.csv import read_grouped_csv_records
 from kibad_llm.dataset.json import read_and_preprocess
-from kibad_llm.schema.types import (
-    EcosystemStudyFeaturesCoreFields,
-    EcosystemType,
-    Taxa,
-)
+from kibad_llm.inspection.fields import Fields, annotated_fields
 from kibad_llm.utils.path import strip_filename_extension
 
-REFERENCE_FORMATS = ("faktencheck-core", "organism-trends")
+REFERENCE_FORMATS = ("faktencheck", "organism-trends")
 _TREND_COLUMNS = [
     "Hauptgruppe_RoteListen",
     "Untergruppe_RoteListen",
@@ -30,10 +26,12 @@ class References:
 
     Attributes:
         documents: Nested reference fields indexed by evaluation record ID.
+        fields: Fields annotated across the dataset, including empty columns.
         missing: Fallback for datasets that annotate only positives.
     """
 
     documents: Mapping[str, dict[str, Any]]
+    fields: Fields
     missing: dict[str, Any] | None = None
 
     def for_document(self, filename: str) -> dict[str, Any] | None:
@@ -48,31 +46,12 @@ class References:
         return self.documents.get(strip_filename_extension(filename), self.missing)
 
 
-def _faktencheck_core_fields(row: dict[str, Any]) -> dict[str, Any]:
-    """Keep only Core fields before aligning records with predictions.
-
-    Args:
-        row: A database export or a partial reference for one document.
-
-    Returns:
-        The original values and list order without database-only fields.
-    """
-    fields = {k: v for k, v in row.items() if k in EcosystemStudyFeaturesCoreFields.model_fields}
-    for name, model in (("taxa", Taxa), ("ecosystem_type", EcosystemType)):
-        records = fields.get(name)
-        if records is not None:
-            fields[name] = [
-                {k: v for k, v in record.items() if k in model.model_fields} for record in records
-            ]
-    return fields
-
-
 def load_references(path: Path, reference_format: str) -> References:
-    """Load a Faktencheck Core JSONL or a Wald Organism Trends CSV reference.
+    """Load a Faktencheck JSONL or a Wald Organism Trends CSV reference.
 
     Args:
         path: Local reference file used by the corresponding evaluation dataset.
-        reference_format: One of `faktencheck-core` or `organism-trends`.
+        reference_format: One of `faktencheck` or `organism-trends`.
 
     Returns:
         Reference records indexed by the same document IDs as in evaluation.
@@ -80,14 +59,14 @@ def load_references(path: Path, reference_format: str) -> References:
     Raises:
         ValueError: If the reference format is unsupported.
     """
-    if reference_format == "faktencheck-core":
-        core_rows = read_and_preprocess(path, id_key="zotitem_ptr_id")
-        return References(
-            {str(record_id): _faktencheck_core_fields(row) for record_id, row in core_rows.items()}
-        )
+    if reference_format == "faktencheck":
+        records = read_and_preprocess(path, id_key="zotitem_ptr_id")
+        documents = {str(record_id): row for record_id, row in records.items()}
+        return References(documents, annotated_fields(documents.values()))
     if reference_format == "organism-trends":
         rows = read_grouped_csv_records(
             str(path), output_key="organism_trends", columns=_TREND_COLUMNS
         )
-        return References(rows, missing={})
+        fields: Fields = {"organism_trends": {column: {} for column in _TREND_COLUMNS}}
+        return References(rows, fields, missing={})
     raise ValueError(f"Unknown reference format: {reference_format}")

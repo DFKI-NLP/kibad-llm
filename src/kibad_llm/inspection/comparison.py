@@ -3,6 +3,8 @@
 from collections.abc import Callable, Hashable
 from typing import Any
 
+from kibad_llm.inspection.fields import Fields, select_fields
+
 _TREND_IDENTITY = ("Hauptgruppe_RoteListen", "Lebensraum", "Antwortvariable")
 _RECORD_IDENTITIES = {
     "ecosystem_type": (("term",),),
@@ -179,15 +181,17 @@ def _compare(
     has_reference: bool,
     prediction_path: _Path | None,
     reference_path: _Path | None,
+    fields: Fields | None,
 ) -> dict[str, Any]:
     """Align the children at one location or assign a status to its leaf.
 
     Args:
         prediction: Saved value at this location, or `None` if absent.
         reference: Aligned reference value, or `None` if absent.
-        has_reference: Whether a reference was available for the document.
+        has_reference: Whether the reference covers this part of the prediction.
         prediction_path: Original path on the prediction side, or None if absent.
         reference_path: Original path on the reference side, or None if absent.
+        fields: Comparable fields at this level, or None for unrestricted comparison.
 
     Returns:
         A comparison node with child nodes or a leaf value and status.
@@ -207,7 +211,9 @@ def _compare(
         left_items: list[Any] = prediction or []
         right_items: list[Any] = reference or []
         path = prediction_path or reference_path
-        pairs = _align_items(left_items, right_items, path[-1] if path else None)
+        # Match using only annotated fields. Keep the original records for display and evidence.
+        comparable = select_fields(left_items, fields) if fields is not None else left_items
+        pairs = _align_items(comparable, right_items, path[-1] if path else None)
         items = [
             _compare(
                 left_items[left_index] if left_index is not None else None,
@@ -215,6 +221,7 @@ def _compare(
                 has_reference,
                 _child_path(prediction_path, left_index),
                 _child_path(reference_path, right_index),
+                fields,
             )
             for left_index, right_index in pairs
         ]
@@ -227,9 +234,10 @@ def _compare(
             key: _compare(
                 left.get(key),
                 right.get(key),
-                has_reference,
+                has_reference and (fields is None or key in fields),
                 _child_path(prediction_path, key if key in left else None),
                 _child_path(reference_path, key if key in right else None),
+                fields.get(key) if fields is not None else None,
             )
             for key in dict.fromkeys((*left, *right))
         }
@@ -242,8 +250,8 @@ def _compare(
     ):
         return {
             "kind": "alternatives",
-            "prediction": _compare(prediction, None, has_reference, prediction_path, None),
-            "reference": _compare(None, reference, has_reference, None, reference_path),
+            "prediction": _compare(prediction, None, has_reference, prediction_path, None, fields),
+            "reference": _compare(None, reference, has_reference, None, reference_path, fields),
         }
 
     status = "ungraded"
@@ -258,13 +266,19 @@ def _compare(
 
 
 def build_comparison(
-    prediction: dict[str, Any] | None, reference: dict[str, Any] | None
+    prediction: dict[str, Any] | None,
+    reference: dict[str, Any] | None,
+    *,
+    fields: Fields | None = None,
 ) -> dict[str, Any] | None:
     """Build the review tree, preserving paths into both original sources.
 
     Args:
         prediction: Saved prediction, or None when no final prediction is available.
-        reference: Reference records, or None when no reference is available.
+        reference: Selected reference records, or None when no reference is available.
+
+    Keyword Args:
+        fields: Fields shared by the schema and dataset. Omit to compare all fields.
 
     Returns:
         A JSON-ready comparison tree, or None when both inputs are unavailable.
@@ -277,4 +291,5 @@ def build_comparison(
         reference is not None,
         () if prediction is not None else None,
         () if reference is not None else None,
+        fields,
     )

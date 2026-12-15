@@ -93,7 +93,9 @@ RequestMetadata = {
 
 For the matching rules and a worked example, see [How predictions and references are compared](prediction-dashboard-docs.md#how-predictions-and-references-are-compared).
 
-`prediction` holds the saved `structured` object, or `null` when no final prediction was saved. `reference` holds the reference records for the document. An empty reference is `{}` and marks non-null prediction leaves as `missing-reference`. An unavailable reference is `null` and leaves predicted values `ungraded`. When both sources are unavailable, the exporter writes `comparison: null`.
+`prediction` holds the complete saved `structured` object, or `null` when no final prediction was saved. `reference` holds the document's reference records restricted to the [comparable fields](prediction-dashboard-docs.md#selecting-comparable-fields). List alignment uses those same fields on both sides. The exporter keeps the original prediction indices and marks non-null predictions outside the comparison `ungraded`, so their evidence and ratings remain available.
+
+An empty reference is `{}` and marks non-null predictions in covered fields as `missing-reference`. An unavailable reference is `null` and leaves all predicted values `ungraded`. When both sources are unavailable, the exporter writes `comparison: null`.
 
 ```typescript
 ComparisonNode = (

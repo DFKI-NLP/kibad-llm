@@ -5,6 +5,7 @@ from hashlib import sha256
 from typing import Any
 
 from kibad_llm.inspection.comparison import build_comparison, prediction_paths
+from kibad_llm.inspection.fields import PREDICTION_SCHEMAS, select_fields
 from kibad_llm.inspection.references import References
 from kibad_llm.schema.metadata import (
     find_anchor_match_spans,
@@ -185,7 +186,11 @@ def _request_rows(row: dict[str, Any]) -> Iterator[dict[str, Any]]:
 
 
 def prepare_inspection(
-    predictions: Rows, source_texts: Rows | None = None, references: References | None = None
+    predictions: Rows,
+    source_texts: Rows | None = None,
+    references: References | None = None,
+    *,
+    prediction_schema: str | None = None,
 ) -> dict[str, Any]:
     """Build inspection JSON without reading files or calling an extraction backend.
 
@@ -194,6 +199,9 @@ def prepare_inspection(
         source_texts: Optional source rows indexed by filename.
         references: Optional reference dataset loaded for these predictions.
 
+    Keyword Args:
+        prediction_schema: Name of the schema used for the run, required for comparisons.
+
     Returns:
         Versioned inspection data with inspectable documents and skipped filenames.
 
@@ -201,6 +209,13 @@ def prepare_inspection(
         ValueError: If a prediction needs a source archive or contains invalid data.
         KeyError: If a request lacks its structured extraction with metadata.
     """
+    if (references is None) != (prediction_schema is None):
+        raise ValueError("Supply the prediction schema and references together")
+    fields = (
+        select_fields(PREDICTION_SCHEMAS[prediction_schema], references.fields)
+        if prediction_schema is not None and references is not None
+        else None
+    )
     documents: list[dict[str, Any]] = []
     skipped = []
     for filename, row in predictions.items():
@@ -220,6 +235,8 @@ def prepare_inspection(
             raise ValueError(f"{filename}: structured prediction must be a JSON object or null")
 
         reference = references.for_document(filename) if references is not None else None
+        if reference is not None and fields is not None:
+            reference = select_fields(reference, fields)
         try:
             requests = [
                 _request(text, request, prediction, text_hash_mismatch=text_hash_mismatch)
@@ -234,7 +251,7 @@ def prepare_inspection(
             "prediction": prediction,
             "reference": reference,
             "requests": requests,
-            "comparison": build_comparison(prediction, reference),
+            "comparison": build_comparison(prediction, reference, fields=fields),
         }
         if text_hash_mismatch:
             document["text_hash_mismatch"] = True
