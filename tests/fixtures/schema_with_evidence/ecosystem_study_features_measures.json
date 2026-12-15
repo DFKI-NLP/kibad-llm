@@ -5,31 +5,23 @@
       "description": "Schutzgebiet mit Name, Beschreibung und Erfolg.",
       "properties": {
         "name": {
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "content": {
-                  "type": "string"
-                },
-                "evidence_anchor": {
-                  "type": "string",
-                  "description": "Verbatim excerpt from the source text supporting the extracted content."
-                }
-              },
-              "required": [
-                "content",
-                "evidence_anchor"
-              ],
-              "additionalProperties": false
+          "type": "object",
+          "properties": {
+            "content": {
+              "type": "string"
             },
-            {
-              "type": "null"
+            "evidence_anchor": {
+              "type": "string",
+              "description": "Verbatim excerpt from the source text supporting the extracted content."
             }
+          },
+          "required": [
+            "content",
+            "evidence_anchor"
           ],
-          "default": null,
-          "description": "Name des Schutzgebiets",
-          "title": "Name"
+          "additionalProperties": false,
+          "title": "Name",
+          "description": "Name des Schutzgebiets"
         },
         "description": {
           "anyOf": [
@@ -78,6 +70,7 @@
         }
       },
       "required": [
+        "name",
         "success"
       ],
       "title": "ConservationArea",
