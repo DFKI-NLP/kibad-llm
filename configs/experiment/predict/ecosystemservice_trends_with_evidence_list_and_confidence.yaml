@@ -1,0 +1,26 @@
+# @package _global_
+
+# Like ecosystemservice_trends, but each extracted value is supported by a list of up to three verbatim quotes
+# (instead of a single quote) and rated with a confidence score from 1 to 5. Each quote is located in the text
+# (`evidence_anchor_matches` in `structured_with_metadata_list`), so that relations can be filtered by how often
+# and where in the paper they are stated, combined with the confidence. The text is stored in the predictions to
+# map the quote positions to the sections of the paper.
+#
+# Three quotes cover a result that is restated in abstract, results and conclusion; the prompt asks for further
+# quotes only in that case (see configs/extractor/prompt_template/ecosystem_service_with_evidence_list_and_confidence.yaml).
+
+# To execute this experiment run:
+# uv run -m kibad_llm.predict experiment/predict=ecosystemservice_trends_with_evidence_list_and_confidence \
+#   pdf_directory=path/to/pdf/files
+
+defaults:
+  - ecosystemservice_trends
+  - override /extractor/prompt_template: ecosystem_service_with_evidence_list_and_confidence
+
+extractor:
+  evidence_anchor_max_items: 3
+  evidence_anchor_description: "Wörtliche Zitate aus dem Originaltext, die den extrahierten Inhalt belegen (das beste zuerst)."
+  include_confidence: true
+  confidence_description: "Wie sicher bist du, den korrekten Wert extrahiert zu haben? (1–5)"
+
+store_text_in_predictions: true

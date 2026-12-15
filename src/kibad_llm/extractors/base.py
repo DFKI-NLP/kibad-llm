@@ -55,6 +55,10 @@ from kibad_llm.utils.log import warn_once
 
 logger = logging.getLogger(__name__)
 
+# wrapper keys for a single evidence anchor, or a list of them (see `evidence_anchor_max_items`)
+EVIDENCE_ANCHOR_KEY = "evidence_anchor"
+EVIDENCE_ANCHORS_KEY = "evidence_anchors"
+
 
 class TextOffsetValueError(ValueError):
     """Raised when text offset is invalid."""
@@ -347,12 +351,60 @@ def _find_anchor_match_spans(text: str, anchor: str) -> list[tuple[int, int]]:
     return [(m.start(), m.end()) for m in re.finditer(pattern, text)]
 
 
+def _locate_evidence_anchor(
+    anchor: str,
+    *,
+    text: str,
+    token_spans: list[tuple[int, int]],
+    num_matches_key: str,
+    start_key: str,
+    end_key: str,
+    snippet_key: str,
+    snippet_margin: int,
+    character_offset: int,
+) -> dict[str, Any]:
+    """Locate one evidence anchor in `text`.
+
+    Args:
+        anchor: Non-empty anchor text to search for.
+        text: The text to search in.
+        token_spans: Precomputed list of (start_offset, end_offset) tuples for each token in `text`.
+        num_matches_key: The key for the number of matches of the anchor in the text.
+        start_key: The key for the start character offset of the first match.
+        end_key: The key for the end character offset of the first match.
+        snippet_key: The key for the snippet around the first match.
+        snippet_margin: Number of tokens to include before and after the match in the snippet.
+        character_offset: Offset to add to the start/end character positions.
+
+    Returns:
+        A dict with `num_matches_key`, plus `start_key`, `end_key`, and `snippet_key` for the
+        first match if there is one.
+    """
+    anchor_matches = _find_anchor_match_spans(text=text, anchor=anchor)
+    out: dict[str, Any] = {num_matches_key: len(anchor_matches)}
+    if anchor_matches:
+        # just take the first match
+        start, end = anchor_matches[0]
+        out[start_key] = start + character_offset
+        out[end_key] = end + character_offset
+        out[snippet_key] = _snippet_for_span(
+            start,
+            end,
+            text=text,
+            token_spans=token_spans,
+            token_margin=snippet_margin,
+        )
+    return out
+
+
 def augment_metadata_node_with_evidence(
     node: Mapping[str, Any],
     text: str,
     token_spans: list[tuple[int, int]],
     *,
-    anchor_key: str = "evidence_anchor",
+    anchor_key: str = EVIDENCE_ANCHOR_KEY,
+    anchors_key: str = EVIDENCE_ANCHORS_KEY,
+    matches_key: str = "evidence_anchor_matches",
     num_matches_key: str = "evidence_num_matches",
     start_key: str = "first_evidence_start",
     end_key: str = "first_evidence_end",
@@ -375,11 +427,19 @@ def augment_metadata_node_with_evidence(
     If no anchor is present (or no matches exist), the wrapper is returned unchanged except for
     `num_matches_key` (only added when an anchor is a non-empty string).
 
+    A wrapper with a list of anchors instead, like:
+        {"content": ..., "evidence_anchors": ["...", "..."], ...}
+
+    gets `matches_key`: a list aligned with the anchors, where each entry holds the keys above
+    for one anchor (an empty dict for an anchor that is not a non-empty string).
+
     Args:
         node: The metadata wrapper dict to augment.
         text: The original text to search for evidence anchors.
         token_spans: Precomputed list of (start_offset, end_offset) tuples for each token in `text`.
         anchor_key: The key in wrapper dicts that holds the evidence anchor text.
+        anchors_key: The key in wrapper dicts that holds a list of evidence anchor texts.
+        matches_key: The key to add for the per-anchor locations of a list of anchors.
         num_matches_key: The key to add for the number of matches of the anchor in the text.
         start_key: The key to add for the start character offset of the anchor.
         end_key: The key to add for the end character offset of the anchor.
@@ -399,24 +459,27 @@ def augment_metadata_node_with_evidence(
         raise ValueError("evidence snippet_margin must be >= 0")
 
     out: dict[str, Any] = dict(node)
+    locate = partial(
+        _locate_evidence_anchor,
+        text=text,
+        token_spans=token_spans,
+        num_matches_key=num_matches_key,
+        start_key=start_key,
+        end_key=end_key,
+        snippet_key=snippet_key,
+        snippet_margin=snippet_margin,
+        character_offset=character_offset,
+    )
 
     # do we have a non-empty evidence anchor?
     anchor = node.get(anchor_key)
     if isinstance(anchor, str) and anchor:
-        anchor_matches = _find_anchor_match_spans(text=text, anchor=anchor)
-        out[num_matches_key] = len(anchor_matches)
-        if len(anchor_matches) > 0:
-            # just take the first match
-            start, end = anchor_matches[0]
-            out[start_key] = start + character_offset
-            out[end_key] = end + character_offset
-            out[snippet_key] = _snippet_for_span(
-                start,
-                end,
-                text=text,
-                token_spans=token_spans,
-                token_margin=snippet_margin,
-            )
+        out.update(locate(anchor))
+
+    # do we have a list of evidence anchors?
+    anchors = node.get(anchors_key)
+    if isinstance(anchors, list):
+        out[matches_key] = [locate(a) if isinstance(a, str) and a else {} for a in anchors]
 
     return out
 
@@ -659,6 +722,7 @@ def extract_from_text(
     character_start: int = 0,
     character_end: int | None = None,
     *,
+    evidence_anchor_max_items: int | None = None,
     include_confidence: bool = False,
     confidence_description: str = "How confident are you that the extracted value is correct? (1–5)",
     history: list[SimpleChatMessage] | None = None,
@@ -693,7 +757,8 @@ def extract_from_text(
             evidence alone uses the original schema. Guided decoding uses the wrapped schema in either case.
         evidence_anchor_description: Description for the evidence anchor field.
         wrapped_content_description: Optional description for the content field in the metadata wrapper.
-        evidence_before_content: Place `evidence_anchor` before `content` when evidence is enabled.
+        evidence_before_content: Place `evidence_anchor` (or `evidence_anchors`) before `content` when
+            evidence is enabled.
             Decoders that follow schema order can then quote the evidence before emitting the value.
             Confidence follows the extracted value.
         response_has_metadata: If True, the output is expected to have each leaf value wrapped in
@@ -705,6 +770,11 @@ def extract_from_text(
             Defaults to 0 (process from the beginning of the text).
         character_end: Optional character offsets to specify a substring of `text` to process.
             If None (default), processes until the end of the text.
+        evidence_anchor_max_items: Ask for a list of 1 to this many verbatim quotes per extracted
+            value (`evidence_anchors`) instead of a single `evidence_anchor`. Each quote is located
+            in the text, see `evidence_anchor_matches` in
+            [`augment_metadata_node_with_evidence`][..augment_metadata_node_with_evidence].
+            Requires `include_evidence`. With None (default), a single anchor is requested.
         include_confidence: Ask the model for an integer score from 1 to 5 for each extracted
             terminal value. Requires an unwrapped extraction schema. Scores are saved in
             `structured_with_metadata`.
@@ -723,7 +793,8 @@ def extract_from_text(
 
     Raises:
         TextOffsetValueError: If character_start and/or character_end are set erroneously.
-        ValueError: If guided decoding, evidence wrapping, or confidence is enabled without a schema.
+        ValueError: If guided decoding, evidence wrapping, or confidence is enabled without a schema,
+            or if `evidence_anchor_max_items` is set without `include_evidence` or is below 1.
     """
     # setting the log level on every query is suboptimal, but the simplest solution in our current architecture
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -748,12 +819,32 @@ def extract_from_text(
     if use_wrapped_schema_in_prompt is None:
         use_wrapped_schema_in_prompt = include_confidence
 
+    if evidence_anchor_max_items is not None:
+        if not include_evidence:
+            raise ValueError("evidence_anchor_max_items requires include_evidence to be True.")
+        if evidence_anchor_max_items < 1:
+            raise ValueError(
+                f"evidence_anchor_max_items must be at least 1, but is {evidence_anchor_max_items}."
+            )
+
     metadata_schema: dict[str, Any] = {}
+    evidence_key = (
+        EVIDENCE_ANCHOR_KEY if evidence_anchor_max_items is None else EVIDENCE_ANCHORS_KEY
+    )
     if include_evidence:
-        metadata_schema["evidence_anchor"] = {
-            "type": "string",
-            "description": evidence_anchor_description,
-        }
+        if evidence_anchor_max_items is None:
+            metadata_schema[evidence_key] = {
+                "type": "string",
+                "description": evidence_anchor_description,
+            }
+        else:
+            metadata_schema[evidence_key] = {
+                "type": "array",
+                "items": {"type": "string"},
+                "minItems": 1,
+                "maxItems": evidence_anchor_max_items,
+                "description": evidence_anchor_description,
+            }
         if not use_guided_decoding:
             warn_once(
                 "include_evidence is True but use_guided_decoding is False. "
@@ -775,7 +866,7 @@ def extract_from_text(
             content_key=WRAPPED_CONTENT_KEY,
             content_description=wrapped_content_description,
             metadata_before_content=(
-                ("evidence_anchor",) if include_evidence and evidence_before_content else ()
+                (evidence_key,) if include_evidence and evidence_before_content else ()
             ),
         )
         # since we wrapped terminals with metadata, we expect metadata in the response

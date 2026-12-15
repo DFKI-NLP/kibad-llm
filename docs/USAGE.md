@@ -271,11 +271,26 @@ The same annotation is rendered once per field occurrence. Independent annotatio
 
 The `include_evidence` option wraps extracted values with an evidence anchor. The bundled evidence config sets `use_wrapped_schema_in_prompt: true` so the model sees the wrapped schema in its prompt.
 
+Set `evidence_anchor_max_items` to a number N to request a list of 1 to N verbatim quotes per extracted value (`evidence_anchors`) instead of a single `evidence_anchor`, e.g. to see how often a result is stated in a text. Each quote is located in the text like a single anchor; the locations are stored in the list `evidence_anchor_matches`, aligned with the quotes:
+
+```json
+{
+  "content": "pos",
+  "evidence_anchors": ["Mixed stands were more productive.", "productivity increased with tree species richness"],
+  "evidence_anchor_matches": [
+    {"evidence_num_matches": 1, "first_evidence_start": 812, "first_evidence_end": 846, "first_evidence_snippet": "..."},
+    {"evidence_num_matches": 0}
+  ]
+}
+```
+
+The prompt should explain when to add further quotes, so that the list is not padded. The experiment [ecosystemservice_trends_with_evidence_list_and_confidence](/configs/experiment/predict/ecosystemservice_trends_with_evidence_list_and_confidence.yaml) requests up to three quotes and a confidence score per value, with the rules in its [prompt template](/configs/extractor/prompt_template/ecosystem_service_with_evidence_list_and_confidence.yaml), and stores the text in the predictions to map the quotes to the sections of a paper.
+
 When migrating an extractor config, Hydra override, or Python call, rename `adjust_schema_for_evidence_detection` to `include_evidence` and `adjust_schema_description_for_evidence_detection` to `use_wrapped_schema_in_prompt`. Keep the same boolean values. Use the recorded code revision to replay older experiments verbatim.
 
 Set `schema_description_kwargs` inside `extractor.prompt_template` to configure the readable description. `include_field_descriptions=False` hides property documentation completely; `type_description_prefix=None` hides root/type documentation; `choices_description_prefix=None` hides enum documentation. These options work at every nesting level. `choices_prefix=None` hides enum values independently of their documentation. The deprecated `include_type_descriptions=False` remains supported.
 
-This is a prompt summary, not a complete JSON Schema validator. Local references, inline objects, arrays, nullable unions, and enum compositions are supported. Enum unions combine choices and enum intersections retain their common choices. General structural unions display a representative non-null branch. Unresolved or recursive references, list-valued `type`, and multi-branch structural `allOf` raise `ValueError` instead of producing an incomplete or infinitely recursive description. Cardinality retains the existing convention: arrays use `0..*`; other fields use `0..1` if a default is present, otherwise `1`.
+This is a prompt summary, not a complete JSON Schema validator. Local references, inline objects, arrays, nullable unions, and enum compositions are supported. Enum unions combine choices and enum intersections retain their common choices. General structural unions display a representative non-null branch. Unresolved or recursive references, list-valued `type`, and multi-branch structural `allOf` raise `ValueError` instead of producing an incomplete or infinitely recursive description. Cardinality retains the existing convention: arrays use `0..*`, or their `minItems`/`maxItems` bounds if given (e.g. `1..3`); other fields use `0..1` if a default is present, otherwise `1`.
 
 This template includes the full JSON Schema.
 

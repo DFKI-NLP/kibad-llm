@@ -82,9 +82,10 @@ class _SchemaInterpreter:
                     d for d in value.descriptions if d.source != description.source
                 ),
             )
-        cardinality = (
-            "0..*" if value.type_name == "array" else ("0..1" if "default" in node else "1")
-        )
+        if value.type_name == "array":
+            cardinality = f"{node.get('minItems', 0)}..{node.get('maxItems', '*')}"
+        else:
+            cardinality = "0..1" if "default" in node else "1"
         return _Field(name, description, cardinality, value)
 
     def value(
@@ -333,7 +334,8 @@ def build_schema_description(
     variant together with its documentation. A `const` is shown as a single choice. Other
     structural unions, e.g. mixing objects with strings, display the first typed non-null branch.
     Enum unions combine choices; enum intersections keep their common choices.
-    Cardinality follows the existing display convention: arrays use `0..*`, other
+    Cardinality follows the existing display convention: arrays use `0..*`, or their
+    `minItems`/`maxItems` bounds if given (e.g. `1..3`), other
     fields use `0..1` when they have a default, otherwise `1`. This is a prompt
     summary, not a complete JSON Schema validator.
 

@@ -259,7 +259,14 @@ system_message: |
   Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.
 
   Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
-  Gib **ausschließlich** gültiges JSON nach dem folgenden Schema zurück. Allerdings besteht jedes Feld aus einem
+  Gib **ausschließlich** gültiges JSON nach dem folgenden Schema zurück. {evidence_instructions}
+
+  {schema_description}
+
+# Explains the metadata subfields of each field (a single "evidence_anchor" here). Variants of this template
+# replace it, e.g. ecosystem_service_with_evidence_list_and_confidence.yaml for a list of quotes plus confidence.
+evidence_instructions: |-
+  Allerdings besteht jedes Feld aus einem
   "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
   du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
 
@@ -272,7 +279,5 @@ system_message: |
     Einfluss.
   - Zitiere nie diese Anleitung oder die Schemabeschreibung, sondern nur den Studientext.
   - Für "Arten" genügt die Textstelle, in der die Art genannt wird.
-
-  {schema_description}
 
 # user_message: ... (not modified from default.yaml)

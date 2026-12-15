@@ -8,6 +8,7 @@ import pytest
 
 from kibad_llm.extractors.base import (
     _find_anchor_match_spans,
+    augment_metadata_node_with_evidence,
     check_utf8_encodable,
     extract_from_text,
     strip_metadata,
@@ -111,6 +112,124 @@ def test_find_anchor_match_spans_prefers_exact_over_lenient_matches() -> None:
 @pytest.mark.parametrize("anchor", ["", "  ", "\u2026", "lower productivity", "**"])
 def test_find_anchor_match_spans_without_match(anchor) -> None:
     assert _find_anchor_match_spans(TEXT, anchor) == []
+
+
+QUOTED_TEXT = (
+    "Abstract: Mixed stands were more productive.\n\n"
+    "Results: Productivity increased with species richness."
+)
+QUOTES = ["Mixed stands were more productive.", "Productivity increased with species richness."]
+
+
+def test_augment_metadata_node_with_evidence_locates_each_anchor_of_a_list() -> None:
+    """Locate every anchor of a list, aligned with the list and shifted by the offset."""
+    node = {"content": "pos", "evidence_anchors": [*QUOTES, "Not in the text.", "", None]}
+    out = augment_metadata_node_with_evidence(
+        node, QUOTED_TEXT, token_spans=[], character_offset=100
+    )
+
+    assert out["evidence_anchors"] == node["evidence_anchors"]
+    first, second, missing, empty, invalid = out["evidence_anchor_matches"]
+    for quote, match in zip(QUOTES, (first, second)):
+        start = QUOTED_TEXT.index(quote)
+        assert match["evidence_num_matches"] == 1
+        assert (match["first_evidence_start"], match["first_evidence_end"]) == (
+            start + 100,
+            start + len(quote) + 100,
+        )
+    assert missing == {"evidence_num_matches": 0}
+    assert empty == invalid == {}
+    # no single-anchor keys for a list of anchors
+    assert "evidence_num_matches" not in out
+
+
+def _quote_list_llm(anchors: list[str], seen: dict[str, Any]) -> LLM:
+    """Build a test backend that records the decoding schema and returns the given anchors."""
+
+    class TestLLM(LLM):
+        """Return a fixed wrapped response without contacting a backend."""
+
+        def call_llm_chat_with_guided_decoding(
+            self, messages, *, json_schema=None, **kwargs
+        ) -> ChatResponse:
+            """Record the schema and return the test response."""
+            seen["schema"] = json_schema
+            response = {"trend": {"content": "pos", "evidence_anchors": anchors}}
+            return ChatResponse(message=ChatMessage(content=json.dumps(response)))
+
+    return TestLLM()
+
+
+@pytest.mark.parametrize("evidence_before_content", [False, True])
+def test_extract_from_text_requests_and_locates_a_list_of_anchors(
+    evidence_before_content: bool,
+) -> None:
+    """Request 1 to N quotes per value, locate each, and strip them from the clean output."""
+    seen: dict[str, Any] = {}
+    result = extract_from_text(
+        text=QUOTED_TEXT,
+        text_id="test",
+        prompt_template={"system_message": "{schema_description}", "user_message": "{document}"},
+        schema={"type": "object", "properties": {"trend": {"type": "string"}}},
+        include_evidence=True,
+        evidence_anchor_max_items=3,
+        evidence_anchor_description="Quotes.",
+        evidence_before_content=evidence_before_content,
+        llm=_quote_list_llm(QUOTES, seen),
+    )
+
+    assert result.errors == []
+    wrapper_schema = seen["schema"]["properties"]["trend"]
+    assert wrapper_schema["properties"]["evidence_anchors"] == {
+        "type": "array",
+        "items": {"type": "string"},
+        "minItems": 1,
+        "maxItems": 3,
+        "description": "Quotes.",
+    }
+    expected_order = ["content", "evidence_anchors"]
+    if evidence_before_content:
+        expected_order.reverse()
+    assert list(wrapper_schema["properties"]) == expected_order
+    assert result.structured == {"trend": "pos"}
+    assert isinstance(result.structured_with_metadata, dict)
+    matches = result.structured_with_metadata["trend"]["evidence_anchor_matches"]
+    assert [m["first_evidence_start"] for m in matches] == [QUOTED_TEXT.index(q) for q in QUOTES]
+
+
+def test_extract_from_text_rejects_more_anchors_than_allowed() -> None:
+    """Validate the number of quotes even if the backend ignores the schema."""
+    result = extract_from_text(
+        text=QUOTED_TEXT,
+        text_id="test",
+        prompt_template={"user_message": "{document}"},
+        schema={"type": "object", "properties": {"trend": {"type": "string"}}},
+        include_evidence=True,
+        evidence_anchor_max_items=1,
+        llm=_quote_list_llm(QUOTES, {}),
+    )
+    assert result.structured is None
+    assert len(result.errors) == 1
+    assert result.errors[0].startswith("ValidationError:")
+
+
+@pytest.mark.parametrize(
+    "include_evidence, max_items, message",
+    [(False, 2, "requires include_evidence"), (True, 0, "must be at least 1")],
+)
+def test_extract_from_text_rejects_invalid_evidence_anchor_max_items(
+    include_evidence: bool, max_items: int, message: str
+) -> None:
+    """Require evidence to be enabled and at least one quote per value."""
+    with pytest.raises(ValueError, match=message):
+        extract_from_text(
+            text="A forest.",
+            text_id="test",
+            prompt_template={"user_message": "{document}"},
+            schema={"type": "object", "properties": {"habitat": {"type": "string"}}},
+            include_evidence=include_evidence,
+            evidence_anchor_max_items=max_items,
+        )
 
 
 def test_backend_prepares_messages_before_extractor_records_them() -> None:

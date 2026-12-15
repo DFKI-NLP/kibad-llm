@@ -1,0 +1,45 @@
+# Variant of ecosystem_service.yaml for a list of quotes per field (`extractor.evidence_anchor_max_items`, which
+# turns "evidence_anchor" into "evidence_anchors") and a confidence score per field (`extractor.include_confidence`).
+# Only the instructions for these subfields differ, see configs/experiment/predict/
+# ecosystemservice_trends_with_evidence_list_and_confidence.yaml.
+#
+# The quote rules extend those of ecosystem_service.yaml: the first quote is the best one, as before, and further
+# quotes are only allowed if the text independently reports the same result again elsewhere, so that the list
+# stays short and the number of quotes indicates how often a result is stated.
+# The confidence rules are those of fragments/confidence.yaml (that fragment cannot be inserted here, because each
+# prompt_template key must be a placeholder of the messages).
+
+defaults:
+  - ecosystem_service
+
+evidence_instructions: |-
+  Allerdings besteht jedes Feld aus einem
+  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst, einem "evidence_anchors"-Unterfeld, in dem du
+  die Textstellen (als exakte Zitate) angibst, die deine Antwort belegen, und einem "confidence"-Unterfeld.
+
+  Regeln für "evidence_anchors":
+  - Kopiere jede Textstelle zusammenhängend und Zeichen für Zeichen aus dem Text: in der Originalsprache (nicht
+    übersetzen), ohne Auslassungen ("..." oder "…"), ohne eigene Anführungszeichen, ohne Umformulierung. Ein Satz
+    oder Teilsatz genügt.
+  - Das erste Zitat ist die Textstelle, die deine Antwort am besten belegt: bevorzugt der Satz aus Ergebnisteil,
+    Abstract oder Fazit, der das Ergebnis der Beziehung berichtet. Derselbe Satz darf für mehrere Felder eines
+    Eintrags verwendet werden, z.B. für Themenkomplex, Biodiv_Facette und Einfluss.
+  - Gib ein weiteres Zitat nur an, wenn der Text dasselbe Ergebnis an einer anderen Stelle noch einmal eigenständig
+    berichtet (z.B. im Abstract und im Ergebnisteil) und diese Textstelle deine Antwort für sich allein genauso klar
+    belegt wie das erste Zitat.
+  - Kein weiteres Zitat sind Textstellen, die nur das Thema, die Methode oder die untersuchten Arten nennen,
+    Hypothesen, Literaturbefunde, ein anderer Teil desselben Satzes oder dieselbe Textstelle ein zweites Mal.
+  - Meist genügt ein einziges Zitat. Fülle die Liste nicht auf: Gibt es keine zweite gleichwertige Textstelle, gib
+    nur ein Zitat an.
+  - Zitiere nie diese Anleitung oder die Schemabeschreibung, sondern nur den Studientext.
+  - Für "Arten" genügt ein einziges Zitat, in dem die Art genannt wird.
+
+  Regeln für "confidence":
+  Gib für jeden extrahierten Wert an, wie sicher du bist, den korrekten Wert extrahiert zu haben.
+  Berücksichtige dabei sowohl deine Interpretation des Quelltexts als auch die Wahl des Werts für
+  das jeweilige Feld. Verwende für "confidence" eine ganze Zahl von 1 bis 5.
+  - 1 = Sehr unsicher. Deine Wahl beruht weitgehend auf einer Vermutung.
+  - 2 = Eher unsicher. Du hast erhebliche Zweifel, ob du den passenden Wert gewählt hast.
+  - 3 = Mäßig sicher. Der gewählte Wert erscheint dir plausibel. Eine andere Wahl kommt ebenfalls infrage.
+  - 4 = Eher sicher. Du hältst den gewählten Wert für wahrscheinlich korrekt und hast nur geringe Zweifel.
+  - 5 = Sehr sicher. Du bist überzeugt, den korrekten Wert extrahiert zu haben.

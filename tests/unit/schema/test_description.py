@@ -281,6 +281,22 @@ def test_reference_chain_preserves_field_item_and_enum_documentation():
     )
 
 
+@pytest.mark.parametrize(
+    "bounds, cardinality",
+    [
+        ({}, "0..*"),
+        ({"minItems": 1}, "1..*"),
+        ({"maxItems": 3}, "0..3"),
+        ({"minItems": 1, "maxItems": 3}, "1..3"),
+    ],
+)
+def test_array_cardinality_shows_item_bounds(bounds, cardinality):
+    """Array cardinality reflects minItems/maxItems and keeps 0..* without bounds."""
+    schema = _schema({"type": "array", "items": {"type": "string"}, **bounds})
+    output = build_schema_description(schema, header=None)
+    assert output == f"- example: | Kardinalität: {cardinality} | Typ: string"
+
+
 def test_formatting_options_apply_at_every_level():
     """Nested enum notes honor the same prefixes and separators as the root's fields."""
     schema = _schema(
