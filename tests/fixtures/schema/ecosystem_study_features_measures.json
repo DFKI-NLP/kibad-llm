@@ -5,17 +5,9 @@
       "description": "Schutzgebiet mit Name, Beschreibung und Erfolg.",
       "properties": {
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
           "description": "Name des Schutzgebiets",
-          "title": "Name"
+          "title": "Name",
+          "type": "string"
         },
         "description": {
           "anyOf": [
@@ -36,6 +28,7 @@
         }
       },
       "required": [
+        "name",
         "success"
       ],
       "title": "ConservationArea",
