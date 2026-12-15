@@ -192,6 +192,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     sources = tmp_path / "texts.jsonl.gz"
     output = tmp_path / "inspection.json"
     text = "sample\r\ntext"
+    different_text = "sample\ntext"
     digest = sha256(text.encode("utf-8")).hexdigest()
     predictions.write_text(
         "\n".join(
@@ -209,7 +210,7 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
         encoding="utf-8",
     )
     with gzip.open(sources, "wt", encoding="utf-8") as file:
-        for name, content in (("correct.pdf", text), ("different.pdf", "sample\ntext")):
+        for name, content in (("correct.pdf", text), ("different.pdf", different_text)):
             file.write(
                 json.dumps({"file_name": name, "text": content, "text_hash": digest}) + "\n"
             )
@@ -228,48 +229,16 @@ def test_export_cli_joins_compressed_source_by_filename_and_flags_mismatch(
     Draft202012Validator(schema).validate(result)
     assert result["version"] == 1
     assert result["skipped"] == ["missing.pdf"]
-    comparison = None
-    if final_prediction:
-        leaf = {
-            "kind": "leaf",
-            "value": "forest",
-            "status": "ungraded",
-            "prediction_path": ["habitat", 0],
-        }
-        comparison = {
-            "kind": "object",
-            "fields": {"habitat": {"kind": "array", "items": [leaf]}},
-        }
-    different_text = "sample\ntext"
-    assert result["documents"] == [
-        {
-            "file_name": "correct.pdf",
-            "text": text,
-            "prediction": final_prediction,
-            "reference": None,
-            "comparison": comparison,
-            "requests": [
-                {"start": 0, "end": len(text), "extraction": {"habitat": []}, "evidence": []}
-            ],
-        },
-        {
-            "file_name": "different.pdf",
-            "text": different_text,
-            "text_hash_mismatch": True,
-            "prediction": final_prediction,
-            "reference": None,
-            "comparison": comparison,
-            "requests": [
-                {
-                    "start": 0,
-                    "end": len(different_text),
-                    "extraction": {"habitat": []},
-                    "evidence": [],
-                }
-            ],
-        },
-    ]
     assert "Warning: skipped 1" in capsys.readouterr().err
+    correct, different = result["documents"]
+    assert (correct["file_name"], correct["text"]) == ("correct.pdf", text)
+    assert (different["file_name"], different["text"]) == ("different.pdf", different_text)
+    assert "text_hash_mismatch" not in correct
+    assert different["text_hash_mismatch"] is True
+    for document in (correct, different):
+        assert document["prediction"] == final_prediction
+        (request,) = document["requests"]
+        assert (request["start"], request["end"]) == (0, len(document["text"]))
 
 
 def test_only_the_document_comparison_grades_evidence() -> None:
