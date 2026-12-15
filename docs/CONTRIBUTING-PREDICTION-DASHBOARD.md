@@ -2,7 +2,28 @@
 
 The Python exporter in `src/kibad_llm/inspection/` combines saved predictions, source Markdown, and optional references into an inspection file. The browser entry point in `docs/prediction-dashboard/viewer.mjs` loads that file, connects evidence with the comparison, and manages manual assessment.
 
-For export and review instructions, see the [Prediction dashboard guide](prediction-dashboard-docs.md).
+The [Prediction dashboard guide](prediction-dashboard-docs.md) explains the review workflow, [evidence matching](prediction-dashboard-docs.md#how-evidence-is-matched) and [reference comparisons](prediction-dashboard-docs.md#how-predictions-and-references-are-compared).
+
+## From a saved prediction to a request
+
+The exporter indexes JSONL rows by `file_name`. Each row requires `structured_with_metadata` or `structured_with_metadata_list`. This single-request row is expanded for readability.
+
+```json
+{
+  "file_name": "pond.pdf",
+  "text": "pond\n margin",
+  "structured": {"habitat": ["pond margin"]},
+  "structured_with_metadata": {
+    "habitat": [{"content": "pond margin", "evidence_anchor": "“pond margin”", "confidence": 5}]
+  }
+}
+```
+
+`structured` supplies the final prediction. Unwrapping `structured_with_metadata` gives the same value here. The request covers `[0, 12)`. Its evidence retains the original anchor and confidence, with `spans: [[0, 12]]` and both paths set to `["habitat", 0]`.
+
+- **Multiple requests.** When present, `structured_with_metadata_list` sets the request count. The exporter reads aligned `*_list` columns by index, removes the suffix and rejects mismatched lengths. Supply both offset lists or neither.
+- **Extraction.** In each request, the exporter replaces any object containing `content` and at least one other key with its content. Each nonblank `evidence_anchor` on a wrapper yields an evidence item.
+- **Other fields.** `character_start` and `character_end` become `start` and `end` (defaulting to the full text). `reasoning_content` becomes `reasoning`. Extra request fields go into `metadata`.
 
 ## Inspection JSON format
 
@@ -30,7 +51,7 @@ InspectionDocument = {
 }
 ```
 
-`skipped` lists filenames without usable source text. For each included document, `text` holds the source Markdown shown in the viewer. The exporter sets `text_hash_mismatch` to `true` when the hash of that text differs from the hash saved with the prediction.
+`skipped` lists filenames without usable archive text. When the SHA-256 digest of the UTF-8 source differs from the prediction's `text_hash`, the exporter sets `text_hash_mismatch` to `true` and clips offsets beyond the text. Otherwise such offsets fail validation.
 
 ### Requests and evidence
 
@@ -55,15 +76,11 @@ Evidence = {
 Path = (string | integer)[]   // Object keys and zero-based array indices
 ```
 
-`extraction` holds the request's structured output with metadata wrappers removed. Each non-null `prediction_path` on an evidence item must identify exactly one non-null prediction leaf in the document's comparison. Several evidence items can link to the same leaf. The viewer uses the same lookup for upload validation, navigation in both directions, field colors and comparison status.
-
-The exporter matches whole list entries by content, preserving occurrence order for duplicates. When aggregation collapses several entries into one, all their quotes link to that entry. A missing prediction, a discarded entry or an ambiguous match leaves `prediction_path` set to `null`. The quote remains available in the source.
+Every `extraction_path` must resolve in the unwrapped `extraction`, even when `prediction_path` is `null`. A linked path must identify a unique non-null prediction leaf with the same value, path length and field names. Only array indices may change. Several quotes can link to one leaf. The viewer uses that leaf for navigation, field colors and status.
 
 All offsets count Unicode code points from zero, and end offsets are exclusive. Add the request's `start` to both endpoints of an evidence span to get its offsets in the document. An empty `spans` array means the anchor had no source match. The viewer checks that request ranges fit within the document and evidence spans fit within their request.
 
 #### Saved reasoning and request totals
-
-`reasoning` stores the saved request reasoning when available. `metadata` preserves extra saved fields and allows additional keys. For multi-request rows, the exporter reads aligned `*_list` columns at the request's index and removes the `_list` suffix from the field name.
 
 The pseudocode shows the forms used by **Request totals**. The schema also accepts other JSON values at these optional keys.
 
@@ -91,9 +108,7 @@ RequestMetadata = {
 
 ### Prediction, reference, and comparison
 
-For the matching rules and a worked example, see [How predictions and references are compared](prediction-dashboard-docs.md#how-predictions-and-references-are-compared).
-
-`prediction` holds the complete saved `structured` object, or `null` when no final prediction was saved. `reference` holds the document's reference records restricted to the [comparable fields](prediction-dashboard-docs.md#selecting-comparable-fields). List alignment uses those same fields on both sides. The exporter keeps the original prediction indices and marks non-null predictions outside the comparison `ungraded`, so their evidence and ratings remain available.
+`prediction` preserves the full `structured` object, or `null` if absent. `reference` contains only [comparable fields](prediction-dashboard-docs.md#selecting-comparable-fields). The exporter reads field names from concrete `BaseEcosystemStudyFeatures` subclasses in `kibad_llm.schema.types`, including dynamically created models. The only historical override is `faktencheck-core-legacy`.
 
 An empty reference is `{}` and marks non-null predictions in covered fields as `missing-reference`. An unavailable reference is `null` and leaves all predicted values `ungraded`. When both sources are unavailable, the exporter writes `comparison: null`.
 
@@ -119,7 +134,7 @@ A scalar value or an empty list or object can carry `prediction_path`, `referenc
 
 ## Ratings JSON format
 
-The browser downloads one record per rated scalar value across the loaded inspection. The SHA-256 digest identifies the original inspection file bytes.
+The browser downloads one record per rated scalar, including [displayed nulls](prediction-dashboard-docs.md#interpreting-disagreements). The SHA-256 digest identifies the original inspection file bytes.
 
 ```typescript
 Ratings = {
