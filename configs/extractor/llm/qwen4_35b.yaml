@@ -32,7 +32,7 @@ api_key: "dummy"
 model: "Qwen/Qwen4-35B-A3B-FP8"
 # Recommended sampling for thinking mode (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8), top_p and top_k
 # are set in additional_kwargs below. Greedy decoding (temperature 0.0) is not used because it tends to cause
-# endless repetitions in reasoning traces of thinking models. Reproducibility is ensured via `seed` instead.
+# endless repetitions in reasoning traces of thinking models. A fixed `seed` helps make runs more repeatable.
 # (non-thinking mode: temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5)
 temperature: 1.0
 
