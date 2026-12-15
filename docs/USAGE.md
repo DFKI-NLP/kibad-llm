@@ -10,6 +10,7 @@
 - [Faktencheck Postgres to Json Conversion](#faktencheck-postgres-to-json-conversion)
     - [Prerequisites](#prerequisites-json-conversion)
     - [DB conversion](#db-conversion)
+    - [Validate Faktencheck gold labels](#validate-faktencheck-gold-labels)
     - [Scientific-name normalization](#scientific-name-normalization)
     - [Syncing Nextcloud PDFs with the cluster storage](#syncing-nextcloud-pdfs-with-the-cluster-storage)
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
@@ -109,6 +110,20 @@ uv run -m kibad_llm.data_integration.db_converter
 This will create a `data/interim/faktencheck-db` directory with json files.
 
 Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options.
+
+### Validate Faktencheck gold labels
+
+Check the corrected development set before evaluating predictions or replacing the reference file.
+
+```bash
+uv run -m kibad_llm.data_integration.validate_gold data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl
+```
+
+Pass one or more JSONL files with the same schema. Each row needs a unique `zotitem_ptr_id` within its file. The command checks the remaining fields against the [core schema](/src/kibad_llm/schema/types.py) by default. It reports the file, line, document ID, field path and invalid value where available, continues through all files and exits with status 1 on errors. It leaves the files unchanged.
+
+- Use a list even for a single label, e.g. `["Wald"]`. In the corrected core file, omit list fields with missing annotations. An optional `ecosystem_type.term` may be `null`, but every ecosystem entry needs a category.
+- Use `--schema all` for annotations in the full Faktencheck schema. Expect validation errors on the raw database export. It includes extra metadata, uses `null` for missing lists and stores `transformation_potential` as a single value.
+- Both modes check fixed categories against the model enums. The [Fragenkatalog](https://docs.google.com/spreadsheets/d/1MyEZTLOm85ZNxuTSHxwJLxaAXiCGLt-mMozUkBlGzJE/edit?gid=0#gid=0) marks `soil.name` as extensible, so the full gold check also accepts other strings there. Free-text fields such as species names have no vocabulary restriction.
 
 ### Scientific-name normalization
 
