@@ -86,7 +86,7 @@ The exporter removes the final extension from the prediction's filename and look
 | `faktencheck-core` | `zotitem_ptr_id` | The reference is unavailable. Predicted values remain ungraded.                                                                                                |
 | `organism-trends`  | `Key`            | The Wald CSV lists only documents with annotated trends. The exporter treats the reference as empty and marks non-null predicted values **Missing reference**. |
 
-For Faktencheck Core, the exporter keeps only Core fields from the database, including within taxon and ecosystem records.
+For Faktencheck Core, the exporter keeps only fields in the current Core schema, including within taxon and ecosystem records. For example, an ecosystem description can appear as **Missing prediction** if the model used an older schema that omitted this field.
 
 ### Matching values and records
 

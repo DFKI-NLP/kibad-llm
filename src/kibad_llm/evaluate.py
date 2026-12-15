@@ -14,7 +14,7 @@ from typing import Any
 
 import hydra
 from hydra.utils import instantiate
-from omegaconf import DictConfig, OmegaConf
+from omegaconf import DictConfig, ListConfig, OmegaConf
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
 from kibad_llm.dataset.prediction import DictWithMetadata
@@ -29,14 +29,37 @@ EVALUATE_VERSION = 2
 
 logger = logging.getLogger(__name__)
 
-# required when using predictions_multirun_logs, see configs/evaluate.yaml
-OmegaConf.register_new_resolver(
-    "get_directories_with_file",
-    # join resulting list into a comma-separated string
-    lambda paths, filename, leafs_only: ",".join(
-        get_directories_with_file(paths, filename, leafs_only)
-    ),
-)
+
+def _sweep_directories_with_file(
+    paths: str | ListConfig | None, filename: str, leafs_only: bool
+) -> str:
+    """Format directories containing `filename` as a Hydra sweep value.
+
+    Args:
+        paths: Directories to search, or None if there is nothing to sweep over.
+        filename: Name of the file to search for.
+        leafs_only: If True, only use leaf directories.
+
+    Returns:
+        Comma-separated directories, or "null" if `paths` is None, so that Hydra keeps the swept
+        parameter unset instead of overriding it with an empty string.
+
+    Raises:
+        ValueError: If `paths` is set, but no matching directory exists.
+    """
+    if paths is None:
+        return "null"
+    path_list = [paths] if isinstance(paths, str) else list(paths)
+    directories = get_directories_with_file(path_list, filename, leafs_only)
+    if not directories:
+        raise ValueError(
+            f"No directories containing '{filename}' found in: {', '.join(path_list)}"
+        )
+    return ",".join(directories)
+
+
+# required when using prediction_logs, see configs/evaluate.yaml
+OmegaConf.register_new_resolver("get_directories_with_file", _sweep_directories_with_file)
 
 
 def evaluate(cfg: DictConfig) -> dict[str, Any]:

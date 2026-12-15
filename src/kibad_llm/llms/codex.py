@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
+from functools import cached_property
 from io import StringIO
 import json
 import os
@@ -103,15 +104,15 @@ class Codex(LLM):
 
     def __init__(
         self,
+        *,
         model: str,
         reasoning_effort: str,
         timeout: float,
         artifact_dir: str,
         executable: str = "codex",
-        *,
         reasoning_summary: str = "concise",
-    ):
-        """Configure the Codex CLI.
+    ) -> None:
+        """Configure the Codex CLI using keyword arguments only.
 
         Args:
             model: Model name passed to the CLI.
@@ -127,6 +128,36 @@ class Codex(LLM):
         self.timeout = timeout
         self.artifact_dir = Path(artifact_dir).resolve()
         self.executable = executable
+
+    @cached_property
+    def _executable_path(self) -> Path:
+        """Use the same resolved CLI for version reporting and inference."""
+        executable_path = shutil.which(self.executable)
+        if executable_path is None:
+            raise FileNotFoundError(f"Codex executable unavailable: {self.executable}")
+        return Path(executable_path).resolve()
+
+    @cached_property
+    def run_metadata(self) -> dict[str, str]:
+        """Cache the CLI version on the backend so it also enters the extraction cache key."""
+        try:
+            with TemporaryDirectory(prefix="codex-version-") as home:
+                result = subprocess.run(  # nosec B603
+                    [self._executable_path, "--version"],
+                    cwd=home,
+                    env={"PATH": "/usr/bin:/bin", "HOME": home, "CODEX_HOME": home},
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+            version = result.stdout.removeprefix("codex-cli ").strip()
+            if not version:
+                raise ValueError("Empty version output")
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            warn_once(f"Could not determine the Codex CLI version: {error}")
+            version = "unknown"
+        return {"codex_version": version}
 
     def prepare_request(
         self,
@@ -349,10 +380,7 @@ class Codex(LLM):
         events: Path,
     ) -> str:
         """Stage private runtime state, verify isolation, and execute Codex for one document."""
-        executable_path = shutil.which(self.executable)
-        if executable_path is None:
-            raise FileNotFoundError(f"Codex executable unavailable: {self.executable}")
-        executable = Path(executable_path).resolve()
+        executable = self._executable_path
         auth_source = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json"
         with (
             TemporaryDirectory(prefix="codex-", dir=self.artifact_dir) as temporary,

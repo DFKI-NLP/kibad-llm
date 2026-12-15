@@ -9,7 +9,7 @@ from kibad_llm.dataset.csv import read_grouped_csv_records
 from kibad_llm.dataset.json import read_and_preprocess
 from kibad_llm.schema.types import (
     EcosystemStudyFeaturesCoreFields,
-    EcosystemTypeSimple,
+    EcosystemType,
     Taxa,
 )
 from kibad_llm.utils.path import strip_filename_extension
@@ -58,7 +58,7 @@ def _faktencheck_core_fields(row: dict[str, Any]) -> dict[str, Any]:
         The original values and list order without database-only fields.
     """
     fields = {k: v for k, v in row.items() if k in EcosystemStudyFeaturesCoreFields.model_fields}
-    for name, model in (("taxa", Taxa), ("ecosystem_type", EcosystemTypeSimple)):
+    for name, model in (("taxa", Taxa), ("ecosystem_type", EcosystemType)):
         records = fields.get(name)
         if records is not None:
             fields[name] = [

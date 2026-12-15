@@ -2,7 +2,7 @@ Beschreibung: Das Schema sammelt Angaben zu den untersuchten Maßnahmen für die
 Feldhinweise und erlaubte Werte (getrennt durch Semikolons):
 - conservation_area: Welche Schutzgebiete werden in der Studie untersucht? | Kardinalität: 0..* | Typ: object
   Beschreibung: Schutzgebiet mit Name, Beschreibung und Erfolg.
-  - name: Name des Schutzgebiets | Kardinalität: 0..1 | Typ: object
+  - name: Name des Schutzgebiets | Kardinalität: 1 | Typ: object
     - content: | Kardinalität: 1 | Typ: string
     - evidence_anchor: Wörtliches Zitat aus dem Originaltext, das den extrahierten Inhalt belegt. | Kardinalität: 1 | Typ: string
   - description: Charakterisierung des Schutzgebiets | Kardinalität: 0..1 | Typ: object

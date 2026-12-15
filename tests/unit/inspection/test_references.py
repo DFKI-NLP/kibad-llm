@@ -25,7 +25,12 @@ def test_faktencheck_loads_core_fields_by_filename_stem(tmp_path: Path) -> None:
                         {"scientific_name": "plant", "species_group": "plants", "extra": 1},
                     ],
                     "ecosystem_type": [
-                        {"category": "water", "term": "pond", "description": "Small pond"}
+                        {
+                            "category": "water",
+                            "term": "pond",
+                            "description": "Small pond",
+                            "extra": 1,
+                        }
                     ],
                     "unrelated": "not part of the Core reference",
                 }
@@ -37,7 +42,7 @@ def test_faktencheck_loads_core_fields_by_filename_stem(tmp_path: Path) -> None:
     assert reference == {
         "habitat": "forest",
         "taxa": [{"german_name": "moss"}, {"scientific_name": "plant", "species_group": "plants"}],
-        "ecosystem_type": [{"category": "water", "term": "pond"}],
+        "ecosystem_type": [{"category": "water", "term": "pond", "description": "Small pond"}],
     }
 
     assert references.for_document("unlabelled.pdf") is None
