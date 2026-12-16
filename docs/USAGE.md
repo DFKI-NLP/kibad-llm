@@ -106,7 +106,9 @@ Run the following command to convert the faktencheck database to json files:
 uv run -m kibad_llm.data_integration.db_converter
 ```
 
-This will create a `data/interim/faktencheck-db` directory with json files.
+The converter writes the reference JSONL file to `data/interim/faktencheck-db`. Both this export and the [copy with normalized scientific names](#scientific-name-normalization) use `null` for blank `location.federal_state` values. When scoring whole locations, a prediction can omit a missing state or supply `null`. An extra or incorrect state still counts as a mismatch.
+
+Older exports used `""` for missing states. To compare runs, pin the same Git revision of the reference file for every [evaluation](#evaluation). Set `dataset.references.file=/path/to/references.jsonl` to that snapshot to rescore saved predictions without repeating inference.
 
 Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options.
 
