@@ -616,14 +616,16 @@ class SaveJobReturnValueCallback(Callback):
         elif filename.endswith(".md"):
             # Convert PyTorch tensors and numpy arrays to native python types
             obj_py = to_py_obj(obj)
-            if not isinstance(obj_py, dict):
-                obj_py = {"value": obj_py}
+            obj_py_dict: dict[str | int, Any] = (
+                obj_py if isinstance(obj_py, dict) else {"value": obj_py}
+            )
 
-            if not all(isinstance(k, (str, int)) for k in obj_py):
+            if not all(isinstance(k, (str, int)) for k in obj_py_dict):
                 raise ValueError(
-                    f"Can not flatten the dictionary, unexpected key types in obj_py: {obj_py.keys()}"
+                    "Can not flatten the dictionary, unexpected key types in obj_py: "
+                    f"{obj_py_dict.keys()}"
                 )
-            obj_py_flat = flatten_dict(obj_py)
+            obj_py_flat = flatten_dict(obj_py_dict)
 
             job_id_columns: list[Hashable | None] = []
             if is_tabular_data:

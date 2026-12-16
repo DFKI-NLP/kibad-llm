@@ -18,17 +18,14 @@ import torch
 from vllm import LLM as VllmLLM
 from vllm import SamplingParams
 from vllm.distributed import destroy_distributed_environment, destroy_model_parallel
-from vllm.entrypoints.chat_utils import (
+from vllm.entrypoints.openai.chat_completion.protocol import ChatCompletionRequest
+from vllm.outputs import RequestOutput
+from vllm.parser import Parser, ParserManager
+from vllm.renderers.chat_utils import (
     ChatCompletionMessageParam,
     CustomChatCompletionMessageParam,
 )
-from vllm.entrypoints.harmony_utils import parse_chat_output
-from vllm.entrypoints.openai.protocol import ChatCompletionRequest
-from vllm.outputs import RequestOutput
-from vllm.reasoning import ReasoningParser
-from vllm.reasoning.gptoss_reasoning_parser import GptOssReasoningParser
 from vllm.sampling_params import StructuredOutputsParams
-from vllm.v1.structured_output import StructuredOutputManager
 
 from kibad_llm.llms.base import (
     LLM,
@@ -61,7 +58,9 @@ _VLLM_CHAT_KWARGS = {
     "continue_final_message",
     "tools",
     "chat_template_kwargs",
+    "tokenization_kwargs",
     "mm_processor_kwargs",
+    "priority",
 }
 
 
@@ -88,11 +87,13 @@ class VllmInProcess(LLM):
     Supports guided decoding via `StructuredOutputsParams(json=...)`.
 
     In offline mode, vLLM does not automatically split reasoning vs final content
-    for you; we do it here using the configured `ReasoningParser` (and a Harmony fallback).
+    for you; we do it here like vLLM's OpenAI-compatible server does, with a
+    `vllm.parser.Parser` composed from the configured reasoning parser (the Harmony
+    parser for gpt-oss models).
 
     Attributes:
         llm: `VllmLLM` instance to query for responses.
-        reasoning_parser: `ReasoningParser` to retrieve reasoning content with.
+        parser_cls: `vllm.parser.Parser` class to split reasoning from content with.
         _model_name: Name of the model to instantiate.
         _vllm_kwargs: Kwargs to instantiate vLLM with.
         _default_request_kwargs: Default kwargs to forward to all requests.
@@ -134,7 +135,7 @@ class VllmInProcess(LLM):
             # trigger vLLM initialization now (instead of waiting for first call)
             # so that any errors are raised during LLM setup instead of at call time
             _ = self.llm
-            _ = self.reasoning_parser
+            _ = self.parser_cls
 
         self._default_request_kwargs: dict[str, Any] = additional_kwargs or {}
         self._default_request_kwargs.update(default_request_kwargs)
@@ -152,23 +153,32 @@ class VllmInProcess(LLM):
         return self._llm
 
     @property
-    def reasoning_parser(self) -> ReasoningParser | None:
-        """This property wraps the ReasoningParser to match the VllmLLM.
+    def parser_cls(self) -> type[Parser] | None:
+        """The parser class that splits reasoning from content, as vLLM's chat server builds it.
+
+        It is composed from the reasoning parser in the vLLM config
+        (`structured_outputs_config.reasoning_parser`, which vLLM sets by default for some
+        models, e.g. `openai_gptoss` for gpt-oss). gpt-oss models always get the Harmony parser.
 
         Returns:
-            The ReasoningParser, or None if none is configured.
+            The parser class, or None if no reasoning parser is configured.
         """
-        if not hasattr(self, "_reasoning_parser"):
-            # Uses vllm_config.structured_outputs_config.reasoning_parser
-            # to create a ReasoningParser (if configured).
-            structured_output_manager = StructuredOutputManager(
-                vllm_config=self.llm.llm_engine.vllm_config
+        if not hasattr(self, "_parser_cls"):
+            model_config = self.llm.model_config
+            reasoning_parser_name = (
+                self.llm.llm_engine.vllm_config.structured_outputs_config.reasoning_parser
             )
-            self._reasoning_parser: ReasoningParser | None = structured_output_manager.reasoner
-            if self._reasoning_parser is not None:
+            self._parser_cls: type[Parser] | None = ParserManager.get_parser(
+                reasoning_parser_name=reasoning_parser_name or None,
+                model_name=self._model_name,
+                is_harmony=model_config.hf_config.model_type == "gpt_oss",
+                tokenizer=self.llm.get_tokenizer(),
+            )
+            if self._parser_cls is not None:
                 logger.info(
-                    f"Using reasoning parser: {type(self._reasoning_parser).__name__} "
-                    f"for model {self._model_name} to separate reasoning from final content."
+                    f"Using parser {self._parser_cls.__name__} (reasoning parser: "
+                    f"{reasoning_parser_name}) for model {self._model_name} to separate "
+                    f"reasoning from final content."
                 )
             else:
                 logger.info(
@@ -176,14 +186,14 @@ class VllmInProcess(LLM):
                     f"Assuming no reasoning content in outputs."
                 )
 
-        return self._reasoning_parser
+        return self._parser_cls
 
     def destroy(self) -> None:
         """Clean up vLLM resources."""
         if hasattr(self, "_llm"):
             del self._llm
-        if hasattr(self, "_reasoning_parser"):
-            del self._reasoning_parser
+        if hasattr(self, "_parser_cls"):
+            del self._parser_cls
         cleanup()
 
     def __del__(self):
@@ -236,18 +246,26 @@ class VllmInProcess(LLM):
         sampling_params = SamplingParams(**sampling_kwargs)
         req_outputs = self.llm.chat(convo, sampling_params=sampling_params, **chat_kwargs)
         # take the first output (we only sent one conversation) and first generation
-        out = req_outputs[0].outputs[0]
+        req_output = req_outputs[0]
+        out = req_output.outputs[0]
 
-        if self.reasoning_parser is not None:
-            if isinstance(self.reasoning_parser, GptOssReasoningParser):
-                # Harmony (gpt-oss): split via token ids
-                reasoning, content, _is_tool_call = parse_chat_output(out.token_ids)
-            else:
-                # create dummy request object for reasoning extraction
-                request_obj = ChatCompletionRequest(messages=convo, model=self._model_name, seed=0)
-                reasoning, content = self.reasoning_parser.extract_reasoning(
-                    model_output=out.text, request=request_obj
-                )
+        if self.parser_cls is not None:
+            # Parsers are stateful and depend on the chat template kwargs (e.g. Qwen3's
+            # `enable_thinking`), so build one per request, as vLLM's chat server does.
+            parser = self.parser_cls(
+                self.llm.get_tokenizer(),
+                None,
+                chat_template_kwargs=chat_kwargs.get("chat_template_kwargs") or {},
+                model_config=self.llm.model_config,
+            )
+            if req_output.prompt_token_ids is not None:
+                # lets the parser see whether the prompt already opened a reasoning block
+                parser.set_prompt_token_ids(req_output.prompt_token_ids)
+            # create dummy request object for reasoning extraction
+            request_obj = ChatCompletionRequest(messages=convo, model=self._model_name, seed=0)
+            reasoning, content, _tool_calls = parser.parse(
+                out.text, request_obj, model_output_token_ids=out.token_ids
+            )
         else:
             reasoning = None
             content = out.text
@@ -297,14 +315,14 @@ class VllmInProcess(LLM):
         Returns:
             Reasoning output from the given
                 [`ChatResponse`][llama_index.core.base.llms.types.ChatResponse]
-                or None if no reasoning_parser is configured.
+                or None if no reasoning parser is configured.
 
         Raises:
             ReasoningExtractionError: If the reasoning cannot be extracted.
             EmptyReasoningError: If the extracted reasoning is empty.
         """
         # don't attempt extraction if no reasoning parser configured (and thus don't raise errors)
-        if self.reasoning_parser is None:
+        if self.parser_cls is None:
             return None
 
         reasoning = response.message.additional_kwargs.get("reasoning")

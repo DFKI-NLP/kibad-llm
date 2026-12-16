@@ -3,7 +3,7 @@
 # Start an external vLLM server and run the uv client on the same Slurm node.
 DEFAULT_PARTITION="RTXA6000-SLT"
 DEFAULT_TIME=1-00:00:00
-DEFAULT_VLLM_VERSION="0.12.0"
+DEFAULT_VLLM_VERSION="0.35.0"
 
 print_help() {
     cat <<EOF

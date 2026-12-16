@@ -146,7 +146,7 @@ def test_help_uses_defaults(launch, tmp_path):
     assert not (tmp_path / "srun.args").exists()
 
 
-@pytest.mark.parametrize("options,version", [([], "0.12.0"), (["-vv", "0.17.0"], "0.17.0")])
+@pytest.mark.parametrize("options,version", [([], "0.35.0"), (["-vv", "0.34.0"], "0.34.0")])
 def test_uvx_launch(launch, tmp_path, options, version):
     """Run the requested vLLM version and propagate the client's exit status."""
     launch(*options, UV_STATUS="23", expected_status=23)
@@ -195,7 +195,7 @@ def test_container_launch(launch, tmp_path, custom_mounts, exit_code):
 @pytest.mark.parametrize(
     "options",
     [
-        ["-vv", "0.12.0", "-ci", "model.sqsh"],
+        ["-vv", "0.35.0", "-ci", "model.sqsh"],
         ["--container-mounts", "/data:/data"],
         ["--container-image"],
         ["--container-image", "--vllm-version"],

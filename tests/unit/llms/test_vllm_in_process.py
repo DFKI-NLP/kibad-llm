@@ -36,7 +36,7 @@ def test_in_process_usage_counts_all_generated_tokens(
         num_cached_tokens=num_cached_tokens,
     )
     monkeypatch.setattr(backend, "_llm", Mock(chat=Mock(return_value=[output])), raising=False)
-    monkeypatch.setattr(backend, "_reasoning_parser", None, raising=False)
+    monkeypatch.setattr(backend, "_parser_cls", None, raising=False)
 
     result = extract_from_text(
         text="document",
