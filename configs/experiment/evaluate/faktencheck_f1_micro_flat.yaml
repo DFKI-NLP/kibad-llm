@@ -1,7 +1,6 @@
 # @package _global_
 
-# F1 score metric for single- or multi-label classification for multiple fields,
-# but compounds are flattened into individual entries.
+# Score the same fields as faktencheck_f1_micro, matching each subfield independently.
 
 defaults:
  - override /metric: f1_micro
@@ -29,6 +28,7 @@ metric:
    - biodiversity_level
    - biodiversity_variable
    - ecosystem_type.category
+   - ecosystem_type.term
    - location.name
    - location.country
    - location.federal_state

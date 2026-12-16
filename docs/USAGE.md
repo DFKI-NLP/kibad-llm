@@ -375,14 +375,20 @@ Metadata is retained even if response parsing, schema validation, or reasoning e
 
 ### Evaluation
 
-To evaluate the information extraction results against gold reference data, run:
+To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two F1 presets.
+
+- [`faktencheck_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_f1_micro_flat.yaml) scores 31 fields and subfields independently. For example, a correct ecosystem category earns credit even when the term is wrong.
+- [`faktencheck_f1_micro`](/configs/experiment/evaluate/faktencheck_f1_micro.yaml) scores the same information as 24 top-level fields. For compound entries, all scored subfields must match together.
 
 ```bash
-uv run -m kibad_llm.evaluate \
-dataset.predictions.file=path/to/predictions.jsonl
+uv run -m kibad_llm.evaluate hydra.mode=RUN \
+  experiment/evaluate=faktencheck_f1_micro_flat \
+  dataset.predictions.file=path/to/predictions.jsonl
 ```
 
-Per default, this uses `dataset=faktencheck` with `data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl` as reference data and calculates micro averaged precision, recall and F1-score for all fields in the Faktencheck database (i.e., `metric=f1_micro`, see [configs/metric/f1_micro.yaml](/configs/metric/f1_micro.yaml) for details). See [configs/metric](/configs/metric) for other available metrics.
+For a subset such as `dev-set-100`, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
+
+Both presets include `ecosystem_type.term` and exclude `project`, `transformation_potential`, `conservation_area`, `management_measure`, `impulse_measure` and the free-text `ecosystem_service.details`. For comparisons with earlier runs, re-evaluate saved predictions with the same preset and reference file.
 
 To evaluate against a different dataset, set the `dataset` parameter. For instance, to evaluate organism trends for the forest habitat, use `dataset=organism_trends_forest`. See [configs/dataset](/configs/dataset) for available datasets, and [data/readme.md](/data/readme.md) for a description of the ground truth dataset files available.
 
@@ -390,15 +396,7 @@ See [configs/evaluate.yaml](/configs/evaluate.yaml) for further information and 
 
 Note: The `confusion_matrix` metric calculates the confusion matrix just for a single field, which needs to be specified (`metric.field=<field>`). To evaluate multiple fields at once, use multirun below.
 
-Similar as for inference, relevant evaluation setups should be defined in their own `experiment/evaluate` config. For example, to run the evaluation with the F1 scores on the flattened Faktencheck predictions ([configs/experiment/evaluate/faktencheck_f1_micro_flat.yaml](/configs/experiment/evaluate/faktencheck_f1_micro_flat.yaml)), use:
-
-```bash
-uv run -m kibad_llm.evaluate \
-dataset.predictions.file=path/to/predictions.jsonl \
-experiment/evaluate=faktencheck_f1_micro_flat
-```
-
-See [configs/experiment/evaluate](/configs/experiment/evaluate) for available experiment configs.
+See [evaluation presets](/configs/experiment/evaluate) for other experiment setups and [metrics](/configs/metric) for the underlying metrics.
 
 #### Prediction usage
 

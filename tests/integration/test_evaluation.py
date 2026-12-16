@@ -4,14 +4,17 @@ from collections.abc import Iterator
 import json
 import os
 from pathlib import Path
+from typing import get_args, get_origin
 
 from hydra.core.global_hydra import GlobalHydra
 from hydra.core.hydra_config import HydraConfig
+from hydra.utils import instantiate
 from omegaconf import DictConfig, open_dict
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.evaluate import evaluate
+from kibad_llm.schema.types import CompoundFeature, EcosystemStudyFeaturesAll
 from tests.conftest import cfg_global
 
 # strip extension to have nicer logging output, e.g. tests/integration/test_evaluation.py::test_evaluate[f1]
@@ -90,6 +93,60 @@ def cfg_evaluate(tmp_path, metric_name) -> Iterator[DictConfig]:
     yield cfg
 
     GlobalHydra.instance().clear()
+
+
+def test_faktencheck_f1_presets_score_the_same_fields() -> None:
+    """Check that splitting compounds preserves the selected Faktencheck fields."""
+    compound = cfg_global(
+        config_name="evaluate.yaml", overrides=["experiment/evaluate=faktencheck_f1_micro"]
+    ).metric
+    flat = cfg_global(
+        config_name="evaluate.yaml", overrides=["experiment/evaluate=faktencheck_f1_micro_flat"]
+    ).metric
+
+    fields = EcosystemStudyFeaturesAll.model_fields
+    assert set(compound.fields) == set(fields) - {
+        "project",
+        "transformation_potential",
+        "conservation_area",
+        "management_measure",
+        "impulse_measure",
+    }
+    expected_flat = set()
+    for name in compound.fields:
+        annotation = fields[name].annotation
+        if get_origin(annotation) is list:
+            (item_type,) = get_args(annotation)
+            if issubclass(item_type, CompoundFeature):
+                ignored = compound.ignore_subfields.get(name, [])
+                expected_flat.update(
+                    f"{name}.{key}" for key in item_type.model_fields if key not in ignored
+                )
+                continue
+        expected_flat.add(name)
+    assert set(flat.fields) == expected_flat
+
+    reference = {
+        "ecosystem_type": [{"category": "inland", "term": "forest"}],
+        "ecosystem_service": [{"category": "cultural", "details": "recreation"}],
+    }
+    prediction = {
+        "ecosystem_type": [{"category": "inland", "term": "grassland"}],
+        "ecosystem_service": [{"category": "cultural"}],
+    }
+    whole_metric = instantiate(compound, _convert_="all")
+    flat_metric = instantiate(flat, _convert_="all")
+    for metric in (whole_metric, flat_metric):
+        metric.update(prediction=prediction, reference=reference, record_id="paper")
+
+    whole_scores = whole_metric.compute()
+    assert whole_scores["ecosystem_type"]["f1"] == 0
+    assert whole_scores["ecosystem_service"]["f1"] == 1
+    flat_scores = flat_metric.compute()
+    assert flat_scores["ecosystem_type.category"]["f1"] == 1
+    assert flat_scores["ecosystem_type.term"]["support"] == 1
+    assert flat_scores["ecosystem_type.term"]["f1"] == 0
+    assert "ecosystem_service.details" not in flat_scores
 
 
 def test_evaluate(tmp_path, cfg_evaluate: DictConfig, metric_name: str) -> None:

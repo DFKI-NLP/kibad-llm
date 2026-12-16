@@ -1,6 +1,6 @@
 # @package _global_
 
-# F1 score metric for single- or multi-label classification for multiple fields.
+# Score the same fields as faktencheck_f1_micro_flat, keeping each compound together.
 
 defaults:
  - override /metric: f1_micro
@@ -23,17 +23,12 @@ metric:
    - end_year
    - method
    - study_type
-   - project
    - biodiversity_level
    - biodiversity_variable
-   - transformation_potential
    - ecosystem_type
    - location
    - taxa
    - soil
-   - conservation_area
-   - management_measure
-   - impulse_measure
    - direct_driver
    - indirect_driver
    - ecosystem_service
@@ -41,10 +36,8 @@ metric:
   ignore_subfields:
     ecosystem_type: [ "description" ]
     taxa: [ "collective_term" ]
-    conservation_area: [ "description" ]
     direct_driver: [ "details" ]
     indirect_driver: [ "details" ]
-    # Note: we do not ignore `description` of `management_measure`/`impulse_measure`
-    #  since it holds its main content (and is mandatory)
+    ecosystem_service: [ "details" ]
   format_as_markdown: true
   sort_fields: true
