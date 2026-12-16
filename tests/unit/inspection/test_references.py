@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from kibad_llm.inspection.export import prepare_inspection
+from kibad_llm.inspection.fields import prediction_fields
 from kibad_llm.inspection.references import load_references
 
 
@@ -118,3 +119,36 @@ def test_organism_trends_groups_records_and_supplies_empty_references(tmp_path: 
     )["documents"][0]
     trend = document["comparison"]["fields"]["organism_trends"]["items"][0]
     assert trend["fields"]["Untergruppe_RoteListen"]["status"] == "missing-reference"
+
+
+def test_ecosystem_service_trends_keep_species_with_their_relationship(tmp_path: Path) -> None:
+    """Load the five Wald fields and preserve row order within each paper.
+
+    Args:
+        tmp_path: Temporary directory for the processed Wald CSV.
+    """
+    path = tmp_path / "wald.csv"
+    path.write_text(
+        "Key,Themenkomplex,ÖSL,Biodiv_Facette,Einfluss,Arten,Lebensraum_Gruppiert\n"
+        'doc.1,Kohlenstoffkreislauf,Zersetzung,Artidentität,ja,"Buche, Tanne,Fichte,",Wald\n'
+        "other,Kohlenstoffkreislauf,Zersetzung,Artenvielfalt,neu,Buche,Wald\n"
+        "doc.1,Kohlenstoffkreislauf,Zersetzung,Artenvielfalt,pos,,Wald\n",
+        encoding="utf-8",
+    )
+    references = load_references(path, "ecosystem-service-trends")
+    shared = {"Themenkomplex": "Kohlenstoffkreislauf", "ÖSL": "Zersetzung"}
+    assert references.for_document("doc.1.pdf") == {
+        "ecosystem_service_trends": [
+            {
+                **shared,
+                "Biodiv_Facette": "Artidentität",
+                "Einfluss": "ja",
+                "Arten": ["Buche", "Tanne", "Fichte"],
+            },
+            {**shared, "Biodiv_Facette": "Artenvielfalt", "Einfluss": "pos", "Arten": []},
+        ]
+    }
+    assert references.for_document("no-trends.pdf") == {}
+    assert references.fields == prediction_fields(
+        "EcosystemStudyEcosystemServiceTrendsWithoutHabitat"
+    )

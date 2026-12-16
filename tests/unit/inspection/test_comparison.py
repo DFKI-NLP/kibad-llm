@@ -211,6 +211,32 @@ def test_composite_identity_makes_the_fallback_unique() -> None:
     assert second["fields"]["category"]["kind"] == "alternatives"
 
 
+def test_pairs_ecosystem_service_trends_by_effect_then_by_service_and_facet() -> None:
+    """Separate repeated relationships before comparing disagreeing effects and species."""
+    relation = {"ÖSL": "Zersetzung", "Biodiv_Facette": "Artenvielfalt"}
+    _, view = compare(
+        {
+            "ecosystem_service_trends": [
+                {**relation, "Einfluss": "pos", "Arten": ["Buche"]},
+                {**relation, "Einfluss": "neg", "Arten": []},
+            ]
+        },
+        {
+            "ecosystem_service_trends": [
+                {**relation, "Einfluss": "neu", "Arten": []},
+                {**relation, "Einfluss": "pos", "Arten": ["Fichte", "Buche"]},
+            ]
+        },
+    )
+    assert view is not None
+    first, second = view["fields"]["ecosystem_service_trends"]["items"]
+    species = first["fields"]["Arten"]
+    assert _leaves(species) == [("Buche", "correct"), ("Fichte", "missing-prediction")]
+    assert species["items"][0]["reference_path"] == ["ecosystem_service_trends", 1, "Arten", 1]
+    assert second["fields"]["ÖSL"]["status"] == "correct"
+    assert second["fields"]["Einfluss"]["kind"] == "alternatives"
+
+
 def test_empty_lists_do_not_identify_records() -> None:
     """An empty species list cannot identify a relationship with a different effect."""
     _, view = compare(

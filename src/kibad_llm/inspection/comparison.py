@@ -7,11 +7,13 @@ from kibad_llm.inspection.fields import Fields, select_fields
 
 RecordIdentities: TypeAlias = dict[str, tuple[tuple[str, ...], ...]]
 
-_TREND_IDENTITY = ("Hauptgruppe_RoteListen", "Lebensraum", "Antwortvariable")
+_ORGANISM_IDENTITY = ("Hauptgruppe_RoteListen", "Lebensraum", "Antwortvariable")
+_SERVICE_IDENTITY = ("ÖSL", "Biodiv_Facette")
 DEFAULT_RECORD_IDENTITIES: RecordIdentities = {
     "ecosystem_type": (("term",),),
     "taxa": (("scientific_name",), ("german_name",)),
-    "organism_trends": ((*_TREND_IDENTITY, "Trend"), _TREND_IDENTITY),
+    "organism_trends": ((*_ORGANISM_IDENTITY, "Trend"), _ORGANISM_IDENTITY),
+    "ecosystem_service_trends": ((*_SERVICE_IDENTITY, "Einfluss"), _SERVICE_IDENTITY),
 }
 _Path = tuple[str | int, ...]
 

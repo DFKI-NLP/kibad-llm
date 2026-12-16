@@ -10,14 +10,24 @@ from kibad_llm.dataset.json import read_and_preprocess
 from kibad_llm.inspection.fields import Fields, annotated_fields
 from kibad_llm.utils.path import strip_filename_extension
 
-REFERENCE_FORMATS = ("faktencheck", "organism-trends")
-_TREND_COLUMNS = [
-    "Hauptgruppe_RoteListen",
-    "Untergruppe_RoteListen",
-    "Lebensraum",
-    "Antwortvariable",
-    "Trend",
-]
+# The Wald reference presets in configs/dataset/references define the covered columns.
+_CSV_REFERENCES = {
+    "organism-trends": (
+        "organism_trends",
+        [
+            "Hauptgruppe_RoteListen",
+            "Untergruppe_RoteListen",
+            "Lebensraum",
+            "Antwortvariable",
+            "Trend",
+        ],
+    ),
+    "ecosystem-service-trends": (
+        "ecosystem_service_trends",
+        ["Themenkomplex", "ÖSL", "Biodiv_Facette", "Einfluss", "Arten"],
+    ),
+}
+REFERENCE_FORMATS = ("faktencheck", *_CSV_REFERENCES)
 
 
 @dataclass(frozen=True)
@@ -47,11 +57,11 @@ class References:
 
 
 def load_references(path: Path, reference_format: str) -> References:
-    """Load a Faktencheck JSONL or a Wald Organism Trends CSV reference.
+    """Load a Faktencheck JSONL or a Wald trend CSV reference.
 
     Args:
         path: Local reference file used by the corresponding evaluation dataset.
-        reference_format: One of `faktencheck` or `organism-trends`.
+        reference_format: One of `faktencheck`, `organism-trends` or `ecosystem-service-trends`.
 
     Returns:
         Reference records indexed by the same document IDs as in evaluation.
@@ -63,10 +73,16 @@ def load_references(path: Path, reference_format: str) -> References:
         records = read_and_preprocess(path, id_key="zotitem_ptr_id")
         documents = {str(record_id): row for record_id, row in records.items()}
         return References(documents, annotated_fields(documents.values()))
-    if reference_format == "organism-trends":
-        rows = read_grouped_csv_records(
-            str(path), output_key="organism_trends", columns=_TREND_COLUMNS
-        )
-        fields: Fields = {"organism_trends": {column: {} for column in _TREND_COLUMNS}}
-        return References(rows, fields, missing={})
-    raise ValueError(f"Unknown reference format: {reference_format}")
+    if reference_format not in _CSV_REFERENCES:
+        raise ValueError(f"Unknown reference format: {reference_format}")
+
+    output_key, columns = _CSV_REFERENCES[reference_format]
+    rows = read_grouped_csv_records(str(path), output_key=output_key, columns=columns)
+    if reference_format == "ecosystem-service-trends":
+        # All species in a cell belong to the same relationship.
+        for document in rows.values():
+            for record in document[output_key]:
+                names = record.get("Arten", "").split(",")
+                record["Arten"] = [name.strip() for name in names if name.strip()]
+    fields: Fields = {output_key: {column: {} for column in columns}}
+    return References(rows, fields, missing={})

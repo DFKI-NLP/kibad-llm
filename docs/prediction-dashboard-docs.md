@@ -37,11 +37,14 @@ uv run python -m kibad_llm.inspection predictions.jsonl.gz \
 
 The exporter uses the schema in your current checkout. For Core runs before the addition of `ecosystem_type.description` (including 034 and 035), use `faktencheck-core-legacy`.
 
-| Example prediction                                     | `--reference-format` | `--prediction-schema`              |
-| ------------------------------------------------------ | -------------------- | ---------------------------------- |
-| Current Core                                           | `faktencheck`        | `EcosystemStudyFeaturesCoreFields` |
-| Full extraction or all seven subgroups combined        | `faktencheck`        | `EcosystemStudyFeaturesAll`        |
-| Organism Trends on the Wald dataset (runs 036 and 039) | `organism-trends`    | `EcosystemStudyOrganismTrendsV1`   |
+| Example prediction                                     | `--reference-format`       | `--prediction-schema`                                |
+| ------------------------------------------------------ | -------------------------- | ---------------------------------------------------- |
+| Current Core                                           | `faktencheck`              | `EcosystemStudyFeaturesCoreFields`                   |
+| Full extraction or all seven subgroups combined        | `faktencheck`              | `EcosystemStudyFeaturesAll`                          |
+| Organism Trends on the Wald dataset (runs 036 and 039) | `organism-trends`          | `EcosystemStudyOrganismTrendsV1`                     |
+| Ecosystem Service Trends on the Wald dataset (run 653) | `ecosystem-service-trends` | `EcosystemStudyEcosystemServiceTrendsWithoutHabitat` |
+
+For Ecosystem Service Trends, use the processed Wald CSV with `--reference data/interim/ecosystem_services/wald_devset_processed.csv`. The [alignment script](/src/kibad_llm/data_integration/align_ecosystem_service_csv.py) prepares this file from the raw export.
 
 To reproduce a comparison, keep the export command, checkout revision and original inputs together. The [version 1 inspection file](CONTRIBUTING-PREDICTION-DASHBOARD.md#inspection-json-format) stores the results but omits the schema choice, dataset-wide coverage and matching options. Regenerate files made with preview versions.
 
@@ -131,10 +134,10 @@ Only prediction rows with source text enter the review. A row without a final pr
 
 The exporter joins predictions and source text by exact filename. For the reference it removes the final extension, so `study.1.pdf` matches `study.1`. Repeated IDs in a JSONL file keep the last row.
 
-| Reference                         | Document ID      | If the ID is absent                                                                                                                      |
-| --------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Faktencheck JSONL (`faktencheck`) | `zotitem_ptr_id` | Reference unavailable. All predictions remain **Ungraded**.                                                                              |
-| Wald CSV (`organism-trends`)      | `Key`            | The file lists only documents with annotated trends. Assume no trends and mark predicted values in covered fields **Missing reference**. |
+| Reference                                                  | Document ID      | If the ID is absent                                                                                                                      |
+| ---------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Faktencheck JSONL (`faktencheck`)                          | `zotitem_ptr_id` | Reference unavailable. All predictions remain **Ungraded**.                                                                              |
+| Wald CSV (`organism-trends` or `ecosystem-service-trends`) | `Key`            | The file lists only documents with annotated trends. Assume no trends and mark predicted values in covered fields **Missing reference**. |
 
 ### Selecting comparable fields
 
@@ -143,6 +146,7 @@ Only fields requested by the prediction schema **and** covered by the reference 
 - **Prediction schema.** The exporter includes fields from every allowed record variant, even those absent from the predictions. Legacy Core covers `habitat`, `biodiversity_level`, `taxa` (scientific name, German name, species group) and `ecosystem_type` (category and term).
 - **Faktencheck.** A field counts as covered if its full path occurs in any retained row, even with a `null` value. The corrected Core reference covers `taxa.species_group` but omits both names, so taxa pair by species group and predicted names remain ungraded.
 - **Organism Trends.** Each CSV row contributes one record under `organism_trends`, grouped by `Key` in file order. Blank cells are omitted from records. The columns `Hauptgruppe_RoteListen`, `Untergruppe_RoteListen`, `Lebensraum`, `Antwortvariable` and `Trend` all count as covered even if entirely blank.
+- **Ecosystem Service Trends.** Each CSV row contributes one relationship under `ecosystem_service_trends`, grouped by `Key` in file order. The [Wald reference](/configs/dataset/references/ecosystem_service_wald.yaml) covers `Themenkomplex`, `ÖSL`, `Biodiv_Facette`, `Einfluss` and `Arten`. Habitat is fixed. Comma-separated species names stay together in one list. A blank `Arten` cell gives an empty list. The dashboard compares species names even though the [F1 evaluation](/configs/experiment/evaluate/ecosystem_service.yaml) ignores them.
 
 ### Matching values and records
 
@@ -150,12 +154,13 @@ Only fields requested by the prediction schema **and** covered by the reference 
 1. **Try the identifiers below in order.** Each group must identify exactly one remaining record on each side. All its fields must match and be nonempty (`false` and `0` count as present). Each pair drops out before the next attempt.
 1. **Compare fields within pairs.** Unpaired records stay separate, even if some values coincide. The dashboard keeps prediction order and appends unmatched reference entries.
 
-| List              | First try                                                                      | Then try                             |
-| ----------------- | ------------------------------------------------------------------------------ | ------------------------------------ |
-| `ecosystem_type`  | `term`                                                                         | No further match                     |
-| `taxa`            | `scientific_name`                                                              | `german_name`                        |
-| `organism_trends` | `Hauptgruppe_RoteListen`, `Lebensraum`, `Antwortvariable` and `Trend` together | The same combination without `Trend` |
-| Other lists       | Equal entries only                                                             | No further match                     |
+| List                       | First try                                                                      | Then try                             |
+| -------------------------- | ------------------------------------------------------------------------------ | ------------------------------------ |
+| `ecosystem_type`           | `term`                                                                         | No further match                     |
+| `taxa`                     | `scientific_name`                                                              | `german_name`                        |
+| `organism_trends`          | `Hauptgruppe_RoteListen`, `Lebensraum`, `Antwortvariable` and `Trend` together | The same combination without `Trend` |
+| `ecosystem_service_trends` | `ÖSL`, `Biodiv_Facette` and `Einfluss` together                                | `ÖSL` and `Biodiv_Facette` together  |
+| Other lists                | Equal entries only                                                             | No further match                     |
 
 Text must match exactly, including case and spaces. Booleans differ from numbers. Whole-record equality ignores field order and fields set to `null`, but preserves the order of lists inside the record.
 
