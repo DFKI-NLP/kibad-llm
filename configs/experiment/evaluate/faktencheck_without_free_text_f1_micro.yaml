@@ -1,6 +1,7 @@
 # @package _global_
 
 # Match compound entries after removing free-text descriptions and details.
+# Exclude management_measure and impulse_measure because only description identifies the measure.
 
 defaults:
  - override /metric: f1_micro
@@ -32,8 +33,6 @@ metric:
    - taxa
    - soil
    - conservation_area
-   - management_measure
-   - impulse_measure
    - direct_driver
    - indirect_driver
    - ecosystem_service
@@ -42,9 +41,6 @@ metric:
     # This flag occurs only in the reference export.
     taxa: [ "collective_term" ]
     conservation_area: [ "description" ]
-    # Only distinct success labels remain per paper and measure type.
-    management_measure: [ "description" ]
-    impulse_measure: [ "description" ]
     direct_driver: [ "details" ]
     indirect_driver: [ "details" ]
     ecosystem_service: [ "details" ]

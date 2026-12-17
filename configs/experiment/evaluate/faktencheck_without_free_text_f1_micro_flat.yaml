@@ -1,6 +1,7 @@
 # @package _global_
 
 # Match each subfield independently, excluding free-text descriptions and details.
+# Exclude management_measure and impulse_measure because only description identifies the measure.
 
 defaults:
  - override /metric: f1_micro
@@ -41,8 +42,6 @@ metric:
    - soil.depth
    - conservation_area.name
    - conservation_area.success
-   - management_measure.success
-   - impulse_measure.success
    - direct_driver.category
    - indirect_driver.category
    - ecosystem_service.term
