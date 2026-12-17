@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from kibad_llm.text_store import (
-    collect_text_hashes,
     compute_text_hash,
     copy_texts,
     get_text_path,
@@ -102,57 +101,51 @@ def test_read_text_detects_corruption(tmp_path):
         read_text(tmp_path, text_hash)
 
 
-def test_collect_text_hashes_searches_directories(tmp_path, caplog):
-    """Prediction files are found recursively, compressed or not, and rows without a hash are skipped."""
-    hash_a, hash_b = compute_text_hash(TEXT_A), compute_text_hash(TEXT_B)
-    _write_predictions(
-        tmp_path / "run1" / "predictions.jsonl", [{"text_hash": hash_a}, {"text_hash": hash_a}]
-    )
-    _write_predictions(
-        tmp_path / "run2" / "predictions.jsonl.gz", [{"text_hash": hash_b}, {"file_name": "x"}]
-    )
-    (tmp_path / "run2" / "job_return_value.json").write_text("{}", encoding="utf-8")
-
-    assert collect_text_hashes([tmp_path]) == sorted([hash_a, hash_b])
-    assert "1 rows without text_hash" in caplog.text
-
-
-def test_copy_texts_copies_only_referenced_texts(tmp_path):
-    """Only texts referenced by the predictions and not yet in the target are copied."""
+def test_copy_texts_copies_only_given_texts(tmp_path):
+    """Only the given texts that are not yet in the target are copied, each hash once."""
     source, target = tmp_path / "source", tmp_path / "target"
     hash_a, hash_b = write_texts(source, [TEXT_A, TEXT_B])
-    predictions = _write_predictions(tmp_path / "predictions.jsonl", [{"text_hash": hash_a}])
 
-    assert copy_texts([predictions], source_dir=source, target_dir=target) == [hash_a]
+    assert copy_texts([hash_a, hash_a], source_dir=source, target_dir=target) == [hash_a]
     assert read_text(target, hash_a) == TEXT_A
     assert not get_text_path(target, hash_b).exists()
     # a second copy finds everything in the target already
-    assert copy_texts([predictions], source_dir=source, target_dir=target) == []
+    assert copy_texts([hash_a], source_dir=source, target_dir=target) == []
+
+
+def test_copy_texts_does_not_need_the_source_for_texts_in_the_target(tmp_path):
+    """After a copy, the source can be removed: texts already in the target are not required there."""
+    source, target = tmp_path / "source", tmp_path / "target"
+    (hash_a,) = write_texts(source, [TEXT_A])
+    copy_texts([hash_a], source_dir=source, target_dir=target)
+    get_text_path(source, hash_a).unlink()
+
+    assert copy_texts([hash_a], source_dir=source, target_dir=target) == []
+    assert read_text(target, hash_a) == TEXT_A
 
 
 def test_copy_texts_fails_without_copying_if_texts_are_missing(tmp_path):
-    """Missing texts are reported before anything is written to the target."""
+    """Texts missing in both stores are reported before anything is written to the target."""
     source, target = tmp_path / "source", tmp_path / "target"
     (hash_a,) = write_texts(source, [TEXT_A])
-    predictions = _write_predictions(
-        tmp_path / "predictions.jsonl",
-        [{"text_hash": hash_a}, {"text_hash": compute_text_hash(TEXT_B)}],
-    )
 
-    with pytest.raises(FileNotFoundError, match="1 referenced texts are missing"):
-        copy_texts([predictions], source_dir=source, target_dir=target)
+    with pytest.raises(FileNotFoundError, match="1 texts are missing in both"):
+        copy_texts([hash_a, compute_text_hash(TEXT_B)], source_dir=source, target_dir=target)
     assert not target.exists()
 
 
 def test_main_copy(tmp_path):
-    """The command line interface copies referenced texts."""
+    """The command line interface copies the texts referenced by the given prediction directory."""
     source, target = tmp_path / "source", tmp_path / "target"
-    (hash_a,) = write_texts(source, [TEXT_A])
-    predictions = _write_predictions(tmp_path / "predictions.jsonl", [{"text_hash": hash_a}])
+    hash_a, hash_b = write_texts(source, [TEXT_A, TEXT_B])
+    _write_predictions(
+        tmp_path / "predictions" / "run1" / "predictions.jsonl.gz", [{"text_hash": hash_a}]
+    )
 
-    main(["copy", str(predictions), "--source", str(source), "--target", str(target)])
+    main(["copy", str(tmp_path / "predictions"), "--source", str(source), "--target", str(target)])
 
     assert read_text(target, hash_a) == TEXT_A
+    assert not get_text_path(target, hash_b).exists()
 
 
 def test_main_copy_exits_with_error_on_missing_texts(tmp_path):

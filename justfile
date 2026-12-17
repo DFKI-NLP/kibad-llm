@@ -16,7 +16,7 @@ prop:
 
 # copy the texts referenced by prediction files/dirs from the local text store into the results repository
 copy-texts +predictions:
-    uv run -m kibad_llm.text_store copy {{predictions}} --target data/results/data/processed/texts
+    uv run -m kibad_llm.text_store copy {{predictions}} --target data/results/texts
 
 # FORMATTING AND CHECKING
 

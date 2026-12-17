@@ -9,7 +9,7 @@ hash and thus a new file, while the file of the old hash stays untouched.
 copies the texts referenced by prediction files into another store, e.g. the one in the results repository:
 
 ```bash
-uv run -m kibad_llm.text_store copy predictions/<name> --target data/results/data/processed/texts
+uv run -m kibad_llm.text_store copy predictions/<name> --source texts --target data/results/texts
 ```
 
 Attributes:
@@ -20,8 +20,7 @@ Functions:
     get_text_path: Get the path of a text in a store.
     write_texts: Write texts to a store, skipping the ones it already contains.
     read_text: Read a text from a store and verify its hash.
-    collect_text_hashes: Collect the text hashes referenced by prediction files.
-    copy_texts: Copy the texts referenced by prediction files from one store to another.
+    copy_texts: Copy texts from one store to another.
     main: Command line interface.
 """
 
@@ -30,19 +29,15 @@ from __future__ import annotations
 import argparse
 from collections.abc import Iterable, Sequence
 from hashlib import sha256
-import json
 import logging
 from pathlib import Path
 from uuid import uuid4
 
-from kibad_llm.dataset.compression import open_text
+from kibad_llm.dataset.prediction import collect_text_hashes
 
 logger = logging.getLogger(__name__)
 
 TEXT_FILE_SUFFIX = ".md"
-
-# file name patterns of prediction files, see `output_file_name` in configs/predict.yaml
-_PREDICTION_FILE_GLOBS = ("*.jsonl", "*.jsonl.gz")
 
 
 def compute_text_hash(text: str) -> str:
@@ -151,91 +146,36 @@ def read_text(store_dir: str | Path, text_hash: str) -> str:
     return text
 
 
-def _iter_prediction_files(paths: Iterable[str | Path]) -> Iterable[Path]:
-    """Expand directories into the prediction files they contain (recursively).
-
-    Args:
-        paths: Prediction files or directories containing them.
-
-    Yields:
-        The prediction files, directories expanded in sorted order.
-    """
-    for path in map(Path, paths):
-        if path.is_dir():
-            files = {p for pattern in _PREDICTION_FILE_GLOBS for p in path.rglob(pattern)}
-            yield from sorted(files)
-        else:
-            yield path
-
-
-def _iter_jsonl(path: Path) -> Iterable[dict]:
-    """Read the rows of a (possibly compressed) JSON lines file.
-
-    Args:
-        path: The file to read.
-
-    Yields:
-        The parsed rows, skipping empty lines.
-    """
-    with open_text(path) as f:
-        for line in f:
-            if line.strip():
-                yield json.loads(line)
-
-
-def collect_text_hashes(prediction_paths: Iterable[str | Path]) -> list[str]:
-    """Collect the text hashes referenced by prediction files.
-
-    Args:
-        prediction_paths: Prediction files or directories containing them (searched recursively for
-            `*.jsonl` and `*.jsonl.gz` files).
-
-    Returns:
-        The distinct hashes, sorted. Rows without a `text_hash` (predictions made before it was introduced) are
-        skipped with a warning per file.
-    """
-    text_hashes: set[str] = set()
-    for path in _iter_prediction_files(prediction_paths):
-        num_missing = 0
-        for row in _iter_jsonl(path):
-            text_hash = row.get("text_hash")
-            if text_hash is None:
-                num_missing += 1
-            else:
-                text_hashes.add(text_hash)
-        if num_missing:
-            logger.warning(f"{path}: {num_missing} rows without text_hash are skipped")
-    return sorted(text_hashes)
-
-
 def copy_texts(
-    prediction_paths: Iterable[str | Path],
+    text_hashes: Iterable[str],
     source_dir: str | Path,
     target_dir: str | Path,
 ) -> list[str]:
-    """Copy the texts referenced by prediction files from one store to another.
+    """Copy texts from one store to another.
 
-    Texts the target already contains are skipped. Each copied text is verified against its hash.
+    Texts the target already contains are skipped without reading them, so a text is only required in the
+    source if the target lacks it. Each copied text is verified against its hash.
 
     Args:
-        prediction_paths: Prediction files or directories containing them.
+        text_hashes: Hashes of the texts to copy, e.g. from
+            [`collect_text_hashes`][kibad_llm.dataset.prediction.collect_text_hashes].
         source_dir: Directory of the store to copy from.
         target_dir: Directory of the store to copy to.
 
     Returns:
-        The hashes of the texts that were copied (not counting the ones already in the target).
+        The hashes of the texts that were copied (not counting the ones already in the target), sorted.
 
     Raises:
-        FileNotFoundError: If a referenced text is neither in the source nor in the target store. Nothing is
-            copied in this case.
+        FileNotFoundError: If a text is neither in the source nor in the target store. Nothing is copied in
+            this case.
     """
-    text_hashes = collect_text_hashes(prediction_paths)
-    to_copy = [h for h in text_hashes if not get_text_path(target_dir, h).exists()]
+    to_copy = sorted(h for h in set(text_hashes) if not get_text_path(target_dir, h).exists())
     missing = [h for h in to_copy if not get_text_path(source_dir, h).exists()]
     if missing:
         raise FileNotFoundError(
-            f"{len(missing)} referenced texts are missing in the source store {source_dir}, "
-            f"e.g. {missing[0]}. Were the predictions made with text_store_dir=null or on another machine?"
+            f"{len(missing)} texts are missing in both the source store {source_dir} and the target store "
+            f"{target_dir}, e.g. {missing[0]}. Does the source match the text_store_dir of the run, and was the "
+            "run made on this machine?"
         )
     write_texts(target_dir, (read_text(source_dir, h) for h in to_copy))
     return to_copy
@@ -255,7 +195,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     copy_parser = subparsers.add_parser(
-        "copy", help="copy the texts referenced by prediction files into another store"
+        "copy",
+        help="copy the texts referenced by prediction files into another store",
+        description="Copy the texts referenced by prediction files into another store. Texts already in the "
+        "target are skipped. If a text is missing in both stores, nothing is copied.",
     )
     copy_parser.add_argument(
         "predictions",
@@ -266,13 +209,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     copy_parser.add_argument(
         "--source",
         default="texts",
-        help="directory of the store to copy from (default: %(default)s)",
+        help="directory of the store to copy from, i.e. the text_store_dir of the runs (default: %(default)s, "
+        "relative to the current directory, regardless of any text_store_dir override)",
     )
     args = parser.parse_args(argv)
 
     if args.command == "copy":
         try:
-            copied = copy_texts(args.predictions, source_dir=args.source, target_dir=args.target)
+            text_hashes = collect_text_hashes(args.predictions)
+            copied = copy_texts(text_hashes, source_dir=args.source, target_dir=args.target)
         except FileNotFoundError as e:
             raise SystemExit(f"error: {e}")
         logger.info(f"Copied {len(copied)} texts to {args.target}")

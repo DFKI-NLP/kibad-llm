@@ -186,7 +186,13 @@ executing the following on a fresh clone of the `kibad-llm` repository:
 ```bash
 ln -s /netscratch/hennig/kiba-d/logs ./logs
 ln -s /netscratch/hennig/kiba-d/predictions ./predictions
+ln -s /netscratch/hennig/kiba-d/texts ./texts
 ```
+
+The `texts` link keeps the Markdown texts that the predictions were made on (see
+[Text store](/docs/USAGE.md#text-store)). It is especially important when running with `run_in_process.sh --ref`:
+the job then runs in a snapshot of the repository under `$SLURM_TMPDIR`, and only top-level symlinks are carried over
+into it. Without the link, the texts end up in the snapshot and are lost when the job ends.
 
 (If these folders already exist in your kibad-llm repository because you ran inference previously, you might want to
 delete or rename them, and then execute the above commands.)

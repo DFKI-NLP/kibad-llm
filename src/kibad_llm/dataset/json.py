@@ -1,4 +1,4 @@
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Iterator
 import json
 import logging
 from pathlib import Path
@@ -6,6 +6,33 @@ from pathlib import Path
 from kibad_llm.dataset.compression import open_text
 
 logger = logging.getLogger(__name__)
+
+
+def iter_jsonl(
+    file: str | Path,
+    encoding: str = "utf-8",
+    archive_member: str | None = None,
+    **kwargs,
+) -> Iterator[dict]:
+    """Read the rows of a JSON lines file (optionally compressed) one at a time.
+
+    Args:
+        file: Path to the JSON lines file. Compression is inferred as in
+            [`read_and_preprocess`][..read_and_preprocess].
+        encoding: File encoding to use when reading the file.
+        archive_member: If the file is an archive, the member to extract (required for tar/zip
+            with multiple files).
+
+    Yields:
+        The parsed rows, skipping blank lines.
+
+    Keyword Args:
+        **kwargs (Any): Additional keyword arguments to pass to `json.loads`.
+    """
+    with open_text(file, encoding=encoding, archive_member=archive_member) as f:
+        for line in f:
+            if line.strip():
+                yield json.loads(line, **kwargs)
 
 
 def read_and_preprocess(
@@ -46,21 +73,17 @@ def read_and_preprocess(
 
     logger.info(f"Loading dataset from JSON file: {file} ...")
 
-    with open_text(
-        file,
-        encoding=encoding,
-        archive_member=archive_member,
-    ) as f:
-        if id_key is None:
+    if id_key is None:
+        with open_text(file, encoding=encoding, archive_member=archive_member) as f:
             dataset = json.load(f, **kwargs)
-        else:
-            dataset = {}
-            for line in f:
-                if line.strip():
-                    line_dict = json.loads(line, **kwargs)
-                    key = process_id(line_dict[id_key])
-                    del line_dict[id_key]
-                    dataset[key] = line_dict
+    else:
+        dataset = {}
+        for line_dict in iter_jsonl(
+            file, encoding=encoding, archive_member=archive_member, **kwargs
+        ):
+            key = process_id(line_dict[id_key])
+            del line_dict[id_key]
+            dataset[key] = line_dict
 
     if preprocess is not None:
         logger.info(f"Apply preprocessing function to dataset: {preprocess} ...")
