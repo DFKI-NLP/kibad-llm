@@ -106,7 +106,7 @@ Run the following command to convert the faktencheck database to json files:
 uv run -m kibad_llm.data_integration.db_converter
 ```
 
-This will create a `data/interim/faktencheck-db` directory with json files.
+The converter writes the reference JSONL file to `data/interim/faktencheck-db`.
 
 Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options.
 
@@ -385,6 +385,8 @@ dataset.predictions.file=path/to/predictions.jsonl
 Per default, this uses `dataset=faktencheck` with `data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl` as reference data and calculates micro averaged precision, recall and F1-score for all fields in the Faktencheck database (i.e., `metric=f1_micro`, see [configs/metric/f1_micro.yaml](/configs/metric/f1_micro.yaml) for details). See [configs/metric](/configs/metric) for other available metrics.
 
 To evaluate against a different dataset, set the `dataset` parameter. For instance, to evaluate organism trends for the forest habitat, use `dataset=organism_trends_forest`. See [configs/dataset](/configs/dataset) for available datasets, and [data/readme.md](/data/readme.md) for a description of the ground truth dataset files available.
+
+When comparing runs, use the same revision of the reference file for every evaluation and record its Git commit with the scores.
 
 See [configs/evaluate.yaml](/configs/evaluate.yaml) for further information and options.
 
