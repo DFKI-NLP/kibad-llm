@@ -1,3 +1,5 @@
+"""Pydantic models and controlled vocabularies for extracting biodiversity study features."""
+
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -455,13 +457,17 @@ class EcosystemType(CompoundFeature):
     Ökosystemtypen (Namen) möglich: Bauwerke; Kleine, unbefestigte Freiflächen des besiedelten Bereiches;
     Verkehrsanlagen und Plätze; Deponien und Rieselfelder.
     Wenn es im Text um die Ökosystemtyp-Kategorie Biotope mit Schwerpunkt in den Alpen geht, sind nur die
-    folgenden Ökosystemtypen (Namen) möglich: Gebirgsrasen (subalpin bis alpin); Gewässer (subalpin bis alpin);
-    Firn, permanente Schneefelder und Gletscher; Felsen (subalpin bis nival); Steinschutthalden und
-    Schotterflächen (subalpin bis alpin); Schneeböden, Schneetälchen; Moore (subalpin bis alpin);
-    Stauden- und Lägerfluren (hochmontan bis alpin); Zwergstrauchheiden (subalpin bis alpin);
-    Gebüsche (hochmontan bis subalpin); Wälder (subalpin).
+    folgenden Ökosystemtypen (Namen) möglich: Gebirgsrasen (subalpine bis alpine Stufe);
+    Gewässer der subalpinen bis alpinen Stufe; Firn, permanente Schneefelder und Gletscher;
+    Felsen der subalpinen bis nivalen Stufe;
+    Steinschutthalden und Schotterflächen der subalpinen bis alpinen Stufe;
+    Schneeböden, Schneetälchen; Moore der subalpinen bis alpinen Stufe;
+    Stauden- und Lägerfluren der hochmontanen bis alpinen Stufe;
+    Zwergstrauchheiden der subalpinen bis alpinen Stufe;
+    Gebüsche der hochmontanen bis subalpinen Stufe; Subalpine Wälder.
     Passt keine der genannten Ökosystemtyp-Kategorien (d.h. Ökosystemtyp-Kategorie Weitere), sind immer
-    die folgenden Ökosystemtypen (Namen) möglich: Rohbodenstandorte und Ruderalfluren; Grün- und Freiflächen
+    die folgenden Ökosystemtypen (Namen) möglich: Anthropogene Rohbodenstandorte und Ruderalfluren;
+    Grün- und Freiflächen
     """
 
     category: EcosystemTypeCategoryEnum = Field(
