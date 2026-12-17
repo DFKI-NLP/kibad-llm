@@ -10,8 +10,9 @@ from kibad_llm.dataset.json import iter_jsonl, read_and_preprocess
 
 logger = logging.getLogger(__name__)
 
-# file name patterns of prediction files, see `output_file_name` in configs/predict.yaml
-PREDICTION_FILE_GLOBS = ("*.jsonl", "*.jsonl.gz")
+# file name patterns of prediction files, see `output_file_name` in configs/predict.yaml (files in the results
+# repository may have been compressed afterwards)
+PREDICTION_FILE_GLOBS = ("*.jsonl", "*.jsonl.gz", "*.jsonl.zip")
 
 
 class DictWithMetadata(dict):
