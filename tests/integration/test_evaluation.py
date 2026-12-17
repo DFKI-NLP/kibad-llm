@@ -95,44 +95,55 @@ def cfg_evaluate(tmp_path, metric_name) -> Iterator[DictConfig]:
     GlobalHydra.instance().clear()
 
 
-def test_faktencheck_f1_presets_score_the_same_fields() -> None:
-    """Check that splitting compounds preserves the selected Faktencheck fields."""
-    compound = cfg_global(
-        config_name="evaluate.yaml", overrides=["experiment/evaluate=faktencheck_f1_micro"]
-    ).metric
-    flat = cfg_global(
-        config_name="evaluate.yaml", overrides=["experiment/evaluate=faktencheck_f1_micro_flat"]
-    ).metric
+@pytest.fixture
+def faktencheck_f1_presets() -> tuple[DictConfig, DictConfig]:
+    """Load the whole-entry and flattened Faktencheck metric configurations."""
+    preset = "experiment/evaluate=faktencheck_without_free_text_f1_micro"
+    compound = cfg_global(config_name="evaluate.yaml", overrides=[preset]).metric
+    flat = cfg_global(config_name="evaluate.yaml", overrides=[f"{preset}_flat"]).metric
+    return compound, flat
 
+
+def test_faktencheck_f1_field_selection(faktencheck_f1_presets) -> None:
+    """Check that both presets score every schema field except descriptions and details."""
+    compound, flat = faktencheck_f1_presets
     fields = EcosystemStudyFeaturesAll.model_fields
-    assert set(compound.fields) == set(fields) - {
-        "project",
-        "transformation_potential",
-        "conservation_area",
-        "management_measure",
-        "impulse_measure",
-    }
+    assert set(compound.fields) == set(fields)
+    expected_ignored = {"taxa": ["collective_term"]}  # Only present in the reference export.
     expected_flat = set()
-    for name in compound.fields:
-        annotation = fields[name].annotation
+    for name, field in fields.items():
+        annotation = field.annotation
         if get_origin(annotation) is list:
             (item_type,) = get_args(annotation)
             if issubclass(item_type, CompoundFeature):
-                ignored = compound.ignore_subfields.get(name, [])
-                expected_flat.update(
-                    f"{name}.{key}" for key in item_type.model_fields if key not in ignored
-                )
+                keys = item_type.model_fields.keys()
+                free_text = keys & {"description", "details"}
+                if free_text:
+                    expected_ignored[name] = sorted(free_text)
+                expected_flat.update(f"{name}.{key}" for key in keys - free_text)
                 continue
         expected_flat.add(name)
+    assert compound.ignore_subfields == expected_ignored
     assert set(flat.fields) == expected_flat
 
+
+def test_faktencheck_f1_matching(faktencheck_f1_presets) -> None:
+    """Check partial matches, omitted details and repeated measure outcomes."""
+    compound, flat = faktencheck_f1_presets
     reference = {
         "ecosystem_type": [{"category": "inland", "term": "forest"}],
         "ecosystem_service": [{"category": "cultural", "details": "recreation"}],
+        "management_measure": [
+            {"description": "mowing", "success": "ja"},
+            {"description": "grazing", "success": "ja"},
+        ],
+        "impulse_measure": [{"description": "planting", "success": "nein"}],
     }
     prediction = {
         "ecosystem_type": [{"category": "inland", "term": "grassland"}],
         "ecosystem_service": [{"category": "cultural"}],
+        "management_measure": [{"description": "cutting grass", "success": "ja"}],
+        "impulse_measure": [{"description": "planting", "success": "ja"}],
     }
     whole_metric = instantiate(compound, _convert_="all")
     flat_metric = instantiate(flat, _convert_="all")
@@ -146,7 +157,12 @@ def test_faktencheck_f1_presets_score_the_same_fields() -> None:
     assert flat_scores["ecosystem_type.category"]["f1"] == 1
     assert flat_scores["ecosystem_type.term"]["support"] == 1
     assert flat_scores["ecosystem_type.term"]["f1"] == 0
+    assert flat_scores["ecosystem_service.category"]["f1"] == 1
     assert "ecosystem_service.details" not in flat_scores
+    for scores, suffix in [(whole_scores, ""), (flat_scores, ".success")]:
+        assert scores[f"management_measure{suffix}"]["support"] == 1
+        assert scores[f"management_measure{suffix}"]["f1"] == 1
+        assert scores[f"impulse_measure{suffix}"]["f1"] == 0
 
 
 def test_evaluate(tmp_path, cfg_evaluate: DictConfig, metric_name: str) -> None:

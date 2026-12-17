@@ -1,6 +1,6 @@
 # @package _global_
 
-# Score the same fields as faktencheck_f1_micro, matching each subfield independently.
+# Match each subfield independently, excluding free-text descriptions and details.
 
 defaults:
  - override /metric: f1_micro
@@ -25,8 +25,10 @@ metric:
    - end_year
    - method
    - study_type
+   - project
    - biodiversity_level
    - biodiversity_variable
+   - transformation_potential
    - ecosystem_type.category
    - ecosystem_type.term
    - location.name
@@ -37,6 +39,10 @@ metric:
    - taxa.species_group
    - soil.name
    - soil.depth
+   - conservation_area.name
+   - conservation_area.success
+   - management_measure.success
+   - impulse_measure.success
    - direct_driver.category
    - indirect_driver.category
    - ecosystem_service.term

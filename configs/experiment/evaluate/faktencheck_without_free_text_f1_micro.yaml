@@ -1,6 +1,6 @@
 # @package _global_
 
-# Score the same fields as faktencheck_f1_micro_flat, keeping each compound together.
+# Match compound entries after removing free-text descriptions and details.
 
 defaults:
  - override /metric: f1_micro
@@ -23,19 +23,28 @@ metric:
    - end_year
    - method
    - study_type
+   - project
    - biodiversity_level
    - biodiversity_variable
+   - transformation_potential
    - ecosystem_type
    - location
    - taxa
    - soil
+   - conservation_area
+   - management_measure
+   - impulse_measure
    - direct_driver
    - indirect_driver
    - ecosystem_service
-  # for compound entries, we may ignore certain subfields during evaluation
   ignore_subfields:
     ecosystem_type: [ "description" ]
+    # This flag occurs only in the reference export.
     taxa: [ "collective_term" ]
+    conservation_area: [ "description" ]
+    # Only distinct success labels remain per paper and measure type.
+    management_measure: [ "description" ]
+    impulse_measure: [ "description" ]
     direct_driver: [ "details" ]
     indirect_driver: [ "details" ]
     ecosystem_service: [ "details" ]

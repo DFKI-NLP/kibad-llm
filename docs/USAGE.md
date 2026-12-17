@@ -375,20 +375,22 @@ Metadata is retained even if response parsing, schema validation, or reasoning e
 
 ### Evaluation
 
-To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two F1 presets.
+To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. Both still score open-class names such as `project`, `location.name` and `taxa.scientific_name`.
 
-- [`faktencheck_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_f1_micro_flat.yaml) scores 31 fields and subfields independently. For example, a correct ecosystem category earns credit even when the term is wrong.
-- [`faktencheck_f1_micro`](/configs/experiment/evaluate/faktencheck_f1_micro.yaml) scores the same information as 24 top-level fields. For compound entries, all scored subfields must match together.
+- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores all 29 top-level fields. For compound entries, all scored subfields must match together.
+- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) scores the same information as 37 independent fields and subfields. A correct ecosystem category earns credit even when the term is wrong.
+
+For `management_measure` and `impulse_measure`, only `success` remains. Both presets count each distinct success label once per paper and measure type. They cannot tell which individual measure succeeded.
 
 ```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
-  experiment/evaluate=faktencheck_f1_micro_flat \
+  experiment/evaluate=faktencheck_without_free_text_f1_micro_flat \
   dataset.predictions.file=path/to/predictions.jsonl
 ```
 
 For a subset such as `dev-set-100`, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
 
-Both presets include `ecosystem_type.term` and exclude `project`, `transformation_potential`, `conservation_area`, `management_measure`, `impulse_measure` and the free-text `ecosystem_service.details`. For comparisons with earlier runs, re-evaluate saved predictions with the same preset and reference file.
+Earlier versions of these presets scored different fields. To compare runs, re-evaluate saved predictions with the same preset and reference file.
 
 To evaluate against a different dataset, set the `dataset` parameter. For instance, to evaluate organism trends for the forest habitat, use `dataset=organism_trends_forest`. See [configs/dataset](/configs/dataset) for available datasets, and [data/readme.md](/data/readme.md) for a description of the ground truth dataset files available.
 
