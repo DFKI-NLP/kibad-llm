@@ -1,22 +1,16 @@
 {
   "structured": {
     "biodiversity_level": [
-      "Artenvielfalt"
+      "Zusammensetzung der Artengemeinschaft"
     ],
-    "ecosystem_type": [],
     "habitat": [
-      "Agrar- und Offenland",
       "Boden"
     ],
-    "taxa": [
+    "taxa": [],
+    "ecosystem_type": [
       {
-        "species_group": "Amphibien und Reptilien"
-      },
-      {
-        "species_group": "Insekten"
-      },
-      {
-        "species_group": "Vögel"
+        "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+        "term": "Hoch-, Zwischen- und Übergangsmoore"
       }
     ]
   },
@@ -29,70 +23,41 @@
       "habitat": [
         {
           "content": "Boden",
-          "evidence_anchor": "„von entwässerten organischen Böden (im Folgenden: Moorböden) … Mövertieren von Moorböden, die … landwirtschaftlich genutzt‘”",
-          "evidence_num_matches": 0
-        },
-        {
-          "content": "Agrar- und Offenland",
-          "evidence_anchor": "„Moorböden … werden überwiegend (rd. 70 %) landwirtschaftlich genutzt.“",
-          "evidence_num_matches": 0
+          "evidence_anchor": "Moorböden",
+          "evidence_num_matches": 35,
+          "first_evidence_start": 77,
+          "first_evidence_end": 86,
+          "first_evidence_snippet": "# Informationspapier des Greifswald Moor Centrum zu Photovoltaik-Anlagen auf Moorböden\n\n_Stand: März 2022_\n\n\nHintergrund\n\n\nDie Nutzung erneuerbarer Energie muss zügig"
         }
       ],
-      "taxa": [
-        {
-          "species_group": {
-            "content": "Insekten",
-            "evidence_anchor": "„Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.“",
-            "evidence_num_matches": 1,
-            "first_evidence_start": 12049,
-            "first_evidence_end": 12142,
-            "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf die Wiedervernässung"
-          }
-        },
-        {
-          "species_group": {
-            "content": "Amphibien und Reptilien",
-            "evidence_anchor": "„Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.“",
-            "evidence_num_matches": 1,
-            "first_evidence_start": 12049,
-            "first_evidence_end": 12142,
-            "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf die Wiedervernässung"
-          }
-        },
-        {
-          "species_group": {
-            "content": "Vögel",
-            "evidence_anchor": "„Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.“",
-            "evidence_num_matches": 1,
-            "first_evidence_start": 12049,
-            "first_evidence_end": 12142,
-            "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf die Wiedervernässung"
-          }
-        }
-      ],
+      "taxa": [],
       "biodiversity_level": [
         {
-          "content": "Artenvielfalt",
-          "evidence_anchor": "„Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.“",
+          "content": "Zusammensetzung der Artengemeinschaft",
+          "evidence_anchor": "Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.",
           "evidence_num_matches": 1,
-          "first_evidence_start": 12049,
+          "first_evidence_start": 11984,
           "first_evidence_end": 12142,
-          "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf die Wiedervernässung"
+          "first_evidence_snippet": "auf den Moorstandort (Gasflüsse,\nWasserhaushalt und Biodiversität) langfristig überwacht werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf die Wiedervernässung"
         }
       ],
-      "ecosystem_type": []
+      "ecosystem_type": [
+        {
+          "category": {
+            "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
+            "evidence_anchor": "Paludi-PV auf Hochmooren",
+            "evidence_num_matches": 0
+          },
+          "term": {
+            "content": "Hoch-, Zwischen- und Übergangsmoore",
+            "evidence_anchor": "Paludi-PV auf Hochmooren",
+            "evidence_num_matches": 0
+          }
+        }
+      ]
     },
     {
-      "habitat": [
-        {
-          "content": "Boden",
-          "evidence_anchor": "landwirtschaftlich genutzten Moorböden",
-          "evidence_num_matches": 1,
-          "first_evidence_start": 21659,
-          "first_evidence_end": 21697,
-          "first_evidence_snippet": "2. Auflage Juni 2021. Demnach müssen jährlich 5 % der landwirtschaftlich genutzten Moorböden vernässt werden, das entspricht 50.000 ha\npro Jahr.\n17 GMC"
-        }
-      ],
+      "habitat": [],
       "taxa": [],
       "biodiversity_level": [],
       "ecosystem_type": []
@@ -103,8 +68,8 @@
     []
   ],
   "reasoning_content_list": [
-    "We need to extract info per schema: habitats, taxa, biodiversity_level, ecosystem_type. The text is about photovoltaics on moor soils, references re: moorland (Landwirtschaftlich genutzte Moorböden). So habitats: \"Moorböden\" falls under \"Boden\" or maybe more specific \"Boden\" categories: \"Boden\" is allowed. Also \"Urbane Räume\"? Not applicable. \"Boden\" is an allowed content. Additionally \"Agrar- und Offenland\" maybe includes farmland moor? But the main habitat is Moorböden, specifically landwirtschaftlich genutzte Moorböden. So we will use habitat with content \"Moorböden\" but must use allowed values: options are Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald. There's no \"Moorböden\" exactly. The schema says content allowed values from list. \"Boden\" fits. Could also list \"Agrar- und Offenland\" as farmland moorland. Let's include both: \"Boden\" and \"Agrar- und Offenland\" maybe allowed combination. According to text, farmland moor soils are agricultural land. So include both.\n\nEvidence_anchor: must provide literal quote. Need to find quotes: e.g., \"Moorböden\" appears: \"Einige Moores in Deutschland\" many times. Provide direct quote: e.g., \"Moorböden\" or \"landwirtschaftlich genutzte Moorböden\". One quote: \"fördern die Nutzung von PVA auf Moorböden\" but better: \"landwirtschaftlich genutzte Moorböden\".\n\nTaxa: The text mentions impacts on biodiversity: insects, amphibians, birds. So taxa group: Insekten; Amphibien und Reptilien; Vögel. Also \"Andere Wirbellose\" maybe insects. But we should list taxa groups. Also mention \"Auswirkungen auf Gasflüsse, Wasserhaushalt und Biodiversität\". Not specific species.\n\nWe can create taxa objects with species_group content: \"Insekten\", \"Amphibien und Reptilien\", \"Vögel\". Each with evidence anchor. No scientific_name? Since it's group, we don't list scientific names.\n\nEvidence anchor: e.g., \"Insekten, Amphibien und Vögeln\". Quote: \"Bezüglich der Biodiversität insbesondere von Insekten, Amphibien und Vögeln\". So find exact phrase: \"wichtig von Insekten, Amphibien und Vögeln zu untersuchen\". Use that.\n\nBiodiversity_level: mention \"Zahnpadl\". Text states \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\". So \"Artenvielfalt\" maybe level measured. Also \"Zusammensetzung der Artengemeinschaft\"? The study wants to monitor. So \"Artenvielfalt\". Evidence anchor: \"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\".\n\nAlso maybe \"Habitatdiversität\". But we can list only one level.\n\nEcosystem_type: The text doesn't mention specific ecosystem types from the long list. They mention \"Moorböden\" - but that's a Boden ecosystem. There's no specific category from allowed ones. But could map \"Moor\" to \"Boden\"? Not in ecosystem_type categories. The allowed categories are I, II, III, IV, V, VI plus names. We need to see if any match. Moor is \"Boden\". But \"Boden\" not in names. So we might not include ecosystem_type. But we need to follow schema: could omit if none match. I think we can leave ecosystem_type empty.\n\nThus JSON:\n\n{\n\"habitat\":[{\n\"content\":\"Boden\",\n\"evidence_anchor\":\"\\\"Moorböden\\\"... (use quote). I need full quote: The line: \"In Deutschland stammen derzeit knapp 7 % der Treibhausgasemissionen ... von entwässerten organischen Böden (im Folgenden: Moorböden)...\". So quote: \"entwässerten organischen Böden (im Folgenden: Moorböden)\". Should we pick more? Another: \"Landwirtschaftlich genutzte Moorböden\". Use that.\n\nAlso second content \"Agrar- und Offenland\"? Use quote: \"Moorböden sind v.a. in der norddeutschen Tiefebene und im Alpenvorland verbreitet und werden überwiegend landwirtschaftlich genutzt.\" That shows farmland.\n\nBetter to add two separate objects, one for each content, each with its evidence anchor.\n\nSo habitat: array of objects, each with content and evidence_anchor. Ensure each has exactly those fields.\n\nTaxa: array of objects: each has species_group object with content, evidence_anchor. Also optional scientific_name? Not for group. So object:\n{\n\"species_group\":{ \"content\":\"Insekten\",\"evidence_anchor\": ... }\n}\n\nAlso need legal structure: each taxa entry must have content fields inside nested objects. For group only.\n\nMake sure each taxa has a top-level object containing species_group and maybe scientific_name? For group we can keep null. I think we exclude.\n\nbiodiversity_level: array of objects, each with content and evidence_anchor. Provide one: \"Artenvielfalt\"? But the quote refers to \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\" thus could be \"Zusammensetzung der Artengemeinschaft\" maybe. But probably \"Artenvielfalt\".\n\nUse content \"Artenvielfalt\".\n\nEvidence anchor: Include quote: \"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\".\n\nNow produce final JSON.\n\nCheck schema for each top-level: habitat[], taxa[], biodiversity_level[], ecosystem_type[].\n\nAlso for taxa items, each should have species_group with content and evidence_anchor. Also may include scientific_name but not needed. They also require also maybe german_name? For group, not. So minimal.\n\nNow produce output.",
-    "We have to extract info from Markdown doc; but the given text appears to be a list of references, not full study text. The document likely references many studies, but do we have an actual paragraph describing a study? The main text seems limited: reference [Freiflächensolaranlagen (PV-FFA)] maybe could analyze a document pdf but we cannot fetch content. The text seems to be a literature list, not content about habitats etc.\n\nWe need to produce JSON with unknown fields (maybe empty arrays). According to schema, we must have only these fields. If nothing mentions habitat etc, we produce empty array for habitat, taxa, ecosystem_type etc. But we might infer habitat \"Agrar- und Offenland\" from references. But must base on content present. Need evidence anchors: literal quotes from original text. There are no quotes, just references. The only snippet with \"Klimaschutz\" etc. But habitat of \"Agrar- und Offenland\" appears in first reference title \"Freiflächensolaranlagen\" maybe not obvious. But also references to \"Moorböden\" => \"Binnengewässer\"? Moor = \"Binnengewässer\" maybe \"Boden\" habitat? The text: \"viel landwirtschaftlich genutzten Moorböden vernässt\" => \"Boden\". The category \"Boden\" is a habitat value. So we could extract one habitat: Boden. Provide evidence: plain text mention \"Moorböden\" but that's in the reference titles. We need a literal string from the original text: we can quote \"Moorböden\" from reference lines. Example: \"Moorböden\" is within 9. Also \"landwirtschaftlich genutzten Moorböden\" quote.\n\nSimilarly, taxa: maybe \"Paludikultur\" but no species. So taxa array empty.\n\nBiodiversity_level: maybe \"Artenvielfalt\" not mentioned. So empty.\n\nEcosystem_type: any mention of \"Moor\"? That could be \"Moore\" but category \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\" maybe term \"Moore\". But allowed terms not list of \"Moore\". Allowed list includes many specific ones; \"Moore\" not in list. So cannot.\n\nThus output with only habitat: array with one entry content \"Boden\" evidence \"Moorböden\" from reference. If we cannot quote? We should quote the string. Provide evidence_anchor using the string \"Moorböden\" or \"Moorböden\" includes Moor. We need to use content from original text literal; the given text includes \"Moorböden\" inside a few references. So we can use that.\n\nAlso \"landwirtschaftlich genutzten Moorböden\" in reference 2 line. Use \"landwirtschaftlich genutzten Moorböden\". So evidence_anchor is \"landwirtschaftlich genutzten Moorböden\".\n\nReturn JSON accordingly. Ensure fields present even if empty arrays: habitat, taxa, biodiversity_level, ecosystem_type. Provide valid JSON."
+    "We need to extract info per schema: habitats, taxa, biodiversity_level, ecosystem_type. The text is about photovoltaics on moor soils, references re land use, rest. Likely habitat: Moorböden (Boden). Possibly \"Boden\" (soil) or \"Moorböden\". Also could be \"Boden\" categories: \"Boden\" is allowed. Also \"Urbane Räume\"? Not applicable. \"Agrar- und Offenland\" maybe? They mention land use as farmland. Habitat specifically includes \"Moorböden\" – that is \"Boden\". The schema has content for habitat: allowed values: Agrar- und Offenland; Binnengewässer und Auen; Boden; Küsten und Küstengewässer; Urbane Räume; Wald. So choose \"Boden\" (vegetation? but Moorland). So habitat content \"Boden\" evidence anchor: a quote that includes mention. Use \"Moorböden\" quotes like \"Moorböden\" but the allowed content must match exactly. It's \"Boden\". We must quote phrase containing \"Moorböden\". Might be \"Moorböden\" within sentence. So evidence anchor: \"Moorböden\" or \"Moorböden\" appears. Provide evidence anchor string literal. Use direct quote: \"Moorböden\" or \"Moorböden\". Need wörtliches Zitat: can just put \"Moorböden\". Ok.\n\nTaxa: The study mentions biodiversity aspects like insects, amphibians, birds. But no specific species. So taxa maybe none? Should we provide taxa array empty. It's allowed 0..*. No taxa.\n\nBiodiversity_level: They mention \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen\" – that's \"Zusammensetzung der Artengemeinschaft\" maybe: \"Zusammensetzung der Artengemeinschaft\" (composition of species communities). Also \"Biotopistische Metriken\"? They mention \"Genetische\"? No. So biodiversity_level maybe \"Zusammensetzung der Artengemeinschaft\". Provide evidence anchor: quote: \"Biodiversität insbesondere von Insekten, Amphibien und Vögeln\". That phrase appears? The quote earlier: \"Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.\" So evidence anchor: that sentence. Use as string.\n\nEcosystem_type: They talk about moorlands but no specific ecosystem type names from list. \"Moorböden\" correspond to \"Boden\" category, but ecosystem_type requires categories and term. The lists are specific names like \"Äcker und Ackerbrachen\", \"Hoch-, Zwischen- und Übergangsmoore\" maybe? Those are several sub-types for terrestrial. Moorböden are \"Hochmoore\" maybe. But the list includes \"Hochmoore\"? They have \"Hochmoore\" given as \"Hoch-, Zwischen- und Übergangsmoore\". There's \"Hoch-\". But we could use \"Hochmoore\"? Unclear. Maybe we shouldn't include ecosystem_type because no match. But maybe we mention \"Hochmoore\" not in list? The list: \"Hoch-, Zwischen- und Übergangsmoore\". That is a term itself? It's likely the category for moor types. The term could be \"Hoch-, Zwischen- und Übergangsmoore\". That is allowed with category \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\". So we could include an object with category and term.\n\nBut does the document mention specifically \"Hochmoore\"? It says \"Hochmoore\" in Paludi-PV context: \"Paludi-PV auf Hochmooren\". So yes mention \"Hochmooren\". So we can use term \"Hochmoore\". But the allowed list includes \"Hoch-, Zwischen- und Übergangsmoore\" exactly. But \"Hochmoore\" is partial. Might still be valid? Maybe allow \"Hochmoore\" as term. Since the allowed values include that phrase. Yes. So include ecosystem_type: category \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\"; term \"Hoch-, Zwischen- und Übergangsmoore\". Provide evidence anchor: sentence with \"Hochmooren\" (maybe \"Paludi-PV auf Hochmooren\"). Use that quote.\n\nEnsure JSON structure.\n\nLet's build:\n\n{\n \"habitat\": [\n  {\n    \"content\": \"Boden\",\n    \"evidence_anchor\": \"Moorböden\"\n  }\n ],\n \"taxa\": [],\n \"biodiversity_level\": [\n  {\n    \"content\": \"Zusammensetzung der Artengemeinschaft\",\n    \"evidence_anchor\": \"Die Veränderung des Lebensraums durch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln zu untersuchen.\"\n  }\n ],\n \"ecosystem_type\": [\n  {\n    \"category\": {\n      \"content\": \"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\",\n      \"evidence_anchor\": \"Paludi-PV auf Hochmooren\"\n    },\n    \"term\": {\n      \"content\": \"Hoch-, Zwischen- und Übergangsmoore\",\n      \"evidence_anchor\": \"Paludi-PV auf Hochmooren\"\n    }\n  }\n ]\n}\n\nWe need field names exactly match. Ensure each object formatted per schema. No extra fields.\n\nOkay.",
+    "We have to extract info from Markdown doc; but the doc is bibliographic list. The content does not describe habitats, taxa, etc. The references mention land use, 'Freiflächensolaranlagen (PV-FFA)', but no biodiversity content. The task: \"extrahierst Informationen aus einem Markdown-Dokument. Gib ausschließlich gültiges JSON.\" The schema for biodiversity info: habitat, taxa, biodiversity_level, ecosystem_type. The document is just references. Might extract none (empty arrays). We must obey schema: no additional fields. So produce JSON with habitat: empty array; taxa: empty array; biodiversity_level: empty array; ecosystem_type: empty array.\n\nBut check that each field must be present? The schema indicates lists with cardinality 0..*; we can output empty arrays. Provide each as empty array.\n\nThus output:\n\n{\n\"habitat\": [],\n\"taxa\": [],\n\"biodiversity_level\": [],\n\"ecosystem_type\": []\n}\n\nNo other fields. Ensure valid JSON.\n\nLet's produce."
   ],
   "character_start_list": [
     0,
