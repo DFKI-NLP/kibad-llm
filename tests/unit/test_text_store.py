@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from kibad_llm.dataset.prediction import PREDICTION_FILE_GLOBS
 from kibad_llm.text_store import (
     compute_text_hash,
     copy_texts,
@@ -19,6 +20,11 @@ from kibad_llm.text_store import (
 # texts with characters that would break with newline translation or a non-UTF-8 encoding
 TEXT_A = "  Café\r\n\nα-diversity\n"
 TEXT_B = "Second paper\n"
+
+# The results repository checks committed texts with its own script, which does not import kibad-llm
+# (kibad-llm-results: scripts/check_texts.py). Its tests use the same example, so if this changes, update that
+# script and its tests (FORMAT_EXAMPLE_TEXT and FORMAT_EXAMPLE_HASH in tests/test_check_texts.py) too.
+FORMAT_EXAMPLE_HASH = "1d3ccaac3ead3a754d10fec8b3cb3583c276fc942e8e6d2ff8e0945ac2a69643"
 
 
 def _write_predictions(path: Path, rows: list[dict]) -> Path:
@@ -39,6 +45,21 @@ def _write_predictions(path: Path, rows: list[dict]) -> Path:
     else:
         path.write_text(content, encoding="utf-8")
     return path
+
+
+def test_format_matches_results_check(tmp_path):
+    """The format matches what the check in kibad-llm-results expects, see `FORMAT_EXAMPLE_HASH`.
+
+    The check finds the prediction files by these patterns, reads `text_hash` from each row (see
+    `test_predict_writes_text_hash`) and requires `texts/<text_hash>.md` with the SHA-256 of its bytes as name.
+    """
+    (text_hash,) = write_texts(tmp_path / "texts", [TEXT_A])
+
+    assert text_hash == FORMAT_EXAMPLE_HASH
+    path = get_text_path(tmp_path / "texts", text_hash)
+    assert path.relative_to(tmp_path).as_posix() == f"texts/{FORMAT_EXAMPLE_HASH}.md"
+    assert sha256(path.read_bytes()).hexdigest() == FORMAT_EXAMPLE_HASH
+    assert PREDICTION_FILE_GLOBS == ("*.jsonl", "*.jsonl.gz", "*.jsonl.zip")
 
 
 def test_compute_text_hash_matches_sha256_of_utf8():

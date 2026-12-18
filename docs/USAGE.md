@@ -192,6 +192,8 @@ uv run -m kibad_llm.text_store copy "predictions/$experiment_id" \
 
 Keep the original texts until the texts in the results repository have been verified.
 
+The results repository verifies the committed texts with its own script (`scripts/check_texts.py`), which does not import kibad-llm. If you change the format, i.e. the `text_hash` field, the hash, the file names in the store or the file patterns of prediction files (`PREDICTION_FILE_GLOBS` in [prediction.py](/src/kibad_llm/dataset/prediction.py)), update that script too. `test_format_matches_results_check` in [test_text_store.py](/tests/unit/test_text_store.py) fails for such changes.
+
 To load a text in Python, use `kibad_llm.text_store.read_text`, which also verifies the hash:
 
 ```python
