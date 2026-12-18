@@ -1,12 +1,18 @@
+from collections.abc import Iterable, Iterator
 import json
 import logging
 import os
+from pathlib import Path
 
 import yaml
 
-from kibad_llm.dataset.json import read_and_preprocess
+from kibad_llm.dataset.json import iter_jsonl, read_and_preprocess
 
 logger = logging.getLogger(__name__)
+
+# file name patterns of prediction files, see `output_file_name` in configs/predict.yaml (files in the results
+# repository may have been compressed afterwards)
+PREDICTION_FILE_GLOBS = ("*.jsonl", "*.jsonl.gz", "*.jsonl.zip")
 
 
 class DictWithMetadata(dict):
@@ -72,3 +78,46 @@ def load_with_metadata(
     if metadata is not None:
         dataset = DictWithMetadata(dataset, metadata=metadata)
     return dataset
+
+
+def iter_prediction_files(paths: Iterable[str | Path]) -> Iterator[Path]:
+    """Expand directories into the prediction files they contain.
+
+    Args:
+        paths: Prediction files or directories containing them. Directories are searched recursively
+            for files matching `PREDICTION_FILE_GLOBS`.
+
+    Yields:
+        The prediction files, with the files of each directory in sorted order.
+    """
+    for path in map(Path, paths):
+        if path.is_dir():
+            files = {p for pattern in PREDICTION_FILE_GLOBS for p in path.rglob(pattern)}
+            yield from sorted(files)
+        else:
+            yield path
+
+
+def collect_text_hashes(prediction_paths: Iterable[str | Path]) -> list[str]:
+    """Collect the text hashes referenced by prediction files.
+
+    Args:
+        prediction_paths: Prediction files or directories containing them, see
+            [`iter_prediction_files`][..iter_prediction_files].
+
+    Returns:
+        The distinct values of the `text_hash` field, sorted. Rows without a `text_hash`
+        (predictions made before it was introduced) are skipped with a warning per file.
+    """
+    text_hashes: set[str] = set()
+    for path in iter_prediction_files(prediction_paths):
+        num_missing = 0
+        for row in iter_jsonl(path):
+            text_hash = row.get("text_hash")
+            if text_hash is None:
+                num_missing += 1
+            else:
+                text_hashes.add(text_hash)
+        if num_missing:
+            logger.warning(f"{path}: {num_missing} rows without text_hash are skipped")
+    return sorted(text_hashes)

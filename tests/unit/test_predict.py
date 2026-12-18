@@ -72,3 +72,39 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
         assert prediction["text"] == markdown
     else:
         assert "text" not in prediction
+
+
+@pytest.mark.parametrize("text_store", [True, False])
+def test_predict_writes_text_store(tmp_path, cfg_predict, monkeypatch, text_store):
+    """The input Markdown is saved in the text store under its `text_hash`, unless the store is disabled."""
+    markdown = "  Café\r\n\n"
+    pdf_dir = tmp_path / "pdfs"
+    pdf_dir.mkdir()
+    (pdf_dir / "paper.pdf").touch()
+    cfg_predict.pdf_directory = str(pdf_dir)
+    cfg_predict.output_dir = str(tmp_path / "predictions")
+    cfg_predict.text_store_dir = str(tmp_path / "texts") if text_store else None
+    monkeypatch.setattr(
+        predict_module,
+        "instantiate",
+        Mock(
+            side_effect=[
+                lambda _file_name, base_path: markdown,
+                lambda text, _file_name: {"characters": len(text)},
+            ]
+        ),
+    )
+
+    result = predict_module.predict(cfg_predict)
+    prediction = json.loads(Path(result["output_file_absolute"]).read_text(encoding="utf-8"))
+
+    stored = tmp_path / "texts" / f"{prediction['text_hash']}.md"
+    if text_store:
+        assert stored.read_bytes() == markdown.encode("utf-8")
+    else:
+        assert not (tmp_path / "texts").exists()
+
+
+def test_predict_text_store_defaults_to_save_dir(cfg_predict):
+    """The default text store lives in the (gitignored) save directory, next to `predictions/`."""
+    assert cfg_predict.text_store_dir == f"{cfg_predict.paths.save_dir}/texts"

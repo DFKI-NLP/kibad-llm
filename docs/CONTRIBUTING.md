@@ -66,6 +66,9 @@ High-level overview of contributor-relevant paths (local caches and other genera
 ├── predictions/                <- Local/generated prediction JSONL outputs grouped by experiment/run; created when
 │                                  executing prediction pipelines. This top-level directory should never contain
 │                                  committed data and may be symlinked to shared storage on the cluster.
+├── texts/                      <- Local/generated text store of the Markdown texts that predictions were made on
+│                                  (`<text_hash>.md`, see `kibad_llm.text_store`); created when executing prediction
+│                                  pipelines. Never committed here; copy referenced texts to the results repository.
 ├── references/                 <- Data dictionaries, manuals, and all other explanatory materials (not yet used).
 ├── reports/
 │   └── figures/                <- Legacy/outdated location for generated figures; current checked-in result artefacts
@@ -86,7 +89,8 @@ High-level overview of contributor-relevant paths (local caches and other genera
 │       ├── evaluate.py         <- Hydra entry point for metric computation against references.
 │       ├── metric.py           <- Shared metric interface/types used by evaluators.
 │       ├── predict.py          <- Hydra entry point for PDF-to-structured-prediction runs.
-│       └── preprocessing.py    <- PDF/content preprocessing helpers used before extraction.
+│       ├── preprocessing.py    <- PDF/content preprocessing helpers used before extraction.
+│       └── text_store.py       <- Content-addressed store of the Markdown texts that predictions were made on.
 │
 ├── scripts/                    <- Repository maintenance scripts, currently focused on building documentation.
 │
