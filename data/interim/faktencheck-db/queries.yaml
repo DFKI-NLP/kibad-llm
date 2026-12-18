@@ -125,7 +125,7 @@ LAND_USE_QUERY: |
 
 LOCATION_QUERY: |
   SELECT vl.name AS name,
-      vl.federal_state AS federal_state,
+      NULLIF(vl.federal_state, '') AS federal_state,
       vl.country AS country
   FROM core_zotaddon_locations l,
       vocabulary_location vl

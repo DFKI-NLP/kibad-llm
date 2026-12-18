@@ -107,7 +107,7 @@ Run the following command to convert the faktencheck database to json files:
 uv run -m kibad_llm.data_integration.db_converter
 ```
 
-This will create a `data/interim/faktencheck-db` directory with json files.
+The converter writes the reference JSONL file to `data/interim/faktencheck-db`.
 
 Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options.
 
@@ -390,30 +390,32 @@ Metadata is retained even if response parsing, schema validation, or reasoning e
 
 ### Evaluation
 
-To evaluate the information extraction results against gold reference data, run:
+To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. Both still score open-class names such as `project`, `location.name` and `taxa.scientific_name`.
+
+- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. For compound entries, all scored subfields must match together.
+- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) scores the same information as 35 independent fields and subfields. A correct ecosystem category earns credit even when the term is wrong.
+
+Both presets exclude `management_measure` and `impulse_measure` entirely. Only `description` identifies each measure, so scoring `success` alone could give full credit for outcomes assigned to the wrong measures. Both presets retain `conservation_area.name` and `conservation_area.success`.
 
 ```bash
-uv run -m kibad_llm.evaluate \
-dataset.predictions.file=path/to/predictions.jsonl
+uv run -m kibad_llm.evaluate hydra.mode=RUN \
+  experiment/evaluate=faktencheck_without_free_text_f1_micro_flat \
+  dataset.predictions.file=path/to/predictions.jsonl
 ```
 
-Per default, this uses `dataset=faktencheck` with `data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl` as reference data and calculates micro averaged precision, recall and F1-score for all fields in the Faktencheck database (i.e., `metric=f1_micro`, see [configs/metric/f1_micro.yaml](/configs/metric/f1_micro.yaml) for details). See [configs/metric](/configs/metric) for other available metrics.
+For a subset such as `dev-set-100`, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
+
+Earlier versions of these presets scored different fields. To compare runs, re-evaluate saved predictions with the same preset and reference file.
 
 To evaluate against a different dataset, set the `dataset` parameter. For instance, to evaluate organism trends for the forest habitat, use `dataset=organism_trends_forest`. See [configs/dataset](/configs/dataset) for available datasets, and [data/readme.md](/data/readme.md) for a description of the ground truth dataset files available.
+
+When comparing runs, use the same revision of the reference file for every evaluation and record its Git commit with the scores.
 
 See [configs/evaluate.yaml](/configs/evaluate.yaml) for further information and options.
 
 Note: The `confusion_matrix` metric calculates the confusion matrix just for a single field, which needs to be specified (`metric.field=<field>`). To evaluate multiple fields at once, use multirun below.
 
-Similar as for inference, relevant evaluation setups should be defined in their own `experiment/evaluate` config. For example, to run the evaluation with the F1 scores on the flattened Faktencheck predictions ([configs/experiment/evaluate/faktencheck_f1_micro_flat.yaml](/configs/experiment/evaluate/faktencheck_f1_micro_flat.yaml)), use:
-
-```bash
-uv run -m kibad_llm.evaluate \
-dataset.predictions.file=path/to/predictions.jsonl \
-experiment/evaluate=faktencheck_f1_micro_flat
-```
-
-See [configs/experiment/evaluate](/configs/experiment/evaluate) for available experiment configs.
+See [evaluation presets](/configs/experiment/evaluate) for other experiment setups and [metrics](/configs/metric) for the underlying metrics.
 
 #### Prediction usage
 

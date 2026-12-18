@@ -4,14 +4,17 @@ from collections.abc import Iterator
 import json
 import os
 from pathlib import Path
+from typing import get_args, get_origin
 
 from hydra.core.global_hydra import GlobalHydra
 from hydra.core.hydra_config import HydraConfig
+from hydra.utils import instantiate
 from omegaconf import DictConfig, open_dict
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.evaluate import evaluate
+from kibad_llm.schema.types import CompoundFeature, EcosystemStudyFeaturesAll
 from tests.conftest import cfg_global
 
 # strip extension to have nicer logging output, e.g. tests/integration/test_evaluation.py::test_evaluate[f1]
@@ -90,6 +93,82 @@ def cfg_evaluate(tmp_path, metric_name) -> Iterator[DictConfig]:
     yield cfg
 
     GlobalHydra.instance().clear()
+
+
+@pytest.fixture
+def faktencheck_f1_presets() -> tuple[DictConfig, DictConfig]:
+    """Load the whole-entry and flattened Faktencheck metric configurations."""
+    preset = "experiment/evaluate=faktencheck_without_free_text_f1_micro"
+    compound = cfg_global(config_name="evaluate.yaml", overrides=[preset]).metric
+    flat = cfg_global(config_name="evaluate.yaml", overrides=[f"{preset}_flat"]).metric
+    return compound, flat
+
+
+def test_faktencheck_f1_field_selection(faktencheck_f1_presets) -> None:
+    """Check that both presets exclude free text and measures identified only by it."""
+    compound, flat = faktencheck_f1_presets
+    fields = EcosystemStudyFeaturesAll.model_fields
+    expected_fields = fields.keys() - {"management_measure", "impulse_measure"}
+    assert set(compound.fields) == expected_fields
+    expected_ignored = {"taxa": ["collective_term"]}  # Only present in the reference export.
+    expected_flat = set()
+    for name in expected_fields:
+        annotation = fields[name].annotation
+        if get_origin(annotation) is list:
+            (item_type,) = get_args(annotation)
+            if issubclass(item_type, CompoundFeature):
+                keys = item_type.model_fields.keys()
+                free_text = keys & {"description", "details"}
+                if free_text:
+                    expected_ignored[name] = sorted(free_text)
+                expected_flat.update(f"{name}.{key}" for key in keys - free_text)
+                continue
+        expected_flat.add(name)
+    assert compound.ignore_subfields == expected_ignored
+    assert set(flat.fields) == expected_flat
+
+
+def test_faktencheck_f1_matching(faktencheck_f1_presets) -> None:
+    """Check partial matches and omitted details."""
+    compound, flat = faktencheck_f1_presets
+    reference = {
+        "ecosystem_type": [{"category": "inland", "term": "forest"}],
+        "ecosystem_service": [{"category": "cultural", "details": "recreation"}],
+    }
+    prediction = {
+        "ecosystem_type": [{"category": "inland", "term": "grassland"}],
+        "ecosystem_service": [{"category": "cultural"}],
+    }
+    whole_metric = instantiate(compound, _convert_="all")
+    flat_metric = instantiate(flat, _convert_="all")
+    for metric in (whole_metric, flat_metric):
+        metric.update(prediction=prediction, reference=reference, record_id="paper")
+
+    whole_scores = whole_metric.compute()
+    assert whole_scores["ecosystem_type"]["f1"] == 0
+    assert whole_scores["ecosystem_service"]["f1"] == 1
+    flat_scores = flat_metric.compute()
+    assert flat_scores["ecosystem_type.category"]["f1"] == 1
+    assert flat_scores["ecosystem_type.term"]["support"] == 1
+    assert flat_scores["ecosystem_type.term"]["f1"] == 0
+    assert flat_scores["ecosystem_service.category"]["f1"] == 1
+    assert "ecosystem_service.details" not in flat_scores
+
+
+def test_faktencheck_f1_excludes_measures(faktencheck_f1_presets) -> None:
+    """A missing management measure and an extra impulse measure leave F1 unchanged."""
+    reference = {
+        "conservation_area": [{"name": "Harz", "description": "forest", "success": "ja"}],
+        "management_measure": [{"description": "mowing", "success": "ja"}],
+    }
+    prediction = {
+        "conservation_area": [{"name": "Harz", "success": "ja"}],
+        "impulse_measure": [{"description": "planting", "success": "nein"}],
+    }
+    for config in faktencheck_f1_presets:
+        metric = instantiate(config, _convert_="all")
+        metric.update(prediction=prediction, reference=reference, record_id="paper")
+        assert metric.compute()["ALL"]["f1"] == 1
 
 
 def test_evaluate(tmp_path, cfg_evaluate: DictConfig, metric_name: str) -> None:
