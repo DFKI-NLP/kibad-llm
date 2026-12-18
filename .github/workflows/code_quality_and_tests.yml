@@ -61,6 +61,18 @@ jobs:
         run: |
           node --test tests/unit/eval_dashboard/js/*.test.mjs
         shell: bash
+  prediction-dashboard-js:
+    name: Prediction dashboard JS tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run prediction dashboard JS tests
+        run: node --test tests/unit/prediction_dashboard/js/*.test.mjs
   pytest:
     name: Tests with Python ${{ matrix.python }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
