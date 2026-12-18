@@ -1,6 +1,7 @@
 # @package _global_
 
-# F1 score metric for single- or multi-label classification for multiple fields.
+# Match compound entries after removing free-text descriptions and details.
+# Exclude management_measure and impulse_measure because only description identifies the measure.
 
 defaults:
  - override /metric: f1_micro
@@ -32,19 +33,16 @@ metric:
    - taxa
    - soil
    - conservation_area
-   - management_measure
-   - impulse_measure
    - direct_driver
    - indirect_driver
    - ecosystem_service
-  # for compound entries, we may ignore certain subfields during evaluation
   ignore_subfields:
     ecosystem_type: [ "description" ]
+    # This flag occurs only in the reference export.
     taxa: [ "collective_term" ]
     conservation_area: [ "description" ]
     direct_driver: [ "details" ]
     indirect_driver: [ "details" ]
-    # Note: we do not ignore `description` of `management_measure`/`impulse_measure`
-    #  since it holds its main content (and is mandatory)
+    ecosystem_service: [ "details" ]
   format_as_markdown: true
   sort_fields: true

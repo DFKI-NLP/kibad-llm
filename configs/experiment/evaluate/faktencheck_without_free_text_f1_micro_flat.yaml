@@ -1,7 +1,7 @@
 # @package _global_
 
-# F1 score metric for single- or multi-label classification for multiple fields,
-# but compounds are flattened into individual entries.
+# Match each subfield independently, excluding free-text descriptions and details.
+# Exclude management_measure and impulse_measure because only description identifies the measure.
 
 defaults:
  - override /metric: f1_micro
@@ -26,9 +26,12 @@ metric:
    - end_year
    - method
    - study_type
+   - project
    - biodiversity_level
    - biodiversity_variable
+   - transformation_potential
    - ecosystem_type.category
+   - ecosystem_type.term
    - location.name
    - location.country
    - location.federal_state
@@ -37,6 +40,8 @@ metric:
    - taxa.species_group
    - soil.name
    - soil.depth
+   - conservation_area.name
+   - conservation_area.success
    - direct_driver.category
    - indirect_driver.category
    - ecosystem_service.term
