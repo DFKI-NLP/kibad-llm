@@ -15,9 +15,12 @@ def test_corrected_core_gold() -> None:
     assert main([str(path)]) == 0
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 100
+    core_fields = {"habitat", "biodiversity_level", "ecosystem_type", "taxa"}
     for row in rows:
-        ecosystems = row.get("ecosystem_type", [])
+        assert core_fields <= row.keys(), row["zotitem_ptr_id"]
+        ecosystems = row["ecosystem_type"]
         assert all(ecosystems.count(item) == 1 for item in ecosystems), row["zotitem_ptr_id"]
+    assert sum(row[field] == [] for row in rows for field in core_fields) == 57
 
 
 def test_reports_all_errors_with_context(

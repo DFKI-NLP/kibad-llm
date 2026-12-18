@@ -121,7 +121,7 @@ uv run -m kibad_llm.data_integration.validate_gold data/interim/faktencheck-db/f
 
 Pass one or more JSONL files with the same schema. Each row needs a unique `zotitem_ptr_id` within its file. The command checks the remaining fields against the [core schema](/src/kibad_llm/schema/types.py) by default. It reports the file, line, document ID, field path and invalid value where available, continues through all files and exits with status 1 on errors. It leaves the files unchanged.
 
-- Use a list even for a single label, e.g. `["Wald"]`. In the corrected core file, omit list fields with missing annotations. An optional `ecosystem_type.term` may be `null`, but every ecosystem entry needs a category.
+- Include all four list fields in every corrected core record. Use `[]` when no labels apply and a one-item list such as `["Wald"]` for a single label. An optional `ecosystem_type.term` may be `null`, but every ecosystem entry needs a category.
 - Use `--schema all` for annotations in the full Faktencheck schema. Expect validation errors on the raw database export. It includes extra metadata, uses `null` for missing lists and stores `transformation_potential` as a single value.
 - Both modes check fixed categories against the model enums. The [Fragenkatalog](https://docs.google.com/spreadsheets/d/1MyEZTLOm85ZNxuTSHxwJLxaAXiCGLt-mMozUkBlGzJE/edit?gid=0#gid=0) marks `soil.name` as extensible, so the full gold check also accepts other strings there. Free-text fields such as species names have no vocabulary restriction.
 
