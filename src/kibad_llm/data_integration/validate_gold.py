@@ -1,4 +1,4 @@
-"""Check Faktencheck gold JSONL files against the core or full annotation schema."""
+"""Validate Faktencheck reference JSONL files without modifying them."""
 
 import argparse
 from collections.abc import Iterator
@@ -6,29 +6,31 @@ import json
 from pathlib import Path
 import sys
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
 from kibad_llm.dataset.compression import open_text
-from kibad_llm.schema.types import (
-    EcosystemStudyFeaturesAll,
-    EcosystemStudyFeaturesCoreFields,
-    SoilNameEnum,
-)
+from kibad_llm.schema.reference import FaktencheckCoreReference, FaktencheckReference
+
+SCHEMAS = {"core": FaktencheckCoreReference, "all": FaktencheckReference}
 
 
-def _gold_validator(schema_name: str) -> Draft202012Validator:
-    """Use the extraction schema with the Fragenkatalog's extensible soil names."""
-    if schema_name == "core":
-        schema = EcosystemStudyFeaturesCoreFields.model_json_schema(by_alias=False)
+def _field_errors(error: ValidationError) -> Iterator[str]:
+    """Report the offending field inside a nullable list or object."""
+    if error.validator == "anyOf":
+        # Nullable fields use anyOf. The null alternative adds no useful diagnostic.
+        for cause in error.context:
+            if cause.schema != {"type": "null"}:
+                yield from _field_errors(cause)
+    elif error.validator == "enum":
+        # The type check already reports non-string values.
+        if isinstance(error.instance, str):
+            yield f"{error.json_path}: {error.instance!r} is outside the fixed vocabulary"
     else:
-        schema = EcosystemStudyFeaturesAll.model_json_schema(by_alias=False)
-        # Only soil.name combines an enum in the model with free text in the gold data.
-        del schema["$defs"][SoilNameEnum.__name__]["enum"]
-    return Draft202012Validator(schema)
+        yield f"{error.json_path}: {error.message}"
 
 
 def _errors(path: Path, validator: Draft202012Validator) -> Iterator[str]:
-    """Report each bad line or field without losing later rows to an earlier error."""
+    """Check every line and track duplicate document IDs within this file."""
     seen: set[str] = set()
     number = 0
     with open_text(path) as source:
@@ -43,30 +45,21 @@ def _errors(path: Path, validator: Draft202012Validator) -> Iterator[str]:
                 yield f"{location} expected a JSON object"
                 continue
 
-            doc_id = row.pop("zotitem_ptr_id", None)
-            if not isinstance(doc_id, str) or not doc_id.strip():
-                yield f"{location} expected a nonempty string for zotitem_ptr_id"
-            elif doc_id in seen:
-                yield f"{location} duplicate zotitem_ptr_id {doc_id!r}"
-            else:
+            doc_id = row.get("zotitem_ptr_id")
+            if isinstance(doc_id, str):
+                if doc_id in seen:
+                    yield f"{location} duplicate zotitem_ptr_id {doc_id!r}"
                 seen.add(doc_id)
 
-            for error in validator.iter_errors(row):
-                # Non-string enum inputs already get a type error at the same path.
-                if error.validator == "enum" and not isinstance(error.instance, str):
-                    continue
-                # Nullable enums wrap the enum error in an anyOf with null.
-                if error.validator == "enum" or any(e.validator == "enum" for e in error.context):
-                    message = f"{error.instance!r} is outside the fixed vocabulary"
-                else:
-                    message = error.message
-                yield f"{location} {doc_id} {error.json_path}: {message}"
+            for violation in validator.iter_errors(row):
+                for message in _field_errors(violation):
+                    yield f"{location} {doc_id} {message}"
     if not number:
         yield f"{path} empty gold file"
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Validate all requested files and return a nonzero exit status on any error.
+    """Check one or more reference files and return a nonzero status on errors.
 
     Args:
         argv: Command-line arguments, defaulting to the process arguments.
@@ -75,16 +68,16 @@ def main(argv: list[str] | None = None) -> int:
         Zero if all files pass, one otherwise.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("files", type=Path, nargs="+", help="Gold JSONL files to validate")
+    parser.add_argument("files", type=Path, nargs="+", help="Reference JSONL files to validate")
     parser.add_argument(
         "--schema",
-        choices=("core", "all"),
+        choices=SCHEMAS,
         default="core",
-        help="Faktencheck schema (default: core)",
+        help="Corrected core labels (default) or all database export fields",
     )
     args = parser.parse_args(argv)
 
-    validator = _gold_validator(args.schema)
+    validator = Draft202012Validator(SCHEMAS[args.schema].model_json_schema(by_alias=False))
     failed = False
     for path in args.files:
         try:
