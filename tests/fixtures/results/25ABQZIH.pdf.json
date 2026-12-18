@@ -4,6 +4,21 @@
     "character_end": 24442,
     "response_content": "{\"habitat\":[{\"content\":\"Boden\",\"evidence_anchor\":\"Moorböden\"},{\"content\":\"Agrar- und Offenland\",\"evidence_anchor\":\"landwirtschaftlich genutzte Moorböden\"}],\"taxa\":[{\"species_group\":{\"content\":\"Insekten\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}},{\"species_group\":{\"content\":\"Amphibien und Reptilien\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}},{\"species_group\":{\"content\":\"Vögel\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}}],\"biodiversity_level\":[{\"content\":\"Artenvielfalt\",\"evidence_anchor\":\"Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln\"}],\"ecosystem_type\":[{\"category\":{\"content\":\"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\",\"evidence_anchor\":\"Hochmoore\"},\"term\":{\"content\":\"Hoch-, Zwischen- und Übergangsmoore\",\"evidence_anchor\":\"Hochmoore\"}} ,{\"category\":{\"content\":\"III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes\",\"evidence_anchor\":\"Niedermoore\"},\"term\":{\"content\":\"Nadel(Misch)Wälder und -Forste\",\"evidence_anchor\":\"Niedermoore\"}}]}",
     "structured": {
+        "habitat": [
+            "Boden",
+            "Agrar- und Offenland"
+        ],
+        "taxa": [
+            {
+                "species_group": "Insekten"
+            },
+            {
+                "species_group": "Amphibien und Reptilien"
+            },
+            {
+                "species_group": "Vögel"
+            }
+        ],
         "biodiversity_level": [
             "Artenvielfalt"
         ],
@@ -16,38 +31,67 @@
                 "category": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
                 "term": "Nadel(Misch)Wälder und -Forste"
             }
-        ],
-        "habitat": [
-            "Boden",
-            "Agrar- und Offenland"
-        ],
-        "taxa": [
-            {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": "Insekten"
-            },
-            {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": "Amphibien und Reptilien"
-            },
-            {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": "Vögel"
-            }
         ]
     },
     "structured_with_metadata": {
+        "habitat": [
+            {
+                "content": "Boden",
+                "evidence_anchor": "Moorböden",
+                "evidence_num_matches": 36,
+                "first_evidence_start": 77,
+                "first_evidence_end": 86,
+                "first_evidence_snippet": "# Informationspapier des Greifswald Moor Centrum zu Photovoltaik-Anlagen auf Moorböden\n\n_Stand: März 2022_\n\n\nHintergrund\n\n\nDie Nutzung erneuerbarer Energie muss zügig"
+            },
+            {
+                "content": "Agrar- und Offenland",
+                "evidence_anchor": "landwirtschaftlich genutzte Moorböden",
+                "evidence_num_matches": 2,
+                "first_evidence_start": 6536,
+                "first_evidence_end": 6573,
+                "first_evidence_snippet": "Suche nach für PVA geeignete Flächen sollte sich auf\ndegradierte, landwirtschaftlich genutzte Moorböden ohne naturschutzrechtlich einschränkende\nSchutzauflagen konzentrieren. Für eine erste Eingrenzung des"
+            }
+        ],
+        "taxa": [
+            {
+                "species_group": {
+                    "content": "Insekten",
+                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
+                    "evidence_num_matches": 1,
+                    "first_evidence_start": 12049,
+                    "first_evidence_end": 12126,
+                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf"
+                }
+            },
+            {
+                "species_group": {
+                    "content": "Amphibien und Reptilien",
+                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
+                    "evidence_num_matches": 1,
+                    "first_evidence_start": 12049,
+                    "first_evidence_end": 12126,
+                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf"
+                }
+            },
+            {
+                "species_group": {
+                    "content": "Vögel",
+                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
+                    "evidence_num_matches": 1,
+                    "first_evidence_start": 12049,
+                    "first_evidence_end": 12126,
+                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf"
+                }
+            }
+        ],
         "biodiversity_level": [
             {
                 "content": "Artenvielfalt",
                 "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
                 "evidence_num_matches": 1,
-                "first_evidence_end": 12126.0,
-                "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                "first_evidence_start": 12049.0
+                "first_evidence_start": 12049,
+                "first_evidence_end": 12126,
+                "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf"
             }
         ],
         "ecosystem_type": [
@@ -56,17 +100,17 @@
                     "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
                     "evidence_anchor": "Hochmoore",
                     "evidence_num_matches": 3,
+                    "first_evidence_start": 7115,
                     "first_evidence_end": 7124,
-                    "first_evidence_snippet": "groben Kulisse betrachtet, die lediglich\n22.000 ha umfasst [15] . Hochmoore und andere organische Böden nehmen einen hohen Flächenanteil in\nNiedersachsen",
-                    "first_evidence_start": 7115
+                    "first_evidence_snippet": "groben Kulisse betrachtet, die lediglich\n22.000 ha umfasst [15] . Hochmoore und andere organische Böden nehmen einen hohen Flächenanteil in\nNiedersachsen"
                 },
                 "term": {
                     "content": "Hoch-, Zwischen- und Übergangsmoore",
                     "evidence_anchor": "Hochmoore",
                     "evidence_num_matches": 3,
+                    "first_evidence_start": 7115,
                     "first_evidence_end": 7124,
-                    "first_evidence_snippet": "groben Kulisse betrachtet, die lediglich\n22.000 ha umfasst [15] . Hochmoore und andere organische Böden nehmen einen hohen Flächenanteil in\nNiedersachsen",
-                    "first_evidence_start": 7115
+                    "first_evidence_snippet": "groben Kulisse betrachtet, die lediglich\n22.000 ha umfasst [15] . Hochmoore und andere organische Böden nehmen einen hohen Flächenanteil in\nNiedersachsen"
                 }
             },
             {
@@ -74,73 +118,17 @@
                     "content": "III Terrestrische und semiterrestrische Biotoptypengruppen des Binnenlandes",
                     "evidence_anchor": "Niedermoore",
                     "evidence_num_matches": 2,
+                    "first_evidence_start": 10683,
                     "first_evidence_end": 10694,
-                    "first_evidence_snippet": "Wartung der Module nicht negativ beeinflusst werden soll. **Paludikultur auf Niedermooren**\numfasst v.a. die Bewirtschaftung von (hochwüchsigen) Gräsern [12] . Wiedervernässte",
-                    "first_evidence_start": 10683
+                    "first_evidence_snippet": "Wartung der Module nicht negativ beeinflusst werden soll. **Paludikultur auf Niedermooren**\numfasst v.a. die Bewirtschaftung von (hochwüchsigen) Gräsern [12] . Wiedervernässte"
                 },
                 "term": {
                     "content": "Nadel(Misch)Wälder und -Forste",
                     "evidence_anchor": "Niedermoore",
                     "evidence_num_matches": 2,
+                    "first_evidence_start": 10683,
                     "first_evidence_end": 10694,
-                    "first_evidence_snippet": "Wartung der Module nicht negativ beeinflusst werden soll. **Paludikultur auf Niedermooren**\numfasst v.a. die Bewirtschaftung von (hochwüchsigen) Gräsern [12] . Wiedervernässte",
-                    "first_evidence_start": 10683
-                }
-            }
-        ],
-        "habitat": [
-            {
-                "content": "Boden",
-                "evidence_anchor": "Moorböden",
-                "evidence_num_matches": 36,
-                "first_evidence_end": 86,
-                "first_evidence_snippet": "# Informationspapier des Greifswald Moor Centrum zu Photovoltaik-Anlagen auf Moorböden\n\n_Stand: März 2022_\n\n\nHintergrund\n\n\nDie Nutzung erneuerbarer Energie muss zügig",
-                "first_evidence_start": 77
-            },
-            {
-                "content": "Agrar- und Offenland",
-                "evidence_anchor": "landwirtschaftlich genutzte Moorböden",
-                "evidence_num_matches": 2,
-                "first_evidence_end": 6573,
-                "first_evidence_snippet": "Suche nach für PVA geeignete Flächen sollte sich auf\ndegradierte, landwirtschaftlich genutzte Moorböden ohne naturschutzrechtlich einschränkende\nSchutzauflagen konzentrieren. Für eine erste Eingrenzung des",
-                "first_evidence_start": 6536
-            }
-        ],
-        "taxa": [
-            {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": {
-                    "content": "Insekten",
-                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 12126,
-                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12049
-                }
-            },
-            {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": {
-                    "content": "Amphibien und Reptilien",
-                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 12126,
-                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12049
-                }
-            },
-            {
-                "german_name": null,
-                "scientific_name": null,
-                "species_group": {
-                    "content": "Vögel",
-                    "evidence_anchor": "Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien und Vögeln",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 12126,
-                    "first_evidence_snippet": "werden. Die Veränderung des Lebensraums\ndurch PVA ist hinsichtlich ihrer Wirkung auf die Biodiversität insbesondere von Insekten, Amphibien\nund Vögeln zu untersuchen. Zudem gilt es, mögliche Risiken der PVA auf",
-                    "first_evidence_start": 12049
+                    "first_evidence_snippet": "Wartung der Module nicht negativ beeinflusst werden soll. **Paludikultur auf Niedermooren**\numfasst v.a. die Bewirtschaftung von (hochwüchsigen) Gräsern [12] . Wiedervernässte"
                 }
             }
         ]

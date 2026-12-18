@@ -4,162 +4,157 @@
     "character_end": 55803,
     "response_content": "{\n  \"habitat\": [\n    {\n      \"content\": \"Küsten und Küstengewässer\",\n      \"evidence_anchor\": \"Vibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters\"\n    }\n  ],\n  \"taxa\": [\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio cholerae\",\n        \"evidence_anchor\": \"Vibrio cholerae (serogroups O1 and O139)\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio cholerae\",\n        \"evidence_anchor\": \"Vibrio cholerae (serogroups O1 and O139)\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio parahaemolyticus\",\n        \"evidence_anchor\": \"V. parahaemolyticus\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio parahaemolyticus\",\n        \"evidence_anchor\": \"V. parahaemolyticus\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio vulnificus\",\n        \"evidence_anchor\": \"V. vulnificus\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio vulnificus\",\n        \"evidence_anchor\": \"V. vulnificus\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    },\n    {\n      \"scientific_name\": {\n        \"content\": \"Vibrio alginolyticus\",\n        \"evidence_anchor\": \"V. alginolyticus\"\n      },\n      \"german_name\": {\n        \"content\": \"Vibrio alginolyticus\",\n        \"evidence_anchor\": \"V. alginolyticus\"\n      },\n      \"species_group\": {\n        \"content\": \"Bakterien\",\n        \"evidence_anchor\": \"Vibrio spp.\"\n      }\n    }\n  ],\n  \"biodiversity_level\": [\n    {\n      \"content\": \"Zusammensetzung der Artengemeinschaft\",\n      \"evidence_anchor\": \"Vibrio infections other than Vibrio cholera, ... species, including V. alginolyticus, V. parahaemolyticus, V. vulnificus\"\n    }\n  ]\n}",
     "structured": {
-        "biodiversity_level": [
-            "Zusammensetzung der Artengemeinschaft"
-        ],
-        "ecosystem_type": null,
         "habitat": [
             "Küsten und Küstengewässer"
         ],
         "taxa": [
             {
-                "german_name": "Vibrio cholerae",
                 "scientific_name": "Vibrio cholerae",
+                "german_name": "Vibrio cholerae",
                 "species_group": "Bakterien"
             },
             {
-                "german_name": "Vibrio parahaemolyticus",
                 "scientific_name": "Vibrio parahaemolyticus",
+                "german_name": "Vibrio parahaemolyticus",
                 "species_group": "Bakterien"
             },
             {
-                "german_name": "Vibrio vulnificus",
                 "scientific_name": "Vibrio vulnificus",
+                "german_name": "Vibrio vulnificus",
                 "species_group": "Bakterien"
             },
             {
-                "german_name": "Vibrio alginolyticus",
                 "scientific_name": "Vibrio alginolyticus",
+                "german_name": "Vibrio alginolyticus",
                 "species_group": "Bakterien"
             }
+        ],
+        "biodiversity_level": [
+            "Zusammensetzung der Artengemeinschaft"
         ]
     },
     "structured_with_metadata": {
-        "biodiversity_level": [
-            {
-                "content": "Zusammensetzung der Artengemeinschaft",
-                "evidence_anchor": "Vibrio infections other than Vibrio cholera, ... species, including V. alginolyticus, V. parahaemolyticus, V. vulnificus",
-                "evidence_num_matches": 0,
-                "first_evidence_end": null,
-                "first_evidence_snippet": null,
-                "first_evidence_start": null
-            }
-        ],
-        "ecosystem_type": null,
         "habitat": [
             {
                 "content": "Küsten und Küstengewässer",
                 "evidence_anchor": "Vibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters",
                 "evidence_num_matches": 1,
+                "first_evidence_start": 3277,
                 "first_evidence_end": 3366,
-                "first_evidence_snippet": "in the 21st century due to climate\n[change. https://doi.org/10.1289/EHP2198](https://doi.org/10.1289/EHP2198)\n\n\n\nIntroduction\nVibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio",
-                "first_evidence_start": 3277
+                "first_evidence_snippet": "in the 21st century due to climate\n[change. https://doi.org/10.1289/EHP2198](https://doi.org/10.1289/EHP2198)\n\n\n\nIntroduction\nVibrio spp. are aquatic bacteria that are ubiquitous in warm estuarine and coastal waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio"
             }
         ],
         "taxa": [
             {
-                "german_name": {
-                    "content": "Vibrio cholerae",
-                    "evidence_anchor": "Vibrio cholerae (serogroups O1 and O139)",
-                    "evidence_num_matches": 1,
-                    "first_evidence_end": 3461,
-                    "first_evidence_snippet": "waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio cholerae (serogroups O1 and O139) is the\ncausative agent of cholera epidemics, including the outbreak",
-                    "first_evidence_start": 3421
-                },
                 "scientific_name": {
                     "content": "Vibrio cholerae",
                     "evidence_anchor": "Vibrio cholerae (serogroups O1 and O139)",
                     "evidence_num_matches": 1,
+                    "first_evidence_start": 3421,
                     "first_evidence_end": 3461,
-                    "first_evidence_snippet": "waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio cholerae (serogroups O1 and O139) is the\ncausative agent of cholera epidemics, including the outbreak",
-                    "first_evidence_start": 3421
+                    "first_evidence_snippet": "waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio cholerae (serogroups O1 and O139) is the\ncausative agent of cholera epidemics, including the outbreak"
+                },
+                "german_name": {
+                    "content": "Vibrio cholerae",
+                    "evidence_anchor": "Vibrio cholerae (serogroups O1 and O139)",
+                    "evidence_num_matches": 1,
+                    "first_evidence_start": 3421,
+                    "first_evidence_end": 3461,
+                    "first_evidence_snippet": "waters with low to moderate salinity (Vezzulli\net al. 2013). Vibrio cholerae (serogroups O1 and O139) is the\ncausative agent of cholera epidemics, including the outbreak"
                 },
                 "species_group": {
                     "content": "Bakterien",
                     "evidence_anchor": "Vibrio spp.",
                     "evidence_num_matches": 13,
+                    "first_evidence_start": 1575,
                     "first_evidence_end": 1586,
-                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
-                    "first_evidence_start": 1575
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to"
                 }
             },
             {
-                "german_name": {
-                    "content": "Vibrio parahaemolyticus",
-                    "evidence_anchor": "V. parahaemolyticus",
-                    "evidence_num_matches": 11,
-                    "first_evidence_end": 3650,
-                    "first_evidence_snippet": "2011). Other Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are",
-                    "first_evidence_start": 3631
-                },
                 "scientific_name": {
                     "content": "Vibrio parahaemolyticus",
                     "evidence_anchor": "V. parahaemolyticus",
                     "evidence_num_matches": 11,
+                    "first_evidence_start": 3631,
                     "first_evidence_end": 3650,
-                    "first_evidence_snippet": "2011). Other Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are",
-                    "first_evidence_start": 3631
+                    "first_evidence_snippet": "2011). Other Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are"
+                },
+                "german_name": {
+                    "content": "Vibrio parahaemolyticus",
+                    "evidence_anchor": "V. parahaemolyticus",
+                    "evidence_num_matches": 11,
+                    "first_evidence_start": 3631,
+                    "first_evidence_end": 3650,
+                    "first_evidence_snippet": "2011). Other Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are"
                 },
                 "species_group": {
                     "content": "Bakterien",
                     "evidence_anchor": "Vibrio spp.",
                     "evidence_num_matches": 13,
+                    "first_evidence_start": 1575,
                     "first_evidence_end": 1586,
-                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
-                    "first_evidence_start": 1575
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to"
                 }
             },
             {
-                "german_name": {
-                    "content": "Vibrio vulnificus",
-                    "evidence_anchor": "V. vulnificus",
-                    "evidence_num_matches": 5,
-                    "first_evidence_end": 3665,
-                    "first_evidence_snippet": "Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are not responsible",
-                    "first_evidence_start": 3652
-                },
                 "scientific_name": {
                     "content": "Vibrio vulnificus",
                     "evidence_anchor": "V. vulnificus",
                     "evidence_num_matches": 5,
+                    "first_evidence_start": 3652,
                     "first_evidence_end": 3665,
-                    "first_evidence_snippet": "Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are not responsible",
-                    "first_evidence_start": 3652
+                    "first_evidence_snippet": "Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are not responsible"
+                },
+                "german_name": {
+                    "content": "Vibrio vulnificus",
+                    "evidence_anchor": "V. vulnificus",
+                    "evidence_num_matches": 5,
+                    "first_evidence_start": 3652,
+                    "first_evidence_end": 3665,
+                    "first_evidence_snippet": "Vibrio species are also\npathogenic to humans, including V. parahaemolyticus, V. vulnificus, and nontoxigenic V. cholerae (nonO1/nonO139), although\nthey are not responsible"
                 },
                 "species_group": {
                     "content": "Bakterien",
                     "evidence_anchor": "Vibrio spp.",
                     "evidence_num_matches": 13,
+                    "first_evidence_start": 1575,
                     "first_evidence_end": 1586,
-                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
-                    "first_evidence_start": 1575
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to"
                 }
             },
             {
-                "german_name": {
-                    "content": "Vibrio alginolyticus",
-                    "evidence_anchor": "V. alginolyticus",
-                    "evidence_num_matches": 2,
-                    "first_evidence_end": 13401,
-                    "first_evidence_snippet": "of Statutes 2004) and include V.\nparahaemolyticus, V. vulnificus, and V. alginolyticus. Cases are\nreported to the mandatory notification system at the",
-                    "first_evidence_start": 13385
-                },
                 "scientific_name": {
                     "content": "Vibrio alginolyticus",
                     "evidence_anchor": "V. alginolyticus",
                     "evidence_num_matches": 2,
+                    "first_evidence_start": 13385,
                     "first_evidence_end": 13401,
-                    "first_evidence_snippet": "of Statutes 2004) and include V.\nparahaemolyticus, V. vulnificus, and V. alginolyticus. Cases are\nreported to the mandatory notification system at the",
-                    "first_evidence_start": 13385
+                    "first_evidence_snippet": "of Statutes 2004) and include V.\nparahaemolyticus, V. vulnificus, and V. alginolyticus. Cases are\nreported to the mandatory notification system at the"
+                },
+                "german_name": {
+                    "content": "Vibrio alginolyticus",
+                    "evidence_anchor": "V. alginolyticus",
+                    "evidence_num_matches": 2,
+                    "first_evidence_start": 13385,
+                    "first_evidence_end": 13401,
+                    "first_evidence_snippet": "of Statutes 2004) and include V.\nparahaemolyticus, V. vulnificus, and V. alginolyticus. Cases are\nreported to the mandatory notification system at the"
                 },
                 "species_group": {
                     "content": "Bakterien",
                     "evidence_anchor": "Vibrio spp.",
                     "evidence_num_matches": 13,
+                    "first_evidence_start": 1575,
                     "first_evidence_end": 1586,
-                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to",
-                    "first_evidence_start": 1575
+                    "first_evidence_snippet": "Exeter, UK\n13University of East Anglia, Norwich, UK\n\n\nBACKGROUND: Some Vibrio spp. are pathogenic and ubiquitous in marine waters with low to"
                 }
+            }
+        ],
+        "biodiversity_level": [
+            {
+                "content": "Zusammensetzung der Artengemeinschaft",
+                "evidence_anchor": "Vibrio infections other than Vibrio cholera, ... species, including V. alginolyticus, V. parahaemolyticus, V. vulnificus",
+                "evidence_num_matches": 0
             }
         ]
     },

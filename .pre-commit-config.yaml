@@ -12,25 +12,25 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
-        priority: 00
+        priority: 0
       - id: end-of-file-fixer
-        priority: 01
+        priority: 1
       - id: check-docstring-first
-        priority: 02
+        priority: 2
       - id: check-yaml
-        priority: 03
+        priority: 3
       - id: debug-statements
-        priority: 04
+        priority: 4
       - id: detect-private-key
-        priority: 05
+        priority: 5
       - id: check-executables-have-shebangs
-        priority: 06
+        priority: 6
       - id: check-toml
-        priority: 07
+        priority: 7
       - id: check-case-conflict
-        priority: 08
+        priority: 8
       - id: check-added-large-files
-        priority: 09
+        priority: 9
 
   # Black (reads [tool.black] from pyproject.toml)
   - repo: https://github.com/psf/black
@@ -51,7 +51,7 @@ repos:
     rev: v3.20.0
     hooks:
       - id: pyupgrade
-        args: ["--py310-plus"]
+        args: ["--py311-plus"]
         priority: 30
 
   # Flake8 (reads [tool.flake8] via plugin)

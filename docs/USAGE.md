@@ -313,14 +313,18 @@ For example, a model may return `{"content": "negative", "confidence": 4}` for a
 
 Use [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) for local pipeline testing. The [model config](/configs/extractor/llm/smollm2_135m_in_process.yaml) uses `kibad_llm.llms.VllmInProcess`, so no model server or API key is needed. The public weights require no Hugging Face token. This 135-million-parameter model is intended for smoke tests; its predictions are not suitable for evaluating extraction quality.
 
-The standard PyPI vLLM package targets GPUs. Install a **CPU build of vLLM 0.12.0** into the project environment instead. For Linux ARM64, the official package index provides a prebuilt CPU wheel, so no compiler or source build is needed:
+The standard PyPI vLLM package targets GPUs. Install a **CPU build of vLLM 0.35.0** into the project environment instead. The official package index provides prebuilt CPU wheels for Linux x86_64 and ARM64 (both need glibc 2.39 or newer) and for macOS on Apple silicon, so no compiler or source build is needed. On Linux x86_64, the CPU wheel also needs the CPU build of Triton, which it references by URL, so name it explicitly. It also pins `setuptools==78.1.1`, which conflicts with `llama-index-core`, so override that pin:
 
 ```bash
-uv pip install --torch-backend cpu 'vllm==0.12.0+cpu' \
-  --extra-index-url https://wheels.vllm.ai/0.12.0/cpu/
+uv pip install --torch-backend cpu 'vllm==0.35.0+cpu' \
+  --extra-index-url https://wheels.vllm.ai/0.35.0/cpu/ \
+  'triton @ https://github.com/triton-lang/triton-cpu/releases/download/v3.8.0/triton-3.8.0+cpu-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl' \
+  --overrides <(echo 'setuptools>=80.9')
 ```
 
-The wheel command above is specific to Linux ARM64. For AMD64, vLLM provides the [prebuilt CPU container](https://gallery.ecr.aws/q9t5s3a7/vllm-cpu-release-repo) `public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:v0.12.0`; the 0.12.0 CPU wheel index currently lists only an ARM64 wheel. Follow the [vLLM CPU installation instructions](https://docs.vllm.ai/en/v0.12.0/getting_started/installation/cpu/) for platform requirements and native CPU builds. Choose a runtime compatible with the project's vLLM version range. Use `uv run --no-sync` afterwards to retain the CPU-specific installation. Plain `uv run` or `uv sync` can restore the GPU package pinned in `uv.lock`.
+This Triton wheel is for Python 3.12 and newer; for Python 3.11, use `triton-3.8.0+cpu-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl` from the same release. On Linux ARM64 and macOS, omit the Triton line.
+
+Follow the [vLLM CPU installation instructions](https://docs.vllm.ai/en/v0.35.0/getting_started/installation/cpu/) for platform requirements, the prebuilt CPU container, and native CPU builds. Choose a runtime compatible with the project's vLLM version range. Use `uv run --no-sync` afterwards to retain the CPU-specific installation. Plain `uv run` or `uv sync` can restore the GPU package pinned in `uv.lock`.
 
 If vLLM reports `Device string must not be empty`, it has detected no usable device backend. On a CPU-only machine, check that the active environment contains a CPU build of vLLM. The `VLLM_CPU_*` settings below tune that backend; they do not install or select it. `--no-sync` preserves the current installation, so reinstall the CPU runtime first if an earlier sync replaced it.
 

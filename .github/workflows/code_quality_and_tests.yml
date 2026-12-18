@@ -20,7 +20,7 @@ jobs:
         uses: ./.github/actions/init-env
         with:
           os: "ubuntu-latest"
-          python: "3.10"
+          python: "3.11"
       - name: Compute prek cache key
         id: prek-cache
         shell: python
@@ -68,12 +68,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { python: "3.10", os: "ubuntu-latest" }
           - { python: "3.11", os: "ubuntu-latest" }
           - { python: "3.12", os: "ubuntu-latest" }
           - { python: "3.13", os: "ubuntu-latest" }
-          # - { python: "3.10", os: "macos-latest" }
-          # - { python: "3.10", os: "windows-latest" }
+          # - { python: "3.11", os: "macos-latest" }
+          # - { python: "3.11", os: "windows-latest" }
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4

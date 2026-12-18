@@ -59,12 +59,14 @@ srun --partition=RTXA6000-SLT \
      --mem-per-cpu=4G \
      --time=0-04:00:00 \
      uvx --cache-dir /netscratch/$USER/cache/uv \
-         vllm@0.12.0 serve "openai/gpt-oss-20b" \
+         vllm@0.35.0 serve "openai/gpt-oss-20b" \
              --download-dir=/ds/models/llms/cache \
              --port=18000
 ```
 
-If you need a different version of vLLM, change `@0.12.0` to `@your.version.here` or `@latest`. [docs](https://docs.astral.sh/uv/guides/tools/#requesting-specific-versions)
+If you need a different version of vLLM, change `@0.35.0` to `@your.version.here` or `@latest`. [docs](https://docs.astral.sh/uv/guides/tools/#requesting-specific-versions)
+
+vLLM 0.35.0 uses PyTorch 2.14 built for CUDA 13, so choose a partition whose GPU driver supports CUDA 13 (driver 580 or newer). This also applies to `VllmInProcess` models, which use the vLLM version from `uv.lock`.
 
 Note: This may take some time, wait for `Application startup complete.`
 
@@ -264,7 +266,7 @@ By default, `run_with_llm.sh` starts vLLM with `uvx`. Use `-ci` to [run vLLM fro
 
 - `-v | --vllm` supplies the model and arguments to `vllm serve`. Quote them together as in the example.
 - `-u | --uv` supplies the arguments to `uv run` as one quoted string.
-- `-vv | --vllm-version` selects the version for `uvx` (default `0.12.0`). Use either `-vv` or `-ci`.
+- `-vv | --vllm-version` selects the version for `uvx` (default `0.35.0`). Use either `-vv` or `-ci`.
 - `-po | --port` selects the server port (default random between 10000 and 60000).
 - `-pa | --partition` selects the Slurm partition (default `RTXA6000-SLT`).
 - `-t | --time` sets the job time limit (default `1-00:00:00`).
