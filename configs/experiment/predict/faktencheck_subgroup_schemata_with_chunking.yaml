@@ -1,0 +1,21 @@
+# @package _global_
+
+# This experiment is faktencheck_subgroup_schemata with chunking: each of the seven subgroup
+# schemata is extracted in its own pass, and each pass splits the document into chunks.
+# The chunk results are aggregated per pass, the passes are combined per key unanimously.
+# It uses the Faktencheck prompt template for chunks, as in the multi pass example in
+# configs/extractor/multi_pass.yaml.
+
+# To execute this experiment run:
+# uv run -m kibad_llm.predict experiment/predict=faktencheck_subgroup_schemata_with_chunking pdf_directory=path/to/pdf/files
+
+defaults:
+  - /extractor/schema@extractor.overrides.setup_environment.schema: faktencheck_environment
+  - /extractor/schema@extractor.overrides.setup_spatial.schema: faktencheck_spatial
+  - /extractor/schema@extractor.overrides.setup_temporal.schema: faktencheck_temporal
+  - /extractor/schema@extractor.overrides.setup_study.schema: faktencheck_study
+  - /extractor/schema@extractor.overrides.setup_biodiversity.schema: faktencheck_biodiversity
+  - /extractor/schema@extractor.overrides.setup_drivers.schema: faktencheck_drivers
+  - /extractor/schema@extractor.overrides.setup_measures.schema: faktencheck_measures
+  - override /extractor: multi_pass
+  - override /extractor/prompt_template: faktencheck_core_v1_with_chunking
