@@ -10,6 +10,7 @@
 - [Faktencheck Postgres to Json Conversion](#faktencheck-postgres-to-json-conversion)
     - [Prerequisites](#prerequisites-json-conversion)
     - [DB conversion](#db-conversion)
+    - [Validate Faktencheck references](#validate-faktencheck-references)
     - [Scientific-name normalization](#scientific-name-normalization)
     - [Syncing Nextcloud PDFs with the cluster storage](#syncing-nextcloud-pdfs-with-the-cluster-storage)
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
@@ -109,6 +110,30 @@ uv run -m kibad_llm.data_integration.db_converter
 The converter writes the reference JSONL file to `data/interim/faktencheck-db`.
 
 Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options.
+
+### Validate Faktencheck references
+
+Check the corrected `dev-set-100` labels before evaluating saved predictions or replacing the file.
+
+```bash
+uv run -m kibad_llm.data_integration.validate_gold data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl
+```
+
+Each paper needs a nonblank `zotitem_ptr_id` and four lists. Use `[]` when no labels apply and a one-item list such as `["Wald"]` for a single habitat. Each taxon records only its species group. Ecosystem entries need a category and a term, which can be `null`. Each category and term pair must be unique within the paper.
+
+Use `--schema all` for database exports, including files with normalized scientific names.
+
+```bash
+uv run -m kibad_llm.data_integration.validate_gold --schema all \
+  data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
+  data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl
+```
+
+The converter writes all columns, using `null` for missing lists and a single value or `null` for `transformation_potential`. The [questionnaire](https://docs.google.com/spreadsheets/d/1MyEZTLOm85ZNxuTSHxwJLxaAXiCGLt-mMozUkBlGzJE/edit?gid=0#gid=0) allows additional soil names and restricts soil depth to a fixed vocabulary. Optional GBIF metadata can contain any selection of response fields.
+
+The command leaves files unchanged. It reports duplicate IDs within each file and invalid records with their line number, paper ID, field and value where available. It exits with status 1 if any file fails.
+
+For one JSONL record, call `FaktencheckCoreReference.model_validate_json(line)` or `FaktencheckReference.model_validate_json(line)` from [the reference module](/src/kibad_llm/schema/reference.py). Both models expose the stored field names through `model_json_schema()`.
 
 ### Scientific-name normalization
 
