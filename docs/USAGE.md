@@ -23,6 +23,7 @@
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
     - [Token usage in prediction results](#token-usage-in-prediction-results)
     - [Evaluation](#evaluation)
+        - [Corrected dev-set-100](#corrected-dev-set-100)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
 
@@ -413,7 +414,7 @@ uv run -m kibad_llm.evaluate hydra.mode=RUN \
   dataset.predictions.file=path/to/predictions.jsonl
 ```
 
-For a subset such as `dev-set-100`, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
+For [the corrected dev-set-100](#corrected-dev-set-100), use its dedicated preset. To score a subset against the original export, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
 
 Earlier versions of these presets scored different fields. To compare runs, re-evaluate saved predictions with the same preset and reference file.
 
@@ -426,6 +427,18 @@ See [configs/evaluate.yaml](/configs/evaluate.yaml) for further information and 
 Note: The `confusion_matrix` metric calculates the confusion matrix just for a single field, which needs to be specified (`metric.field=<field>`). To evaluate multiple fields at once, use multirun below.
 
 See [evaluation presets](/configs/experiment/evaluate) for other experiment setups and [metrics](/configs/metric) for the underlying metrics.
+
+#### Corrected dev-set-100
+
+Use [the development set preset](/configs/experiment/evaluate/faktencheck_dev_set_100_f1_micro_flat.yaml) to score predictions for all 100 papers against the [corrected core reference](/data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl).
+
+```bash
+uv run -m kibad_llm.evaluate hydra.mode=RUN \
+  experiment/evaluate=faktencheck_dev_set_100_f1_micro_flat \
+  dataset.predictions.file=path/to/predictions.jsonl
+```
+
+The preset scores `habitat`, `biodiversity_level`, `ecosystem_type.category`, `ecosystem_type.term` and `taxa.species_group` independently. It skips German and scientific taxon names because this file has no annotations for them. The existing core preset continues to score all seven fields against the original database export.
 
 #### Prediction usage
 

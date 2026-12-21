@@ -1,0 +1,3 @@
+_target_: kibad_llm.dataset.json.read_and_preprocess
+file: "${paths.root_dir}/data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl"
+id_key: zotitem_ptr_id
