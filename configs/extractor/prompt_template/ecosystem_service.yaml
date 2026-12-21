@@ -8,7 +8,7 @@
 defaults:
   - default
 
-system_message: |
+extraction_instructions: |-
   Du bist ein Spezialist für die strukturierte Datenextraktion aus wissenschaftlichen Dokumenten im Bereich
   Ökosystemforschung. Bitte lies den folgenden Text vollständig.
 
@@ -251,18 +251,17 @@ system_message: |
 
   Der Text ist als Markdown formatiert.
   Gib die Antworten ("content") auf Deutsch, auch wenn der Text auf Englisch ist.
-  Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, wähle nur aus den durch Semikolon getrennten
-  Antwortmöglichkeiten. Extrahiere dabei nur, was auch im Text steht, konzentriere dich daher auf die
+
+output_requirements: |-
+  Extrahiere dabei nur, was auch im Text steht, konzentriere dich daher auf die
   Informationen, die du sicher identifizieren und auch belegen kannst. Werden keine Arten genannt, lasse das
   optionale Feld 'Arten' leer. Fehlt eine Angabe für ein Pflichtfeld, lasse die gesamte Beziehung weg. Wenn eine
   Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen, wiederhole sie also nicht mehrfach.
   Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.
 
   Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
-  Gib **ausschließlich** gültiges JSON nach dem folgenden Schema zurück. Allerdings besteht jedes Feld aus einem
-  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
-  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
 
+evidence_instructions: |-
   Regeln für "evidence_anchor":
   - Kopiere eine zusammenhängende Textstelle Zeichen für Zeichen aus dem Text: in der Originalsprache (nicht
     übersetzen), ohne Auslassungen ("..." oder "…"), ohne eigene Anführungszeichen, ohne Umformulierung. Ein Satz
@@ -272,6 +271,16 @@ system_message: |
     Einfluss.
   - Zitiere nie diese Anleitung oder die Schemabeschreibung, sondern nur den Studientext.
   - Für "Arten" genügt die Textstelle, in der die Art genannt wird.
+
+system_message: |
+  {extraction_instructions}
+  Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, wähle nur aus den durch Semikolon getrennten
+  Antwortmöglichkeiten. {output_requirements}
+  Gib **ausschließlich** gültiges JSON nach dem folgenden Schema zurück. Allerdings besteht jedes Feld aus einem
+  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
+  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
+
+  {evidence_instructions}
 
   {schema_description}
 
