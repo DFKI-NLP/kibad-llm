@@ -197,9 +197,11 @@ Use this to send more than one simultaneous request to vLLM.
 
 #### Text store
 
-Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
+Each prediction includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8.
 
-By default, `predict` saves each distinct Markdown input once as `<text_store_dir>/<text_hash>.md`, preserving its exact UTF-8 bytes. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`). Set `text_store_dir=null` to disable the store. The separate `store_text_in_predictions` option controls whether each prediction also includes the text.
+By default, `predict` saves each distinct input once as `<text_store_dir>/<text_hash>.md` and omits the `text` field from predictions. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`).
+
+Use `store_text_in_predictions=true` to also embed the Markdown in each prediction. To keep only the embedded copy, set `text_store_dir=null store_text_in_predictions=true`. With `text_store_dir=null` alone, `predict` writes no Markdown file and each prediction keeps only the input’s hash. You need another copy of the exact Markdown to recover the input.
 
 Before reusing an existing file, `predict` compares its bytes with the current Markdown input. If they differ, `predict` stops before extraction, reports the path and leaves the file untouched.
 
