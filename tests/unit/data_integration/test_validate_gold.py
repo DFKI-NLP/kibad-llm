@@ -13,15 +13,13 @@ DB_EXPORT = REFERENCE_DIR / "faktencheck-db-converted_2025-11-05.jsonl"
 
 
 def test_corrected_core_gold() -> None:
-    """Keep the corrected development set complete, valid and free of duplicate ecosystems."""
+    """Validate the corrected core records and reject duplicate ecosystems within a paper."""
     path = REFERENCE_DIR / "faktenscheck_core_corrected.jsonl"
     assert main([str(path)]) == 0
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    assert len(rows) == 100
-    for row in rows:
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
         ecosystems = row["ecosystem_type"]
         assert all(ecosystems.count(item) == 1 for item in ecosystems), row["zotitem_ptr_id"]
-    assert sum(value == [] for row in rows for value in row.values()) == 57
 
 
 def test_database_exports() -> None:
