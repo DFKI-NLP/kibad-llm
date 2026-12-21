@@ -9,7 +9,7 @@ hash and thus a new file, while the file of the old hash stays untouched.
 
 Functions:
     compute_text_hash: Compute the hash under which a text is stored.
-    write_texts: Write texts to a store, skipping the ones it already contains.
+    write_texts: Write new texts and verify existing files before reuse.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def _write_atomically(path: Path, data: bytes) -> None:
 
 
 def write_texts(store_dir: str | Path, texts: Iterable[str]) -> list[str]:
-    """Write texts to a store, skipping the ones it already contains.
+    """Write new texts and verify existing files before reuse.
 
     Each new file is named `<text_hash>.md` and contains the exact UTF-8 bytes used to compute the hash.
     Writes are atomic, so several runs can fill the same store in parallel.
@@ -68,6 +68,9 @@ def write_texts(store_dir: str | Path, texts: Iterable[str]) -> list[str]:
 
     Returns:
         The hashes of all given texts, in the same order.
+
+    Raises:
+        ValueError: If an existing file differs from the input text's UTF-8 bytes.
     """
     store_dir = Path(store_dir)
     store_dir.mkdir(parents=True, exist_ok=True)
@@ -77,9 +80,12 @@ def write_texts(store_dir: str | Path, texts: Iterable[str]) -> list[str]:
         text_hash = compute_text_hash(text)
         text_hashes.append(text_hash)
         path = store_dir / f"{text_hash}.md"
+        data = text.encode("utf-8")
         if not path.exists():
-            _write_atomically(path, text.encode("utf-8"))
+            _write_atomically(path, data)
             num_written += 1
+        elif path.read_bytes() != data:
+            raise ValueError(f"Stored Markdown differs from the input text at {path}")
     logger.info(
         f"Text store {store_dir}: wrote {num_written} new of {len(text_hashes)} texts "
         f"({len(text_hashes) - num_written} already stored)"

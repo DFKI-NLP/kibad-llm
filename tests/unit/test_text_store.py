@@ -2,6 +2,8 @@
 
 from hashlib import sha256
 
+import pytest
+
 from kibad_llm.text_store import compute_text_hash, write_texts
 
 # texts with characters that would break with newline translation or a non-UTF-8 encoding
@@ -38,6 +40,20 @@ def test_write_texts_skips_existing_files(tmp_path):
 
     assert path.stat().st_mtime_ns == mtime
     assert [p.name for p in tmp_path.iterdir()] == [path.name]
+
+
+def test_write_texts_rejects_truncated_file(tmp_path):
+    """Reusing a truncated file reports its path and leaves the file untouched."""
+    (text_hash,) = write_texts(tmp_path, [TEXT_A])
+    path = tmp_path / f"{text_hash}.md"
+    truncated = path.read_bytes()[:-1]
+    path.write_bytes(truncated)
+
+    with pytest.raises(ValueError) as exc_info:
+        write_texts(tmp_path, [TEXT_A])
+
+    assert str(path) in str(exc_info.value)
+    assert path.read_bytes() == truncated
 
 
 def test_write_texts_uses_default_permissions(tmp_path):

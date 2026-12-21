@@ -169,6 +169,8 @@ Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 dige
 
 By default, `predict` saves each distinct Markdown input once as `<text_store_dir>/<text_hash>.md`, preserving its exact UTF-8 bytes. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`). Set `text_store_dir=null` to disable the store. The separate `store_text_in_predictions` option controls whether each prediction also includes the text.
 
+Before reusing an existing file, `predict` compares its bytes with the current Markdown input. If they differ, `predict` stops before extraction, reports the path and leaves the file untouched.
+
 On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
 
 **Keep the originals until you verify the contents in the results checkout**, including files already there. Compare the SHA-256 digest of each file’s raw bytes with the prediction’s `text_hash`. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
