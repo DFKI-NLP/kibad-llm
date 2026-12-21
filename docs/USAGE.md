@@ -207,7 +207,13 @@ Before reusing an existing file, `predict` compares its bytes with the current M
 
 On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
 
-**Keep the originals until you verify the contents in the results checkout**, including files already there. Compare the SHA-256 digest of each file’s raw bytes with the prediction’s `text_hash`. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
+**Keep the originals until you verify the contents in the results checkout**, including files already there. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
+
+For each file, set the shell variable `text_hash` to the value from the corresponding prediction row. From the `kibad-llm` project root, run this command to verify the file’s bytes against that hash.
+
+```bash
+printf '%s  %s\n' "$text_hash" "data/results/texts/$text_hash.md" | sha256sum --check
+```
 
 To convert a set of PDFs and save their texts without calling an LLM, run `predict` with `extractor.llm=null`.
 
