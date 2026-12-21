@@ -7,7 +7,9 @@ from hydra.utils import instantiate
 import jsonschema
 import pytest
 
+from kibad_llm.llms.base import prepare_request
 from kibad_llm.llms.codex import Codex
+from kibad_llm.schema.description import build_schema_description
 from tests.conftest import cfg_global
 
 
@@ -18,11 +20,12 @@ def clear_hydra():
     GlobalHydra.instance().clear()
 
 
-def _compose(tmp_path, *overrides: str):
-    """Compose a prediction config and return its prompt and extraction schema."""
+def _render_inline(tmp_path, *overrides: str):
+    """Render the inline system message with the configured habitat and schema."""
     cfg = cfg_global(overrides=list(overrides), out_dir=tmp_path)
     schema = instantiate(cfg.extractor.schema, _convert_="all")
-    return cfg.extractor.prompt_template.system_message, schema
+    request = prepare_request(cfg.extractor.prompt_template, document="Studie", schema=schema)
+    return request.current_messages[0].content, schema
 
 
 def _entry_properties(schema: dict) -> set[str]:
@@ -36,8 +39,10 @@ def _entry_properties(schema: dict) -> set[str]:
 
 def test_forest_is_the_default_habitat(tmp_path) -> None:
     """The forest experiment keeps its habitat wording and has no habitat field."""
-    prompt, schema = _compose(tmp_path, "experiment/predict=ecosystemservice_trends")
+    prompt, schema = _render_inline(tmp_path, "experiment/predict=ecosystemservice_trends")
     assert "Ökosystemleistungen im Lebensraum 'Wald', meist" in prompt
+    assert prompt.endswith(build_schema_description(schema) + "\n")
+    assert 'Regeln für "evidence_anchor"' in prompt
     assert "für jeden Lebensraum" not in prompt
     assert "${" not in prompt
     assert "Lebensraum_Gruppiert" not in _entry_properties(schema)
@@ -45,7 +50,7 @@ def test_forest_is_the_default_habitat(tmp_path) -> None:
 
 def test_single_other_habitat_can_be_set(tmp_path) -> None:
     """A single other habitat only needs the prompt wording."""
-    prompt, schema = _compose(
+    prompt, schema = _render_inline(
         tmp_path,
         "experiment/predict=ecosystemservice_trends",
         '+ecosystem_service_prompt.habitat_scope="im Lebensraum Urbane Räume"',
@@ -57,7 +62,9 @@ def test_single_other_habitat_can_be_set(tmp_path) -> None:
 
 def test_all_habitats_experiment(tmp_path) -> None:
     """The all-habitats experiment adds the habitat field and its instruction."""
-    prompt, schema = _compose(tmp_path, "experiment/predict=ecosystemservice_trends_all_habitats")
+    prompt, schema = _render_inline(
+        tmp_path, "experiment/predict=ecosystemservice_trends_all_habitats"
+    )
     assert "Ökosystemleistungen in einem bzw. mehreren Lebensräumen, meist" in prompt
     assert "Hauptbeziehungen. Ausnahme: Betrifft eine Beziehung mehrere Lebensräume" in prompt
     assert "fasse nur innerhalb desselben Lebensraums zusammen" in prompt

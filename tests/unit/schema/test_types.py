@@ -89,7 +89,7 @@ OTHER_FACETS = {facet.value for facet in OtherBiodiversityFacetEnum}
 def _prompt_oesl_by_themenkomplex() -> dict[str, list[str]]:
     """Read the closed ÖSL list per Themenkomplex from the ecosystem-service prompt."""
     path = PROJ_ROOT / "configs" / "extractor" / "prompt_template" / "ecosystem_service.yaml"
-    prompt = yaml.safe_load(path.read_text(encoding="utf-8"))["system_message"]
+    prompt = yaml.safe_load(path.read_text(encoding="utf-8"))["extraction_instructions"]
     section = prompt.split("## Themenkomplexe")[1].split("## ÖSL/ÖSF")[0]
     names = "|".join(re.escape(theme.value) for theme in ThemenkomplexEnum)
     matches = re.findall(
