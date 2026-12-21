@@ -91,10 +91,14 @@ def test_codex_extracts_evidence_from_the_whole_document(tmp_path, monkeypatch) 
     def run(self, input_artifacts, prompt, artifact, events):
         """Return a single trend that conforms to the staged evidence schema."""
         assert input_artifacts["input.md"] == document
-        assert "input.md" in prompt and "schema.json" in prompt
+        assert "input.md" in prompt and prompt.count("schema.json") == 1
         assert quote not in prompt
         assert "im Lebensraum 'Wald'" in prompt
+        assert 'Regeln für "evidence_anchor"' in prompt
+        assert "Semikolon" not in prompt
         schema = json.loads(input_artifacts["schema.json"])
+        assert input_artifacts["schema.json"] not in prompt
+        assert build_schema_description(schema) not in prompt
         assert _entry_properties(schema) == {*trend, "Arten"}
         wrapped = {
             key: {"content": value, "evidence_anchor": quote} for key, value in trend.items()

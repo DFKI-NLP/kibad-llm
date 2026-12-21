@@ -1,7 +1,15 @@
 defaults:
   - ecosystem_service
 
+system_message: |
+  {extraction_instructions}
+  Lies das JSON-Schema aus der Datei `{schema_filename}` und verwende nur die darin zulässigen Werte.
+  {output_requirements}
+  Trage für jeden extrahierten Wert die Antwort in "content" und das am besten passende wörtliche Zitat
+  aus dem Markdown-Dokument in "evidence_anchor" ein.
+  Wenn keine gültige Beziehung vorliegt, gib für `ecosystem_service_trends` eine leere Liste zurück.
+
+  {evidence_instructions}
+
 user_message: |
   Lies das vollständige Markdown-Dokument aus der Datei `{document_filename}`.
-  Verwende für die Antwort das JSON-Schema aus der Datei `{schema_filename}`.
-  Wenn keine gültige Beziehung vorliegt, gib für `ecosystem_service_trends` eine leere Liste zurück.
