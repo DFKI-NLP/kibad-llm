@@ -238,6 +238,8 @@ For Organism Trends V1, set `experiment/predict=organism_trends_with_evidence_co
 
 The confidence presets ask Codex for an integer score from 1 to 5 for each extracted value. Predictions store the score alongside the evidence in `structured_with_metadata`.
 
+For ecosystem service trends on the Wald development set, use [`experiment/predict=ecosystemservice_trends_with_evidence_codex`](/configs/experiment/predict/ecosystemservice_trends_with_evidence_codex.yaml). It reuses the forest instructions and evidence schema from [`ecosystemservice_trends`](/configs/experiment/predict/ecosystemservice_trends.yaml) and processes each PDF's full Markdown in one Codex invocation.
+
 These presets stage the source Markdown and the wrapped JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
 
 These presets set `extractor.use_guided_decoding=false` and validate the response after inference by default (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
