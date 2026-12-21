@@ -10,12 +10,6 @@
 # uv run -m kibad_llm.predict experiment/predict=faktencheck_subgroup_schemata_with_chunking pdf_directory=path/to/pdf/files
 
 defaults:
-  - /extractor/schema@extractor.overrides.setup_environment.schema: faktencheck_environment
-  - /extractor/schema@extractor.overrides.setup_spatial.schema: faktencheck_spatial
-  - /extractor/schema@extractor.overrides.setup_temporal.schema: faktencheck_temporal
-  - /extractor/schema@extractor.overrides.setup_study.schema: faktencheck_study
-  - /extractor/schema@extractor.overrides.setup_biodiversity.schema: faktencheck_biodiversity
-  - /extractor/schema@extractor.overrides.setup_drivers.schema: faktencheck_drivers
-  - /extractor/schema@extractor.overrides.setup_measures.schema: faktencheck_measures
+  - faktencheck_subgroup_schemata
   - override /extractor: multi_pass
   - override /extractor/prompt_template: faktencheck_core_v1_with_chunking
