@@ -4,12 +4,8 @@ defaults:
   - ecosystemservice_trends
   - override /extractor: simple
   - override /extractor/llm: codex
+  - override /extractor/prompt_template: ecosystem_service_with_evidence_codex
 
 extractor:
   use_guided_decoding: false
   validate_with_schema: true
-  prompt_template:
-    user_message: |
-      Lies das vollständige Markdown-Dokument aus der Datei `{document_filename}`.
-      Verwende für die Antwort das JSON-Schema aus der Datei `{schema_filename}`.
-      Wenn keine gültige Beziehung vorliegt, gib für `ecosystem_service_trends` eine leere Liste zurück.

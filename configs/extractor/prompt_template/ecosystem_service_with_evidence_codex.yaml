@@ -1,0 +1,7 @@
+defaults:
+  - ecosystem_service
+
+user_message: |
+  Lies das vollständige Markdown-Dokument aus der Datei `{document_filename}`.
+  Verwende für die Antwort das JSON-Schema aus der Datei `{schema_filename}`.
+  Wenn keine gültige Beziehung vorliegt, gib für `ecosystem_service_trends` eine leere Liste zurück.
