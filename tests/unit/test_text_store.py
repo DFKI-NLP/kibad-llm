@@ -2,14 +2,7 @@
 
 from hashlib import sha256
 
-import pytest
-
-from kibad_llm.text_store import (
-    compute_text_hash,
-    get_text_path,
-    read_text,
-    write_texts,
-)
+from kibad_llm.text_store import compute_text_hash, write_texts
 
 # texts with characters that would break with newline translation or a non-UTF-8 encoding
 TEXT_A = "  Café\r\n\nα-diversity\n"
@@ -21,33 +14,24 @@ def test_compute_text_hash_matches_sha256_of_utf8():
     assert compute_text_hash(TEXT_A) == sha256(TEXT_A.encode("utf-8")).hexdigest()
 
 
-@pytest.mark.parametrize("text_hash", ["../escape", "A" * 64, "a" * 63, ""])
-def test_get_text_path_rejects_invalid_hashes(tmp_path, text_hash):
-    """Only lowercase hex SHA-256 digests are accepted, which also rules out path traversal."""
-    with pytest.raises(ValueError, match="SHA-256"):
-        get_text_path(tmp_path, text_hash)
-
-
-def test_write_texts_roundtrip_is_byte_exact(tmp_path):
-    """Stored files hold the exact UTF-8 bytes and can be read back with a verified hash."""
+def test_write_texts_preserves_input_order_and_exact_bytes(tmp_path):
+    """Repeated inputs share one file, but each input has a hash in the returned list."""
     store = tmp_path / "store"
+    texts = [TEXT_A, TEXT_B, TEXT_A]
 
-    hashes = write_texts(store, [TEXT_A, TEXT_B, TEXT_A])
+    hashes = write_texts(store, texts)
 
-    assert hashes == [
-        compute_text_hash(TEXT_A),
-        compute_text_hash(TEXT_B),
-        compute_text_hash(TEXT_A),
-    ]
-    assert sorted(p.name for p in store.iterdir()) == sorted({f"{h}.md" for h in hashes})
-    assert get_text_path(store, hashes[0]).read_bytes() == TEXT_A.encode("utf-8")
-    assert read_text(store, hashes[0]) == TEXT_A
+    assert hashes == [compute_text_hash(text) for text in texts]
+    assert {path.name: path.read_bytes() for path in store.iterdir()} == {
+        f"{hashes[0]}.md": TEXT_A.encode("utf-8"),
+        f"{hashes[1]}.md": TEXT_B.encode("utf-8"),
+    }
 
 
 def test_write_texts_skips_existing_files(tmp_path):
     """Texts already in the store are not rewritten."""
     (text_hash,) = write_texts(tmp_path, [TEXT_A])
-    path = get_text_path(tmp_path, text_hash)
+    path = tmp_path / f"{text_hash}.md"
     mtime = path.stat().st_mtime_ns
 
     write_texts(tmp_path, [TEXT_A])
@@ -63,14 +47,5 @@ def test_write_texts_uses_default_permissions(tmp_path):
 
     (text_hash,) = write_texts(tmp_path / "store", [TEXT_A])
 
-    stored = get_text_path(tmp_path / "store", text_hash)
+    stored = tmp_path / "store" / f"{text_hash}.md"
     assert stored.stat().st_mode == regular_file.stat().st_mode
-
-
-def test_read_text_detects_corruption(tmp_path):
-    """A stored file whose content does not match its name is reported."""
-    (text_hash,) = write_texts(tmp_path, [TEXT_A])
-    get_text_path(tmp_path, text_hash).write_text("modified", encoding="utf-8")
-
-    with pytest.raises(ValueError, match="corrupted"):
-        read_text(tmp_path, text_hash)

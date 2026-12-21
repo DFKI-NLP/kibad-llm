@@ -171,15 +171,7 @@ By default, `predict` saves each distinct Markdown input once as `<text_store_di
 
 On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
 
-**Keep the originals until you verify the contents in the results checkout**, including files already there. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
-
-Use `read_text` to load a stored text and verify its SHA-256 against the prediction’s `text_hash`.
-
-```python
-from kibad_llm.text_store import read_text
-
-text = read_text("data/results/texts", prediction["text_hash"])
-```
+**Keep the originals until you verify the contents in the results checkout**, including files already there. Compare the SHA-256 digest of each file’s raw bytes with the prediction’s `text_hash`. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
 
 To convert a set of PDFs and save their texts without calling an LLM, run `predict` with `extractor.llm=null`.
 

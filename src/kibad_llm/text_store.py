@@ -7,14 +7,9 @@ hash and thus a new file, while the file of the old hash stays untouched.
 
 `kibad_llm.predict` fills the store (see `text_store_dir` in `configs/predict.yaml`).
 
-Attributes:
-    TEXT_FILE_SUFFIX: File suffix of the stored texts.
-
 Functions:
     compute_text_hash: Compute the hash under which a text is stored.
-    get_text_path: Get the path of a text in a store.
     write_texts: Write texts to a store, skipping the ones it already contains.
-    read_text: Read a text from a store and verify its hash.
 """
 
 from __future__ import annotations
@@ -26,8 +21,6 @@ from pathlib import Path
 from uuid import uuid4
 
 logger = logging.getLogger(__name__)
-
-TEXT_FILE_SUFFIX = ".md"
 
 
 def compute_text_hash(text: str) -> str:
@@ -41,25 +34,6 @@ def compute_text_hash(text: str) -> str:
         the prediction rows.
     """
     return sha256(text.encode("utf-8")).hexdigest()
-
-
-def get_text_path(store_dir: str | Path, text_hash: str) -> Path:
-    """Get the path of a text in a store.
-
-    Args:
-        store_dir: Directory of the store.
-        text_hash: Hash of the text, see [`compute_text_hash`][..compute_text_hash].
-
-    Returns:
-        The path the text is (or would be) stored at.
-
-    Raises:
-        ValueError: If `text_hash` is not a lowercase hexadecimal SHA-256 digest, which also prevents path
-            traversal via crafted hashes.
-    """
-    if len(text_hash) != 64 or any(c not in "0123456789abcdef" for c in text_hash):
-        raise ValueError(f"not a lowercase hexadecimal SHA-256 digest: {text_hash!r}")
-    return Path(store_dir) / f"{text_hash}{TEXT_FILE_SUFFIX}"
 
 
 def _write_atomically(path: Path, data: bytes) -> None:
@@ -85,8 +59,8 @@ def _write_atomically(path: Path, data: bytes) -> None:
 def write_texts(store_dir: str | Path, texts: Iterable[str]) -> list[str]:
     """Write texts to a store, skipping the ones it already contains.
 
-    The texts are written byte-exact (UTF-8, no newline translation), so that the hash of a stored text always
-    equals its file name. Writes are atomic, so several runs can fill the same store in parallel.
+    Each new file is named `<text_hash>.md` and contains the exact UTF-8 bytes used to compute the hash.
+    Writes are atomic, so several runs can fill the same store in parallel.
 
     Args:
         store_dir: Directory of the store. Created if it does not exist.
@@ -102,7 +76,7 @@ def write_texts(store_dir: str | Path, texts: Iterable[str]) -> list[str]:
     for text in texts:
         text_hash = compute_text_hash(text)
         text_hashes.append(text_hash)
-        path = get_text_path(store_dir, text_hash)
+        path = store_dir / f"{text_hash}.md"
         if not path.exists():
             _write_atomically(path, text.encode("utf-8"))
             num_written += 1
@@ -111,26 +85,3 @@ def write_texts(store_dir: str | Path, texts: Iterable[str]) -> list[str]:
         f"({len(text_hashes) - num_written} already stored)"
     )
     return text_hashes
-
-
-def read_text(store_dir: str | Path, text_hash: str) -> str:
-    """Read a text from a store and verify its hash.
-
-    Args:
-        store_dir: Directory of the store.
-        text_hash: Hash of the text.
-
-    Returns:
-        The stored text.
-
-    Raises:
-        FileNotFoundError: If the store does not contain the text.
-        ValueError: If the content of the stored file does not match its hash.
-    """
-    text = get_text_path(store_dir, text_hash).read_bytes().decode("utf-8")
-    actual_hash = compute_text_hash(text)
-    if actual_hash != text_hash:
-        raise ValueError(
-            f"stored text {text_hash} is corrupted: its content has the hash {actual_hash}"
-        )
-    return text
