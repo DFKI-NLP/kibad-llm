@@ -167,34 +167,13 @@ Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 dige
 
 #### Text store
 
-Since the Markdown is usually not saved in the predictions (`store_text_in_predictions=false`), `predict` saves each converted text once in a content-addressed text store, as `<text_store_dir>/<text_hash>.md` (UTF-8, byte-exact). The default `text_store_dir` is the top-level `texts/` directory, which is gitignored like `predictions/`. Set `text_store_dir=null` to disable it. On the cluster, link `texts/` to persistent storage like `logs/` and `predictions/` (see [models/README.md](/models/README.md#full-project-srun)), otherwise jobs started with `run_in_process.sh --ref` write their texts to temporary storage.
+By default, `predict` saves each distinct Markdown input once as `<text_store_dir>/<text_hash>.md`, preserving its exact UTF-8 bytes. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`). Set `text_store_dir=null` to disable the store. The separate `store_text_in_predictions` option controls whether each prediction also includes the text.
 
-A prediction can thus always be paired with the text it was made on, by looking up its `text_hash`. If a conversion yields a different text, e.g. after a change to the PDF reader (see `PREPROCESSING_VERSION` in [preprocessing.py](/src/kibad_llm/preprocessing.py)), it is saved as a new file, while the texts of older predictions stay available.
+On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
 
-**NOTE:** The PDF conversion is currently not deterministic ([#698](https://github.com/DFKI-NLP/kibad-llm/issues/698)): converting the same PDF again can yield a different text. A missing text can therefore not be reliably recovered by rerunning the conversion, so keep the text store of a run until its texts are copied.
+**Keep the originals until you verify the contents in the results checkout**, including files already there. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
 
-When committing the predictions of a finished experiment to the results repository, also copy the texts they reference into its top-level `texts/` directory, next to `logs/` and `predictions/`:
-
-```bash
-just copy-texts data/results/predictions/<name>
-# or
-uv run -m kibad_llm.text_store copy data/results/predictions/<name> --source texts --target data/results/texts
-```
-
-Texts that are already in the target are skipped, so a text only needs to be in the source (`--source`, default `texts`) if the target lacks it. If a referenced text is missing in both, nothing is copied. The default source is `texts` relative to the current directory: if the runs used another `text_store_dir` (e.g. via `paths.save_dir`), pass it as `--source`.
-
-If the results repository is checked out on another machine than the one that ran the predictions, stage the texts of the experiment on the machine that has them, and transfer them together with its logs and predictions:
-
-```bash
-uv run -m kibad_llm.text_store copy "predictions/$experiment_id" \
-  --source "$text_store_dir" --target "$staging_dir/texts"
-```
-
-Keep the original texts until the texts in the results repository have been verified.
-
-The results repository verifies the committed texts with its own script (`scripts/check_texts.py`), which does not import kibad-llm. If you change the format, i.e. the `text_hash` field, the hash, the file names in the store or the file patterns of prediction files (`PREDICTION_FILE_GLOBS` in [prediction.py](/src/kibad_llm/dataset/prediction.py)), update that script too. `test_format_matches_results_check` in [test_text_store.py](/tests/unit/test_text_store.py) fails for such changes.
-
-To load a text in Python, use `kibad_llm.text_store.read_text`, which also verifies the hash:
+Use `read_text` to load a stored text and verify its SHA-256 against the prediction’s `text_hash`.
 
 ```python
 from kibad_llm.text_store import read_text
