@@ -163,20 +163,6 @@ pdf_directory=path/to/pdf/files
 
 This will process all PDF files in `pdf_directory` and save the result in a JSON line file. See [data/readme.md](/data/readme.md) for a description of the various PDF datasets available, and their storage locations.
 
-Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
-
-#### Text store
-
-By default, `predict` saves each distinct Markdown input once as `<text_store_dir>/<text_hash>.md`, preserving its exact UTF-8 bytes. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`). Set `text_store_dir=null` to disable the store. The separate `store_text_in_predictions` option controls whether each prediction also includes the text.
-
-Before reusing an existing file, `predict` compares its bytes with the current Markdown input. If they differ, `predict` stops before extraction, reports the path and leaves the file untouched.
-
-On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
-
-**Keep the originals until you verify the contents in the results checkout**, including files already there. Compare the SHA-256 digest of each file’s raw bytes with the prediction’s `text_hash`. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
-
-To convert a set of PDFs and save their texts without calling an LLM, run `predict` with `extractor.llm=null`.
-
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
 **NOTE:** If you plan on using OpenAI API models such as 'gpt_5' or access-restricted Huggingface models such as
@@ -208,6 +194,20 @@ On compute nodes it is recommended to set a large value, like 200. It may be lar
 Use this to send more than one simultaneous request to vLLM.
 
 </details>
+
+#### Text store
+
+Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
+
+By default, `predict` saves each distinct Markdown input once as `<text_store_dir>/<text_hash>.md`, preserving its exact UTF-8 bytes. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`). Set `text_store_dir=null` to disable the store. The separate `store_text_in_predictions` option controls whether each prediction also includes the text.
+
+Before reusing an existing file, `predict` compares its bytes with the current Markdown input. If they differ, `predict` stops before extraction, reports the path and leaves the file untouched.
+
+On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
+
+**Keep the originals until you verify the contents in the results checkout**, including files already there. Compare the SHA-256 digest of each file’s raw bytes with the prediction’s `text_hash`. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
+
+To convert a set of PDFs and save their texts without calling an LLM, run `predict` with `extractor.llm=null`.
 
 #### Codex extraction backend
 
