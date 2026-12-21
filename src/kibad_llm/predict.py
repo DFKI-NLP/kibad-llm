@@ -222,12 +222,13 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     )
     t_delta_pdf_conversion = time.perf_counter() - t_start_pdf_conversion
 
-    # Save the texts in the text store, so that predictions without the text can be paired with it later on.
+    # Read one row at a time because dataset["text"] loads the entire column into a Python list.
+    texts = (row["text"] for row in dataset)
     text_store_dir = cfg.get("text_store_dir", None)
     if text_store_dir is not None:
-        text_hashes = write_texts(text_store_dir, dataset["text"])
+        text_hashes = write_texts(text_store_dir, texts)
     else:
-        text_hashes = [compute_text_hash(text) for text in dataset["text"]]
+        text_hashes = [compute_text_hash(text) for text in texts]
 
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")

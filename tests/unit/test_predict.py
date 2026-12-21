@@ -98,6 +98,7 @@ def test_predict_writes_text_store(tmp_path, cfg_predict, monkeypatch, text_stor
     result = predict_module.predict(cfg_predict)
     prediction = json.loads(Path(result["output_file_absolute"]).read_text(encoding="utf-8"))
 
+    assert prediction["text_hash"] == sha256(markdown.encode("utf-8")).hexdigest()
     stored = tmp_path / "texts" / f"{prediction['text_hash']}.md"
     if text_store:
         assert stored.read_bytes() == markdown.encode("utf-8")
