@@ -30,5 +30,8 @@ log_dir: ${paths.save_dir}/logs/${name}
 # path to working directory
 work_dir: ${hydra:runtime.cwd}
 
+# content-addressed store of the Markdown texts that predictions were made on (see kibad_llm.text_store)
+text_store_dir: ${paths.save_dir}/texts
+
 # predefined path that can be used as output path for the serializer
 prediction_save_dir: ${paths.save_dir}/predictions/${name}/${paths.timestamp}

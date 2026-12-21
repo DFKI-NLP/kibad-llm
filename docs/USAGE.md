@@ -15,6 +15,7 @@
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
     - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
+        - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
         - [Codex file inputs](#codex-file-inputs)
@@ -162,8 +163,6 @@ pdf_directory=path/to/pdf/files
 
 This will process all PDF files in `pdf_directory` and save the result in a JSON line file. See [data/readme.md](/data/readme.md) for a description of the various PDF datasets available, and their storage locations.
 
-Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
-
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
 **NOTE:** If you plan on using OpenAI API models such as 'gpt_5' or access-restricted Huggingface models such as
@@ -195,6 +194,28 @@ On compute nodes it is recommended to set a large value, like 200. It may be lar
 Use this to send more than one simultaneous request to vLLM.
 
 </details>
+
+#### Text store
+
+Each prediction includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8.
+
+By default, `predict` saves each distinct input once as `<text_store_dir>/<text_hash>.md` and omits the `text` field from predictions. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`).
+
+Use `store_text_in_predictions=true` to also embed the Markdown in each prediction. To keep only the embedded copy, set `text_store_dir=null store_text_in_predictions=true`. With `text_store_dir=null` alone, `predict` writes no Markdown file and each prediction keeps only the input’s hash. You need another copy of the exact Markdown to recover the input.
+
+Before reusing an existing file, `predict` compares its bytes with the current Markdown input. If they differ, `predict` stops before extraction, reports the path and leaves the file untouched.
+
+On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
+
+**Keep the originals until you verify the contents in the results checkout**, including files already there. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
+
+For each file, set the shell variable `text_hash` to the value from the corresponding prediction row. From the `kibad-llm` project root, run this command to verify the file’s bytes against that hash.
+
+```bash
+printf '%s  %s\n' "$text_hash" "data/results/texts/$text_hash.md" | sha256sum --check
+```
+
+To convert a set of PDFs and save their texts without calling an LLM, run `predict` with `extractor.llm=null`.
 
 #### Codex extraction backend
 
