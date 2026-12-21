@@ -179,9 +179,9 @@ srun --your-srun-flag \
      uv run -m your.file.here
 ```
 
-**Important**: When running experiments for KIBA-D, it is highly (!) recommended to sym-link output directories
-to the folders in `/netscratch/hennig/kiba-d/`, to ensure that everyone has access to the experiment results. Consider
-executing the following on a fresh clone of the `kibad-llm` repository:
+Before running KIBA-D experiments, check that the persistent directories below exist, that your job can write to them and that only authorized project members have access. If you already have local output directories, move them aside before creating the links. Keep the originals until you have verified the transferred contents in the results checkout, including any files already there. The results availability check alone cannot confirm that the bytes match.
+
+From the root of `kibad-llm`, link the output directories to their absolute paths on persistent storage.
 
 ```bash
 ln -s /netscratch/hennig/kiba-d/logs ./logs
@@ -189,13 +189,7 @@ ln -s /netscratch/hennig/kiba-d/predictions ./predictions
 ln -s /netscratch/hennig/kiba-d/texts ./texts
 ```
 
-The `texts` link keeps the Markdown texts that the predictions were made on (see
-[Text store](/docs/USAGE.md#text-store)). It is especially important when running with `run_in_process.sh --ref`:
-the job then runs in a snapshot of the repository under `$SLURM_TMPDIR`, and only top-level symlinks are carried over
-into it. Without the link, the texts end up in the snapshot and are lost when the job ends.
-
-(If these folders already exist in your kibad-llm repository because you ran inference previously, you might want to
-delete or rename them, and then execute the above commands.)
+`run_in_process.sh --ref` carries top-level symlinks into the job’s temporary snapshot under `$SLURM_TMPDIR`. Without the `texts` link, the default [text store](/docs/USAGE.md#text-store) disappears with the snapshot, which can destroy the only copy of a prediction’s Markdown input.
 
 ## All-in-one run script for in_process VLLM configs
 
