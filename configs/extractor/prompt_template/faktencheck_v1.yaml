@@ -1,3 +1,5 @@
+# Whole document and schema inline. No extra questions about core fields.
+
 defaults:
   - default
   - fragments/faktencheck@_here_

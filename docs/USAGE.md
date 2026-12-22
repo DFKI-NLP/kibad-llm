@@ -1,3 +1,5 @@
+<!-- Guide to preparing data, choosing extraction prompts, and evaluating predictions. -->
+
 # Usage Instructions
 
 ## Table of Contents
@@ -18,6 +20,7 @@
         - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
+        - [Faktencheck prompts](#faktencheck-prompts)
         - [Codex file inputs](#codex-file-inputs)
     - [Prediction confidence](#prediction-confidence)
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)

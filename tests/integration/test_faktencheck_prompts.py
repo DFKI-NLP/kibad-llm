@@ -1,4 +1,4 @@
-"""Check the full and core Faktencheck prompt variants after Hydra composition."""
+"""Check that each Faktencheck core prompt adds only three questions to its general counterpart."""
 
 import json
 

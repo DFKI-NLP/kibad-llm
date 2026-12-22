@@ -1,3 +1,6 @@
+# Codex reads the whole document and schema from files. No extra questions about core fields.
+# Ecosystem specialist persona. Requests an exact quote and confidence score (1–5) per value.
+
 defaults:
   - faktencheck_v1_with_evidence_codex
   - fragments/confidence@_here_

@@ -1,3 +1,5 @@
+# Whole document and schema inline. Adds questions about the four core fields.
+
 defaults:
   - faktencheck_v1
   - fragments/faktencheck_core@_here_

@@ -1,3 +1,6 @@
+# Whole document and schema inline. Adds questions about the four core fields.
+# Asks for an exact quote supporting each extracted value.
+
 defaults:
   - faktencheck_v1_with_evidence
   - fragments/faktencheck_core@_here_
