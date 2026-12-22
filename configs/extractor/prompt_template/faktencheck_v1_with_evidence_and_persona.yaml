@@ -3,4 +3,4 @@
 
 defaults:
   - faktencheck_v1_with_evidence
-  - override introduction@_here_: faktencheck_persona
+  - override introduction: faktencheck_persona

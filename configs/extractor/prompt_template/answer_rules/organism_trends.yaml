@@ -1,3 +1,5 @@
+# @package extractor.prompt_template
+
 answer_rules: |-
   Der Text ist als Markdown formatiert.
   Gib die Antworten auf Deutsch, auch wenn der Text auf Englisch ist.

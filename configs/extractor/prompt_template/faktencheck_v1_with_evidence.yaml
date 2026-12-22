@@ -3,7 +3,7 @@
 
 defaults:
   - faktencheck_v1
-  - evidence_instructions@_here_: inline
+  - evidence_instructions: inline
 
 system_message: |
   {introduction}

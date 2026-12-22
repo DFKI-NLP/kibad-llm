@@ -2,4 +2,4 @@
 
 defaults:
   - faktencheck_v1
-  - override study_task@_here_: faktencheck_core
+  - override study_task: faktencheck_core

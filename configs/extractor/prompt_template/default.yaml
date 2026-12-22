@@ -3,6 +3,11 @@
 # Uses the pydantic model `EcosystemStudyFeaturesSimple` to define the schema and a description
 # derived from that schema (model field docstrings and value enums) to guide the LLM.
 
+# Shared components use `# @package extractor.prompt_template` so presets can
+# select them with entries like `- introduction: default`. This package is
+# absolute. Keep composed presets at `extractor.prompt_template` even when
+# individual passes use different schemas.
+
 system_message: |
   Du extrahierst Informationen aus einem Markdown-Dokument.
   Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück.

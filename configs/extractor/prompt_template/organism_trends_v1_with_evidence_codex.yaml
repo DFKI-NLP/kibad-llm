@@ -3,8 +3,8 @@
 # that refer to the staged schema and document files.
 
 defaults:
-  - evidence_instructions@_here_: organism_trends_codex
-  - user_message@_here_: codex
+  - evidence_instructions: organism_trends_codex
+  - user_message: codex
 
 extraction_instructions: |-
   Du bist ein Spezialist für Biodiversitätsforschung, Biodiversitätstrends und für die strukturierte

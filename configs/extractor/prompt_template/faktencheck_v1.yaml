@@ -2,10 +2,10 @@
 
 defaults:
   - default
-  - introduction@_here_: default
-  - study_task@_here_: faktencheck
-  - answer_rules@_here_: faktencheck
-  - json_instructions@_here_: default
+  - introduction: default
+  - study_task: faktencheck
+  - answer_rules: faktencheck
+  - json_instructions: default
 
 document_context: |-
   Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität, und bezieht sich meist

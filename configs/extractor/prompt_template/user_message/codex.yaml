@@ -1,2 +1,4 @@
+# @package extractor.prompt_template
+
 user_message: |
   Lies das Markdown-Dokument aus der Datei `{document_filename}`.

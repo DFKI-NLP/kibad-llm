@@ -2,7 +2,7 @@
 
 defaults:
   - organism_trends_v1_with_chunking
-  - confidence_instructions@_here_: default
+  - confidence_instructions: default
 
 system_message: |
   {introduction}

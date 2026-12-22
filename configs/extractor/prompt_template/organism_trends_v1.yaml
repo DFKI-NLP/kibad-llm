@@ -10,10 +10,10 @@
 
 defaults:
   - default
-  - introduction@_here_: default
-  - study_task@_here_: organism_trends
-  - answer_rules@_here_: organism_trends
-  - json_instructions@_here_: default
+  - introduction: default
+  - study_task: organism_trends
+  - answer_rules: organism_trends
+  - json_instructions: default
 
 document_context: |-
   Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität für den Lebensraum 'Wald',

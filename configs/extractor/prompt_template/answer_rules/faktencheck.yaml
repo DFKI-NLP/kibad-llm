@@ -1,3 +1,5 @@
+# @package extractor.prompt_template
+
 answer_rules: |-
   Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, und daher manche der
   abgefragten Informationen fehlen, lasse die entsprechenden Felder in deiner Antwort leer.

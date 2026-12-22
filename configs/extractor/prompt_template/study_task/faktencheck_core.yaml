@@ -1,3 +1,5 @@
+# @package extractor.prompt_template
+
 # Adds questions about habitats, ecosystem types, taxa, and biodiversity levels to the study task.
 # Based on the Literaturdatenbank field hints.
 # https://docs.google.com/document/d/1MXmzum7hgXNWC_D77TOqk7JclXeN9Io25us1HCU9MSg/edit?tab=t.0

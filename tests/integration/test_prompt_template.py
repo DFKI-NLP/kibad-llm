@@ -10,7 +10,7 @@ def test_study_task_override() -> None:
     selected = cfg_global(
         overrides=[
             "extractor/prompt_template=faktencheck_v1_with_chunking",
-            "extractor/prompt_template/study_task@extractor.prompt_template=faktencheck_core",
+            "extractor/prompt_template/study_task=faktencheck_core",
         ]
     )
     core = cfg_global(overrides=["extractor/prompt_template=faktencheck_core_v1_with_chunking"])
@@ -23,7 +23,7 @@ def test_introduction_override(family: str) -> None:
     selected = cfg_global(
         overrides=[
             f"extractor/prompt_template={family}_with_evidence_and_persona",
-            "extractor/prompt_template/introduction@extractor.prompt_template=default",
+            "extractor/prompt_template/introduction=default",
         ]
     )
     plain = cfg_global(overrides=[f"extractor/prompt_template={family}_with_evidence"])

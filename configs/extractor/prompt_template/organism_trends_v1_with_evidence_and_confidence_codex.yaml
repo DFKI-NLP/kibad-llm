@@ -2,7 +2,7 @@
 
 defaults:
   - organism_trends_v1_with_evidence_codex
-  - confidence_instructions@_here_: default
+  - confidence_instructions: default
 
 system_message: |
   {extraction_instructions}
