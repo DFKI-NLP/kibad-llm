@@ -9,7 +9,6 @@
 # https://github.com/DFKI-NLP/kibad-llm/pull/328
 
 defaults:
-  - default
   - introduction: default
   - document_context: organism_trends
   - study_task: organism_trends
@@ -17,6 +16,7 @@ defaults:
   - trend_instructions: organism_trends
   - answer_rules: organism_trends
   - json_instructions: default
+  - user_message: inline
 
 system_message: |
   {introduction}

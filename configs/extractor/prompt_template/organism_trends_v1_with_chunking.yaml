@@ -1,5 +1,6 @@
 # Extract forest trends and supporting quotes from a document chunk.
 
 defaults:
-  - organism_trends_v1_with_evidence_and_persona
+  - organism_trends_v1_with_evidence
+  - override introduction: organism_trends_persona
   - override document_context: organism_trends_chunk

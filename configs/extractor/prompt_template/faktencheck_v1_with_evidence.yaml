@@ -2,8 +2,13 @@
 # Asks for an exact quote supporting each extracted value.
 
 defaults:
-  - faktencheck_v1
+  - introduction: default
+  - document_context: faktencheck
+  - study_task: faktencheck
+  - answer_rules: faktencheck
+  - json_instructions: default
   - evidence_instructions: inline
+  - user_message: inline
 
 system_message: |
   {introduction}

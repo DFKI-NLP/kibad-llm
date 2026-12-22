@@ -8,13 +8,11 @@
 # absolute. Keep composed presets at `extractor.prompt_template` even when
 # individual passes use different schemas.
 
+defaults:
+  - user_message: inline
+
 system_message: |
   Du extrahierst Informationen aus einem Markdown-Dokument.
   Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück.
   Keine zusätzlichen Felder, keine Erklärungen.
   {schema_description}
-
-user_message: |
-  Dokument in Markdown Format:
-
-  {document}

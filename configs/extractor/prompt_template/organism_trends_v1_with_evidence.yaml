@@ -1,9 +1,15 @@
 # Extract forest trends from a whole document and quote evidence for each value.
 
 defaults:
-  - organism_trends_v1
+  - introduction: default
+  - document_context: organism_trends
+  - study_task: organism_trends
+  - habitat_question: organism_trends_evidence
+  - trend_instructions: organism_trends
+  - answer_rules: organism_trends
+  - json_instructions: default
   - evidence_instructions: inline
-  - override habitat_question: organism_trends_evidence
+  - user_message: inline
 
 system_message: |
   {introduction}

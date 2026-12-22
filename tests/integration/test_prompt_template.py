@@ -30,6 +30,26 @@ def test_introduction_override(family: str) -> None:
     assert selected.extractor.prompt_template == plain.extractor.prompt_template
 
 
+@pytest.mark.parametrize(
+    ("family", "context"),
+    [
+        ("faktencheck_v1", "faktencheck_chunk"),
+        ("faktencheck_core_v1", "faktencheck_chunk"),
+        ("organism_trends_v1", "organism_trends_chunk"),
+    ],
+)
+def test_chunking_context_override(family: str, context: str) -> None:
+    """Chunking should change only the document context of the evidence and persona prompt."""
+    selected = cfg_global(
+        overrides=[
+            f"extractor/prompt_template={family}_with_evidence_and_persona",
+            f"extractor/prompt_template/document_context={context}",
+        ]
+    )
+    chunked = cfg_global(overrides=[f"extractor/prompt_template={family}_with_chunking"])
+    assert selected.extractor.prompt_template == chunked.extractor.prompt_template
+
+
 def test_habitat_overrides() -> None:
     """Changing the context and habitat question should reproduce the open-land preset."""
     selected = cfg_global(
