@@ -1,8 +1,37 @@
 # Extract forest trends from a whole document with the schema inline.
 
+# The original Organism Trends prompt was based on faktencheck_core_v1. The evidence
+# and persona variants resembled the corresponding Faktencheck Core prompts.
+# All three incorporated Julia's suggestions for Organism Trends.
+# https://docs.google.com/document/d/1WUA8p9kmArCGCr4tTIEqVNMLj--RR46GNXEtF1KDV3w/edit?tab=t.0
+# https://github.com/DFKI-NLP/kibad-llm/issues/257
+# PR #328 introduced the base and evidence prompts.
+# https://github.com/DFKI-NLP/kibad-llm/pull/328
+
 defaults:
   - default
-  - fragments/organism_trends@_here_
+  - introduction@_here_: default
+  - study_task@_here_: organism_trends
+  - answer_rules@_here_: organism_trends
+  - json_instructions@_here_: default
+
+document_context: |-
+  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität für den Lebensraum 'Wald',
+  und bezieht sich meist auf eine Gegend in Deutschland oder auf Gesamtdeutschland.
+
+habitat_question: |-
+  Geht es
+  um den Lebensraum 'Wald' ?
+
+trend_instructions: |-
+  Welche Arten oder Artengruppen wurden untersucht?
+  Enthält der Text Angaben zur betrachteten Biodiversitätsebene - z.B. Artenvielfalt, genetische Diversität,
+  oder Habitatdiversität? Falls ja, enthält der Text Angaben zu positiven, negativen oder neutralen Trends
+  für die genannten Ebenen und Arten bzw. Artengruppen? Sammle diese und weitere Informationen entsprechend dem
+  nachfolgenden Schema. Biodiversitätstrends sind nur dann gültig, wenn alle Informationen bis auf die optional
+  Untergruppe Rote Liste vorhanden sind.
+  Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, kann es sein, dass keine
+  vollständigen Trendaussagen vorhanden sind.
 
 system_message: |
   {introduction}

@@ -2,7 +2,14 @@
 
 defaults:
   - default
-  - fragments/faktencheck@_here_
+  - introduction@_here_: default
+  - study_task@_here_: faktencheck
+  - answer_rules@_here_: faktencheck
+  - json_instructions@_here_: default
+
+document_context: |-
+  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität, und bezieht sich meist
+  auf eine Gegend in Deutschland oder Gesamtdeutschland.
 
 system_message: |
   {introduction}

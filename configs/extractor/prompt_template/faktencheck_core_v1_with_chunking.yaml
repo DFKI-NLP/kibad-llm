@@ -3,4 +3,4 @@
 
 defaults:
   - faktencheck_v1_with_chunking
-  - fragments/faktencheck_core@_here_
+  - override study_task@_here_: faktencheck_core

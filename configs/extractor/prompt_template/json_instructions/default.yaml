@@ -1,0 +1,3 @@
+json_instructions: |-
+  Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
+  Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück.

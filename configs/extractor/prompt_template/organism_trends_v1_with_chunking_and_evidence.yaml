@@ -1,8 +1,8 @@
-# Add confidence scores (1–5) to the chunked forest evidence prompt.
+# The chunking preset already asks for evidence. This variant adds confidence scores (1–5).
 
 defaults:
   - organism_trends_v1_with_chunking
-  - fragments/confidence@_here_
+  - confidence_instructions@_here_: default
 
 system_message: |
   {introduction}

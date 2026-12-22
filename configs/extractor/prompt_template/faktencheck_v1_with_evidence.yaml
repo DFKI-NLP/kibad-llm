@@ -3,11 +3,7 @@
 
 defaults:
   - faktencheck_v1
-
-evidence_instructions: |-
-  Allerdings besteht jedes Feld aus einem
-  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
-  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
+  - evidence_instructions@_here_: inline
 
 system_message: |
   {introduction}

@@ -2,8 +2,4 @@
 
 defaults:
   - organism_trends_v1_with_evidence
-
-introduction: |-
-  Du bist ein Spezialist für Biodiversitätsforschung, Biodiversitätstrends, und für die strukturierte
-  Datenextraktion aus wissenschaftlichen Dokumenten im Bereich Ökosystemforschung.
-  Bitte lies den folgenden Text vollständig.
+  - override introduction@_here_: organism_trends_persona

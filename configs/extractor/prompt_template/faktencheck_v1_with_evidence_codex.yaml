@@ -3,11 +3,8 @@
 
 defaults:
   - faktencheck_v1_with_evidence_and_persona
-
-evidence_instructions: |-
-  Beachte, das jedes Feld aus einem "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem
-  "evidence_anchor"-Unterfeld, in dem du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt,
-  besteht.
+  - user_message@_here_: codex
+  - override evidence_instructions@_here_: faktencheck_codex
 
 system_message: |
   {introduction}
@@ -16,6 +13,3 @@ system_message: |
 
   {json_instructions} Lies das Schema aus der JSON-Datei `{schema_filename}`.
   {evidence_instructions}
-
-user_message: |
-  Lies das Markdown-Dokument aus der Datei `{document_filename}`.

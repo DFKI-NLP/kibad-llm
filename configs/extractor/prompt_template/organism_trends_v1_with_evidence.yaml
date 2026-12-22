@@ -2,15 +2,11 @@
 
 defaults:
   - organism_trends_v1
+  - evidence_instructions@_here_: inline
 
 habitat_question: |-
   Geht es
   um den Lebensraum 'Wald'?
-
-evidence_instructions: |-
-  Allerdings besteht jedes Feld aus einem
-  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
-  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
 
 system_message: |
   {introduction}

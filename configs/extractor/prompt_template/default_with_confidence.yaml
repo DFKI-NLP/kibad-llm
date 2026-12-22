@@ -1,7 +1,7 @@
 # Default extraction prompt with a rubric for use with confidence scoring.
 defaults:
   - default
-  - fragments/confidence@_here_
+  - confidence_instructions@_here_: default
 
 system_message: |
   Du extrahierst Informationen aus einem Markdown-Dokument.
