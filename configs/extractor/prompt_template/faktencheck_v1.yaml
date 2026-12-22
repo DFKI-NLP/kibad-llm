@@ -1,0 +1,14 @@
+# Whole document and schema inline. No extra questions about core fields.
+
+defaults:
+  - default
+  - fragments/faktencheck@_here_
+
+system_message: |
+  {introduction}
+
+  {document_context} {study_task} {answer_rules}
+
+  {json_instructions}
+
+  {schema_description}
