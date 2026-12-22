@@ -1,8 +1,10 @@
 """Unit tests for [`OpenAILikeVllm`][kibad_llm.llms.openai_like_vllm.OpenAILikeVllm]."""
 
+from typing import Any
 from unittest.mock import MagicMock
 
-from llama_index.core.base.llms.types import MessageRole
+from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
+from llama_index.llms.openai_like import OpenAILike
 import pytest
 
 from kibad_llm.llms.base import SimpleChatMessage
@@ -92,3 +94,32 @@ def test_without_extra_body_in_additional_kwargs() -> None:
     llm.call_llm_chat_with_guided_decoding(messages, json_schema=schema)
     _, kwargs = llm.model.chat.call_args
     assert kwargs["extra_body"] == {"structured_outputs": {"json": schema}}
+
+
+def test_request_options_take_precedence_over_additional_kwargs(monkeypatch) -> None:
+    """A requested seed must reach the server although the client is configured with another one."""
+    payloads: list[dict] = []
+    clients: list[OpenAILike] = []
+
+    def fake_chat(self: OpenAILike, messages, **kwargs) -> ChatResponse:
+        """Record the options that the client would send."""
+        payloads.append(self._get_model_kwargs(**kwargs))
+        clients.append(self)
+        return ChatResponse(message=ChatMessage(content="{}"))
+
+    monkeypatch.setattr(OpenAILike, "chat", fake_chat)
+    llm = OpenAILikeVllm(
+        model="dummy", api_key="dummy", additional_kwargs={"seed": 1, "top_p": 0.9}
+    )
+    messages = [SimpleChatMessage(role=MessageRole.USER, content="hi")]
+
+    requests: list[dict[str, Any]] = [{}, {"seed": 2}, {"seed": 3}, {}]
+    for request_kwargs in requests:
+        llm.call_llm_chat_with_guided_decoding(messages, **request_kwargs)
+
+    assert [payload["seed"] for payload in payloads] == [1, 2, 3, 1]
+    assert [payload["top_p"] for payload in payloads] == [0.9] * 4
+    # the configured client is unchanged and the adjusted one is reused
+    assert clients[0] is clients[3] is llm.model
+    assert clients[1] is clients[2]
+    assert llm.model.additional_kwargs == {"seed": 1, "top_p": 0.9}

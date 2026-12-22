@@ -16,3 +16,8 @@ _partial_: true
 # when aggregating results instead of raising an error.
 # required when using use_guided_decoding=false.
 skip_type_mismatches: false
+# Subfields of dict entries that are not compared when voting, per field. Use this for free text that
+# rarely matches exactly. The aggregated entries still contain these subfields. Example:
+#   ignore_subfields:
+#     ecosystem_service_trends: ["Arten"]
+ignore_subfields: null

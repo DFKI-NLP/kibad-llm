@@ -46,6 +46,10 @@ def cfg_predict_extractor(tmp_path, extractor_name) -> DictConfig:  # type: igno
             "+extractor/schema@extractor.overrides.setup_b.schema=faktencheck_compounds_simple"
         )
 
+    if extractor_name == "repeat_with_chunking":
+        # without a seed per repetition, the requests match the LLM chat fixtures of the chunking extractor
+        overrides.append("extractor.seed=null")
+
     cfg = cfg_global(
         out_dir=tmp_path,
         overrides=overrides,

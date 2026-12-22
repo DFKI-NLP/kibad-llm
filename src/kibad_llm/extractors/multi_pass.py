@@ -32,6 +32,7 @@ class MultiPassExtractorWithChunking:
             Length will be the number of extraction passes (override entries x chunks).
         tokenizer: Tokenizer to use for chunking.
         max_char_buffer: Max chunk size in characters.
+        max_chunks: Process only this many chunks from the start of the document (None: all chunks).
         default_kwargs: Additional keyword arguments passed to the base extraction function.
 
     Warning:
@@ -51,6 +52,7 @@ class MultiPassExtractorWithChunking:
         return_as_list: list[str] | None = None,
         tokenizer: tokenizer_lib.Tokenizer | None = None,
         max_char_buffer: int = 20000,
+        max_chunks: int | None = None,
         **kwargs,
     ):
         """Assign args to attributes with safety checks and conversions
@@ -64,6 +66,7 @@ class MultiPassExtractorWithChunking:
             return_as_list: List of field names to return as lists of all extracted values
             tokenizer: Tokenizer to use for chunking.
             max_char_buffer: Max chunk size in characters.
+            max_chunks: Process only this many chunks from the start of the document (None: all chunks).
 
         Keyword Args:
             **kwargs (Any): Default keyword arguments forwarded to the base extraction function.
@@ -82,6 +85,7 @@ class MultiPassExtractorWithChunking:
         self.default_kwargs = kwargs
         self.tokenizer = tokenizer
         self.max_char_buffer = max_char_buffer
+        self.max_chunks = max_chunks
 
     def __call__(self, *args, **kwargs) -> dict[str, Any]:
         """Process singular text in chunks with multiple passes.
@@ -121,6 +125,7 @@ class MultiPassExtractorWithChunking:
             document=text,
             max_char_buffer=self.max_char_buffer,
             tokenizer=self.tokenizer,
+            max_chunks=self.max_chunks,
         )
 
         # the raw results of every single extraction call (one per chunk and pass)

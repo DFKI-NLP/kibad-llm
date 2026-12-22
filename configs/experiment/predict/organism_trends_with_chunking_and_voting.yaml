@@ -1,0 +1,25 @@
+# @package _global_
+
+# Like organism_trends_with_chunking, but reads only the start of each document (max_chunks), repeats the
+# extraction n times with different seeds and keeps the entries found by more than half of the repetitions.
+# The prompt and the schema are unchanged. Entries are compared without Untergruppe_RoteListen.
+
+# To execute this experiment run:
+# uv run -m kibad_llm.predict experiment/predict=organism_trends_with_chunking_and_voting pdf_directory=path/to/pdf/files
+#
+# To explore how much of each document to read, run for example:
+# uv run -m kibad_llm.predict experiment/predict=organism_trends_with_chunking_and_voting pdf_directory=path/to/pdf/files \
+#   extractor.max_char_buffer=10000,20000,30000,40000 extractor.max_chunks=1,2 --multirun
+
+defaults:
+  - organism_trends_with_chunking
+  - override /extractor: repeat_with_chunking
+
+extractor:
+  n: 3
+  max_char_buffer: 20000
+  max_chunks: 1
+  aggregator:
+    # not evaluated, and would otherwise prevent matching entries from being counted together
+    ignore_subfields:
+      organism_trends: ["Untergruppe_RoteListen"]

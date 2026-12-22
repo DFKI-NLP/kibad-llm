@@ -178,6 +178,42 @@ def test_aggregate_majority_vote_list_majority_items():
     assert aggregated["tags"] == ["b"]
 
 
+def test_aggregate_majority_vote_counts_one_vote_per_extraction():
+    """An entry repeated within a single extraction is no majority."""
+    assert au.aggregate_majority_vote([{"x": [1, 1]}, {"x": []}, {"x": []}]) == {"x": []}
+
+
+def test_aggregate_majority_vote_ignores_subfields_in_list_entries():
+    """Compare entries without the ignored subfields, but keep these in the result."""
+    outputs: list = [
+        {
+            "trends": [
+                {"trend": "pos", "species": ["Buche"]},
+                {"trend": "neg", "species": ["Eiche"]},
+            ]
+        },
+        {"trends": [{"trend": "pos", "species": ["Rotbuche"]}]},
+        {"trends": [{"trend": "pos", "species": ["Rotbuche"]}, {"trend": "no"}, {"trend": "no"}]},
+    ]
+    assert au.aggregate_majority_vote(outputs[:2]) == {"trends": []}
+
+    aggregated = au.aggregate_majority_vote(outputs, ignore_subfields={"trends": ["species"]})
+    # the most frequent version is returned
+    assert aggregated == {"trends": [{"trend": "pos", "species": ["Rotbuche"]}]}
+
+    # the first version is returned on a tie
+    aggregated = au.aggregate_majority_vote(outputs[:2], ignore_subfields={"trends": ["species"]})
+    assert aggregated == {"trends": [{"trend": "pos", "species": ["Buche"]}]}
+
+
+def test_aggregate_majority_vote_ignores_subfields_in_dict_values():
+    """Apply the ignored subfields to single dict values as well."""
+    outputs: list = [{"d": {"a": 1, "text": "x"}}, {"d": {"a": 1, "text": "y"}}, {"d": {"a": 2}}]
+    assert au.aggregate_majority_vote(outputs) == {"d": None}
+    aggregated = au.aggregate_majority_vote(outputs, ignore_subfields={"d": ["text"]})
+    assert aggregated == {"d": {"a": 1, "text": "y"}}
+
+
 def test_aggregate_majority_vote_type_mismatch_raises_by_default():
     with pytest.raises(au.AggregationError, match="Inconsistent types for key 'a'"):
         au.aggregate_majority_vote([{"a": 1}, {"a": "1"}])

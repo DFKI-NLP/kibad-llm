@@ -60,6 +60,29 @@ class OpenAILikeVllm(LLM):
             additional_kwargs.pop("extra_body", None) or {}
         )
         self.model = OpenAILike(additional_kwargs=additional_kwargs, **kwargs)
+        self._models_without_defaults: dict[frozenset[str], OpenAILike] = {}
+
+    def _get_model_for_request(self, request_kwargs: dict[str, Any]) -> OpenAILike:
+        """Return a client whose `additional_kwargs` do not override the request options.
+
+        Args:
+            request_kwargs: Options of the current request.
+
+        Returns:
+            The configured client if none of its `additional_kwargs` is requested explicitly.
+            Otherwise, a copy without these entries, cached to reuse its connection.
+        """
+        overridden = frozenset(self.model.additional_kwargs.keys() & request_kwargs.keys())
+        if not overridden:
+            return self.model
+        if overridden not in self._models_without_defaults:
+            remaining = {
+                k: v for k, v in self.model.additional_kwargs.items() if k not in overridden
+            }
+            self._models_without_defaults[overridden] = self.model.model_copy(
+                update={"additional_kwargs": remaining}
+            )
+        return self._models_without_defaults[overridden]
 
     def call_llm_chat_with_guided_decoding(
         self,
@@ -79,6 +102,8 @@ class OpenAILikeVllm(LLM):
         Keyword Args:
             extra_body (dict): Optionally containing `structured_outputs`. Merged over
                 `default_extra_body`.
+            * (Any): Everything else is forwarded to the client and takes precedence over the
+                `additional_kwargs` passed at initialization, e.g. `seed`.
 
         Returns:
             [`ChatResponse`][llama_index.core.base.llms.types.ChatResponse] holding the model's
@@ -114,7 +139,8 @@ class OpenAILikeVllm(LLM):
             LlamaIndexChatMessage(role=msg.role, content=msg.content) for msg in messages
         ]
         try:
-            return self.model.chat(llama_index_messages, **request_kwargs)
+            model = self._get_model_for_request(request_kwargs)
+            return model.chat(llama_index_messages, **request_kwargs)
         except BadRequestError as e:
             # align error type with in_process LLMs
             raise ValueError(e.message) from e

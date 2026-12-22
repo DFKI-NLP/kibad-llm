@@ -13,7 +13,7 @@ Functions:
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any, TypeAlias
 
 # For now, just a type alias for the aggregation function signature, but could be extended
@@ -135,37 +135,68 @@ def _majority_vote(values: list[Any], exclude_none: bool = False) -> Any:
     return top_value
 
 
-def _multi_entry_majority_vote(values: list[list[Any] | None]) -> list[Any]:
+def _without_subfields(item: Any, ignore_subfields: Collection[str]) -> Any:
+    """Drop the given keys from a dictionary item.
+
+    Args:
+        item: Item to reduce. Anything other than a dictionary is returned unchanged.
+        ignore_subfields: Keys to drop.
+
+    Returns:
+        A copy of the dictionary without the ignored keys, or the unchanged item.
+    """
+    if not isinstance(item, dict):
+        return item
+    return {k: v for k, v in item.items() if k not in ignore_subfields}
+
+
+def _multi_entry_majority_vote(
+    values: list[list[Any] | None], ignore_subfields: Collection[str] = ()
+) -> list[Any]:
     """Return the majority items from a list of lists.
 
-    An item is included in the result if it appears in more than half of the lists.
+    An item is included in the result if it appears in more than half of the lists. Several
+    occurrences within one list count as one vote.
 
     Works with lists of primitive types, and lists of dicts. Items that are None are ignored.
 
     Args:
         values: List of lists (or None).
+        ignore_subfields: Keys of dict items that are not compared. Items that differ only in these
+            keys count as the same item, which is returned in its most frequent version (the
+            version seen first on a tie).
 
     Returns:
         List of majority items.
     """
     n = len(values)
     item_counts: Counter = Counter()
-    mapping: dict = dict()  # mapping from hashable to original item
+    # full versions of each compared item, and a mapping from hashable to original item
+    versions: defaultdict[Any, Counter] = defaultdict(Counter)
+    mapping: dict = dict()
     for vs in values:
         if vs is not None:
+            compared_in_list = set()
             for item in vs:
                 if item is not None:
                     item_hashable = make_hashable_simple(item)
-                    item_counts[item_hashable] += 1
+                    compared = make_hashable_simple(_without_subfields(item, ignore_subfields))
+                    versions[compared][item_hashable] += 1
                     mapping[item_hashable] = item
-    majority_items = [
-        mapping[item_hashable] for item_hashable, count in item_counts.items() if count > n / 2
+                    if compared not in compared_in_list:
+                        compared_in_list.add(compared)
+                        item_counts[compared] += 1
+    return [
+        mapping[versions[compared].most_common(1)[0][0]]
+        for compared, count in item_counts.items()
+        if count > n / 2
     ]
-    return majority_items
 
 
 def aggregate_majority_vote(
-    structured_outputs: InputType, skip_type_mismatches: bool = False
+    structured_outputs: InputType,
+    skip_type_mismatches: bool = False,
+    ignore_subfields: dict[str, list[str]] | None = None,
 ) -> OutputType:
     """Aggregate structured outputs from multiple extractions.
 
@@ -183,6 +214,9 @@ def aggregate_majority_vote(
         structured_outputs: list of structured outputs from multiple extractions
         skip_type_mismatches: If True, skips keys with inconsistent types across extractions
             instead of raising an error (default: False)
+        ignore_subfields: Optional mapping from field names to subfields of their dict entries that
+            are not compared when voting, e.g. free text that rarely matches exactly. The returned
+            entries still contain these subfields.
 
     Returns:
         aggregated structured output or None if all entries are None
@@ -200,6 +234,7 @@ def aggregate_majority_vote(
     aggregated: dict[str, Any] = dict()
     for key, values in values_per_key.items():
         value_type = type_per_key.get(key, None)
+        ignored = (ignore_subfields or {}).get(key, [])
         if value_type is None:
             # if all values are None
             aggregated[key] = None
@@ -214,7 +249,8 @@ def aggregate_majority_vote(
             elif issubclass(value_type, dict):
                 # single-value: majority vote for dicts
                 values_hashable = [
-                    make_hashable_simple(v) if v is not None else None for v in values
+                    make_hashable_simple(_without_subfields(v, ignored)) if v is not None else None
+                    for v in values
                 ]
                 majority_hashable = _majority_vote(values_hashable, exclude_none=False)
                 # convert back to dict
@@ -226,7 +262,7 @@ def aggregate_majority_vote(
                 # multi-value: majority vote per item for list types
                 # explicitly pass the number of structured outputs since some values may
                 # be None and thus not in current values
-                aggregated[key] = _multi_entry_majority_vote(values)
+                aggregated[key] = _multi_entry_majority_vote(values, ignored)
             else:
                 raise NotImplementedError(f"Unsupported value type for aggregation: {value_type}")
 

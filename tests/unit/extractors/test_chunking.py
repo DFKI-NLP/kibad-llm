@@ -34,7 +34,11 @@ from typing import TypedDict
 
 import pytest
 
+from kibad_llm.extractors.aggregation_utils import (
+    aggregate_single_majority_vote_multi_union,
+)
 from kibad_llm.extractors.chunking import (
+    ChunkingExtractor,
     _document_chunk_iterator,
 )
 from kibad_llm.extractors.chunking_utils.core import (
@@ -386,3 +390,38 @@ def test_chunking_iterator_returns_tuple():
     for chunk in chunks:
         counter += 1
     assert number_of_chunks == counter
+
+
+@pytest.mark.parametrize(("max_chunks", "expected"), [(None, 3), (1, 1), (2, 2), (10, 3)])
+def test_max_chunks_keeps_the_start_of_the_document(max_chunks: int | None, expected: int) -> None:
+    """Limit the number of chunks without changing the remaining ones."""
+    text = "Roses are red. Violets are blue. Flowers are nice."
+    all_chunks = _document_chunk_iterator(text, max_char_buffer=18)
+    assert len(all_chunks) == 3
+
+    chunks = _document_chunk_iterator(text, max_char_buffer=18, max_chunks=max_chunks)
+
+    assert [c.chunk_text for c in chunks] == [c.chunk_text for c in all_chunks[:expected]]
+
+
+def test_max_chunks_rejects_values_below_one() -> None:
+    """Fail instead of silently skipping every document."""
+    with pytest.raises(ValueError, match="max_chunks must be at least 1"):
+        _document_chunk_iterator("Roses are red.", max_char_buffer=18, max_chunks=0)
+
+
+def test_chunking_extractor_processes_only_max_chunks() -> None:
+    """Skip the extraction calls for the remaining chunks."""
+    extractor = ChunkingExtractor(
+        aggregator=aggregate_single_majority_vote_multi_union,
+        return_as_list=["character_start", "character_end"],
+        max_char_buffer=18,
+        max_chunks=1,
+        prompt_template={"user_message": "{document}"},
+        use_guided_decoding=False,
+    )
+
+    result = extractor("Roses are red. Violets are blue. Flowers are nice.", "test")
+
+    assert result["character_start_list"] == [0]
+    assert result["character_end_list"] == [len("Roses are red.")]

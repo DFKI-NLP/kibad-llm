@@ -5,6 +5,7 @@ Classes:
     ChunkingExtractor: Splits a document into chunks and aggregates per-chunk extraction results.
 """
 
+from itertools import islice
 import logging
 from typing import Any
 
@@ -22,6 +23,7 @@ def _document_chunk_iterator(
     document: str,
     max_char_buffer: int,
     tokenizer: tokenizer_lib.Tokenizer | None = None,
+    max_chunks: int | None = None,
 ) -> tuple[core.TextChunk, ...]:
     """Iterates over a document to return it in text chunks
 
@@ -29,17 +31,22 @@ def _document_chunk_iterator(
         document: An input text as str.
         max_char_buffer: The maximum character buffer size for the ChunkIterator.
         tokenizer: Optional tokenizer instance.
+        max_chunks: Return only this many chunks from the start of the document. None returns all.
 
     Returns:
         Tuple of TextChunks.
+
+    Raises:
+        ValueError: If `max_chunks` is smaller than 1.
     """
-    return tuple(
-        core.ChunkIterator(
-            document,
-            max_char_buffer=max_char_buffer,
-            tokenizer_impl=tokenizer or tokenizer_lib.RegexTokenizer(),
-        )
+    if max_chunks is not None and max_chunks < 1:
+        raise ValueError(f"max_chunks must be at least 1 or None, but is {max_chunks}")
+    chunks = core.ChunkIterator(
+        document,
+        max_char_buffer=max_char_buffer,
+        tokenizer_impl=tokenizer or tokenizer_lib.RegexTokenizer(),
     )
+    return tuple(islice(chunks, max_chunks))
 
 
 class ChunkingExtractor:
@@ -55,6 +62,7 @@ class ChunkingExtractor:
         return_as_list: List of field names to return as lists of all extracted values
         tokenizer: tokenizer to use for chunking
         max_char_buffer: Max chunk size in characters
+        max_chunks: Process only this many chunks from the start of the document (None: all chunks)
         verbose: Adds verbose logging
         default_kwargs: Additional keyword arguments passed to the base extraction function.
 
@@ -70,6 +78,7 @@ class ChunkingExtractor:
         tokenizer: tokenizer_lib.Tokenizer | None = None,
         max_char_buffer: int = 20000,
         verbose: bool = False,
+        max_chunks: int | None = None,
         **kwargs,
     ):
         self.aggregator = aggregator
@@ -78,6 +87,7 @@ class ChunkingExtractor:
         self.tokenizer = tokenizer
         self.max_char_buffer = max_char_buffer
         self.verbose = verbose
+        self.max_chunks = max_chunks
 
     def __call__(self, *args, **kwargs) -> dict[str, Any]:
         """Processes a text in chunks.
@@ -108,6 +118,7 @@ class ChunkingExtractor:
             document=text,
             max_char_buffer=self.max_char_buffer,
             tokenizer=self.tokenizer,
+            max_chunks=self.max_chunks,
         )
 
         results = []

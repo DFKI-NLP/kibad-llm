@@ -19,6 +19,7 @@
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
         - [Codex file inputs](#codex-file-inputs)
+    - [Limiting chunks and voting over repetitions](#limiting-chunks-and-voting-over-repetitions)
     - [Prediction confidence](#prediction-confidence)
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
     - [Token usage in prediction results](#token-usage-in-prediction-results)
@@ -322,6 +323,25 @@ extractor:
     user_message: |
       Lies das Markdown-Dokument aus `{document_filename}`.
       Verwende das JSON-Schema aus `{schema_filename}`.
+```
+
+### Limiting chunks and voting over repetitions
+
+Merging the results of all chunks keeps every entry that any chunk produced, which favors recall over precision. Three options control this:
+
+- `extractor.max_chunks` processes only this many chunks from the start of each document, where the abstract is. It is available for the chunking, multi-pass and `repeat_with_chunking` extractors. The default `null` processes all chunks.
+- [`extractor=repeat_with_chunking`](/configs/extractor/repeat_with_chunking.yaml) repeats the chunked extraction `extractor.n` times and keeps list entries found by more than half of the repetitions. Repetition `i` requests the seed `extractor.seed + i`, because served vLLM models would otherwise answer every repetition alike. Set `extractor.seed=null` for the Codex backend, which rejects request parameters.
+- `extractor.aggregator.ignore_subfields` excludes subfields from the comparison when voting, for example free text that rarely matches exactly.
+
+The presets [`organism_trends_with_chunking_and_voting`](/configs/experiment/predict/organism_trends_with_chunking_and_voting.yaml) and [`ecosystemservice_trends_with_voting`](/configs/experiment/predict/ecosystemservice_trends_with_voting.yaml) combine the three options: one chunk of up to 20,000 characters and three repetitions. Prompts and schemas are those of the presets they extend. To explore how much of each document to read, vary the chunk size and the number of chunks:
+
+```bash
+uv run -m kibad_llm.predict \
+  experiment/predict=ecosystemservice_trends_with_voting \
+  pdf_directory=path/to/pdf/files \
+  extractor.max_char_buffer=10000,20000,30000,40000 \
+  extractor.max_chunks=1,2 \
+  --multirun
 ```
 
 ### Prediction confidence
