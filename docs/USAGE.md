@@ -258,6 +258,19 @@ For Codex runs, `job_return_value.json` and `job_return_value.md` in the Hydra r
 
 ### Prompt templates and schema descriptions
 
+Select a prompt template with `extractor/prompt_template=<preset>`. Some presets let you override individual instructions through Hydra configuration groups. See the [prompt template directory](/configs/extractor/prompt_template) for available presets and variants.
+
+This example adds a specialist persona to the basic Organism Trends prompt and prints the resulting configuration without running inference.
+
+```bash
+uv run -m kibad_llm.predict \
+  extractor/prompt_template=organism_trends_v1 \
+  extractor/prompt_template/introduction=organism_trends_persona \
+  --cfg job --package extractor.prompt_template
+```
+
+> **Use one shared prompt template across extraction passes.** Each pass can use a different schema. Loading a composed template under `extractor.overrides.<pass>.prompt_template` can silently leave that template incomplete and change the shared template.
+
 Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message.
 
 Define reusable fragments as keys alongside the message templates and reference them by name in either message. A derived Hydra config can override each fragment individually.
