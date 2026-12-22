@@ -1,0 +1,19 @@
+# Whole document and schema inline. No extra questions about core fields.
+# Asks for an exact quote supporting each extracted value.
+
+defaults:
+  - faktencheck_v1
+
+evidence_instructions: |-
+  Allerdings besteht jedes Feld aus einem
+  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
+  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
+
+system_message: |
+  {introduction}
+
+  {document_context} {study_task} {answer_rules}
+
+  {json_instructions} {evidence_instructions}
+
+  {schema_description}
