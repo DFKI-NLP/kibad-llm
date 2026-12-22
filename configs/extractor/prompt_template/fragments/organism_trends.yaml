@@ -1,5 +1,10 @@
-# Inline Organism Trends prompts based on Julia's suggestions in #257.
+# The original Organism Trends prompt was based on faktencheck_core_v1. The evidence
+# and persona variants resembled the corresponding Faktencheck Core prompts.
+# All three incorporated Julia's suggestions for Organism Trends.
 # https://docs.google.com/document/d/1WUA8p9kmArCGCr4tTIEqVNMLj--RR46GNXEtF1KDV3w/edit?tab=t.0
+# https://github.com/DFKI-NLP/kibad-llm/issues/257
+# PR #328 introduced the base and evidence prompts.
+# https://github.com/DFKI-NLP/kibad-llm/pull/328
 
 introduction: Bitte lies den folgenden Text vollständig.
 

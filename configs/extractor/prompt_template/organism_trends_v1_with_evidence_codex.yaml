@@ -1,4 +1,6 @@
 # Codex reads the whole document and schema from files and quotes evidence for each forest trend.
+# Adapted from organism_trends_v1_with_evidence_and_persona.yaml with reworded instructions
+# that refer to the staged schema and document files.
 
 extraction_instructions: |-
   Du bist ein Spezialist für Biodiversitätsforschung, Biodiversitätstrends und für die strukturierte
