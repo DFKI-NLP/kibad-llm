@@ -312,6 +312,12 @@ prompt_template:
 
 `use_wrapped_schema_in_prompt` selects the schema for `{schema}`, `{schema_description}`, and Codex's `{schema_filename}` independently of guided decoding. Set it to `false` to use the original schema in templates that explain the wrappers themselves.
 
+#### Faktencheck prompts
+
+Use `extractor/prompt_template=faktencheck_v1` for general instructions or `faktencheck_core_v1` to add questions about habitats, ecosystem types, taxa, and biodiversity levels. Select the extraction schema separately with `extractor/schema`.
+
+Both families use the same suffixes. For example, `faktencheck_v1_with_chunking` and `faktencheck_core_v1_with_chunking` share the persona, chunking, and evidence instructions. Each core template inherits its counterpart and overrides only the [study task](/configs/extractor/prompt_template/fragments/faktencheck_core.yaml).
+
 #### Codex file inputs
 
 With Codex, use `{document_filename}` to stage the source Markdown as `input.md` and `{schema_filename}` to stage the prompt schema as `schema.json`. Both filename fields are optional on every turn, including the first. Each call starts with a fresh workspace, so reference a filename field again in any follow-up that needs the file. Only replacement fields request files. Literal filenames and escaped braces are treated as text.

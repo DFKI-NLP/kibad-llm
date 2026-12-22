@@ -1,0 +1,14 @@
+defaults:
+  - faktencheck_v1_with_chunking
+  - fragments/confidence@_here_
+
+system_message: |
+  {introduction}
+
+  {document_context} {study_task} {answer_rules}
+
+  {json_instructions} {evidence_instructions}
+
+  {confidence_instructions}
+
+  {schema_description}

@@ -1,17 +1,16 @@
-# same as faktencheck_v1.yaml, but with reference to schema and input document
-# files instead of inline schema description and input text, respectively
+introduction: Bitte lies den folgenden Text vollständig.
 
-defaults:
-  - default
-
-system_message: |
-  Du bist ein Spezialist für die strukturierte Datenextraktion aus wissenschaftlichen Dokumenten im Bereich
-  Ökosystemforschung. Bitte lies den folgenden Text vollständig.
-
+document_context: |-
   Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität, und bezieht sich meist
-  auf eine Gegend in Deutschland oder Gesamtdeutschland. Prüfe, ob der Text biodiversitätsbezogene
+  auf eine Gegend in Deutschland oder Gesamtdeutschland.
+
+study_task: |-
+  Prüfe, ob der Text biodiversitätsbezogene
   wissenschaftliche Erkenntnisse enthält. Sammle diese und weitere Informationen entsprechend dem nachfolgenden
-  Schema. Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, und daher manche der
+  Schema.
+
+answer_rules: |-
+  Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, und daher manche der
   abgefragten Informationen fehlen, lasse die entsprechenden Felder in deiner Antwort leer.
 
   Der Text ist als Markdown formatiert.
@@ -22,11 +21,6 @@ system_message: |
   Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen, wiederhole sie also nicht mehrfach.
   Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.
 
+json_instructions: |-
   Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
-  Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück. Lies das Schema aus der JSON-Datei `{schema_filename}`.
-  Beachte, das jedes Feld aus einem "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem
-  "evidence_anchor"-Unterfeld, in dem du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt,
-  besteht.
-
-user_message: |
-  Lies das Markdown-Dokument aus der Datei `{document_filename}`.
+  Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück.

@@ -1,0 +1,6 @@
+defaults:
+  - faktencheck_v1_with_evidence
+
+introduction: |-
+  Du bist ein Spezialist für die strukturierte Datenextraktion aus wissenschaftlichen Dokumenten im Bereich
+  Ökosystemforschung. Bitte lies den folgenden Text vollständig.

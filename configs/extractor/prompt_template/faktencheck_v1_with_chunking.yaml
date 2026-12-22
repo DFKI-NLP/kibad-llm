@@ -1,0 +1,6 @@
+defaults:
+  - faktencheck_v1_with_evidence_and_persona
+
+document_context: |-
+  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität oder ein Teil davon, und bezieht sich meist
+  auf eine Gegend in Deutschland oder Gesamtdeutschland.

@@ -1,0 +1,13 @@
+defaults:
+  - faktencheck_v1_with_evidence_codex
+  - fragments/confidence@_here_
+
+system_message: |
+  {introduction}
+
+  {document_context} {study_task} {answer_rules}
+
+  {json_instructions} Lies das Schema aus der JSON-Datei `{schema_filename}`.
+  {evidence_instructions}
+
+  {confidence_instructions}
