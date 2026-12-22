@@ -3,10 +3,7 @@
 defaults:
   - organism_trends_v1
   - evidence_instructions: inline
-
-habitat_question: |-
-  Geht es
-  um den Lebensraum 'Wald'?
+  - override habitat_question: organism_trends_evidence
 
 system_message: |
   {introduction}

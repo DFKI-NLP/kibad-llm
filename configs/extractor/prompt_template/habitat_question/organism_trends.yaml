@@ -1,0 +1,6 @@
+# @package extractor.prompt_template
+
+# Only the original base prompt has a space before the question mark.
+habitat_question: |-
+  Geht es
+  um den Lebensraum 'Wald' ?

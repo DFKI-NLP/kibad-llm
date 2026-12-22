@@ -28,3 +28,16 @@ def test_introduction_override(family: str) -> None:
     )
     plain = cfg_global(overrides=[f"extractor/prompt_template={family}_with_evidence"])
     assert selected.extractor.prompt_template == plain.extractor.prompt_template
+
+
+def test_habitat_overrides() -> None:
+    """Changing the context and habitat question should reproduce the open-land preset."""
+    selected = cfg_global(
+        overrides=[
+            "extractor/prompt_template=organism_trends_v1_with_chunking",
+            "extractor/prompt_template/document_context=organism_trends_chunk_auo",
+            "extractor/prompt_template/habitat_question=organism_trends_auo",
+        ]
+    )
+    auo = cfg_global(overrides=["extractor/prompt_template=organism_trends_v1_with_chunking_AuO"])
+    assert selected.extractor.prompt_template == auo.extractor.prompt_template

@@ -2,11 +2,5 @@
 
 defaults:
   - organism_trends_v1_with_chunking
-
-document_context: |-
-  Der Text ist eine Biodiversitätsstudie oder ein Bericht oder ein Teil davon zum Stand der Biodiversität für den
-  Lebensraum 'Agrar- und Offenland', und bezieht sich meist auf eine Gegend in Deutschland oder auf Gesamtdeutschland.
-
-habitat_question: |-
-  Geht es
-  um den Lebensraum 'Agrar- und Offenland'?
+  - override document_context: organism_trends_chunk_auo
+  - override habitat_question: organism_trends_auo

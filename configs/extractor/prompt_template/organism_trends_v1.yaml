@@ -11,27 +11,12 @@
 defaults:
   - default
   - introduction: default
+  - document_context: organism_trends
   - study_task: organism_trends
+  - habitat_question: organism_trends
+  - trend_instructions: organism_trends
   - answer_rules: organism_trends
   - json_instructions: default
-
-document_context: |-
-  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität für den Lebensraum 'Wald',
-  und bezieht sich meist auf eine Gegend in Deutschland oder auf Gesamtdeutschland.
-
-habitat_question: |-
-  Geht es
-  um den Lebensraum 'Wald' ?
-
-trend_instructions: |-
-  Welche Arten oder Artengruppen wurden untersucht?
-  Enthält der Text Angaben zur betrachteten Biodiversitätsebene - z.B. Artenvielfalt, genetische Diversität,
-  oder Habitatdiversität? Falls ja, enthält der Text Angaben zu positiven, negativen oder neutralen Trends
-  für die genannten Ebenen und Arten bzw. Artengruppen? Sammle diese und weitere Informationen entsprechend dem
-  nachfolgenden Schema. Biodiversitätstrends sind nur dann gültig, wenn alle Informationen bis auf die optional
-  Untergruppe Rote Liste vorhanden sind.
-  Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, kann es sein, dass keine
-  vollständigen Trendaussagen vorhanden sind.
 
 system_message: |
   {introduction}
