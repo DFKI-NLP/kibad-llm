@@ -20,7 +20,6 @@
         - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
-        - [Faktencheck prompts](#faktencheck-prompts)
         - [Codex file inputs](#codex-file-inputs)
     - [Prediction confidence](#prediction-confidence)
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
@@ -314,12 +313,6 @@ prompt_template:
 ```
 
 `use_wrapped_schema_in_prompt` selects the schema for `{schema}`, `{schema_description}`, and Codex's `{schema_filename}` independently of guided decoding. Set it to `false` to use the original schema in templates that explain the wrappers themselves.
-
-#### Faktencheck prompts
-
-Use `extractor/prompt_template=faktencheck_v1` for general instructions or `faktencheck_core_v1` to add questions about habitats, ecosystem types, taxa, and biodiversity levels. Select the extraction schema separately with `extractor/schema`.
-
-Both families use the same suffixes. For example, `faktencheck_v1_with_chunking` and `faktencheck_core_v1_with_chunking` share the persona, chunking, and evidence instructions. Each core template inherits its counterpart and overrides only the [study task](/configs/extractor/prompt_template/fragments/faktencheck_core.yaml).
 
 #### Codex file inputs
 
