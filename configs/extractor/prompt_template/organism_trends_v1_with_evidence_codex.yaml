@@ -1,7 +1,6 @@
-# Based on organism_trends_v1_with_evidence_and_persona.yaml, with reworded instructions
-# and references to the staged schema and input document files.
+# Codex reads the whole document and schema from files and quotes evidence for each forest trend.
 
-system_message: |
+extraction_instructions: |-
   Du bist ein Spezialist für Biodiversitätsforschung, Biodiversitätstrends und für die strukturierte
   Datenextraktion aus wissenschaftlichen Dokumenten im Bereich Ökosystemforschung.
   Bitte lies den folgenden Text vollständig.
@@ -26,10 +25,16 @@ system_message: |
   Lass Antwortfelder für fehlende Informationen leer und beachte die Kardinalität jedes Feldes.
   Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen.
 
-  Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
+evidence_instructions: |-
   Gib `organism_trends` als leere Liste zurück, wenn keine vollständige Trendaussage vorliegt.
   Trage für jeden extrahierten Wert die Antwort in das Feld `content` und das am besten passende
   wörtliche Zitat aus dem Markdown-Dokument in `evidence_anchor` ein.
+
+system_message: |
+  {extraction_instructions}
+
+  Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
+  {evidence_instructions}
 
 user_message: |
   Lies das Markdown-Dokument aus der Datei `{document_filename}`.

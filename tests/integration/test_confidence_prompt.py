@@ -14,6 +14,7 @@ from tests.conftest import cfg_global
         "extractor/prompt_template=default_with_confidence",
         "experiment/predict=faktencheck_core_fields_schema_with_chunking_and_confidence",
         "experiment/predict=faktencheck_core_fields_schema_with_evidence_and_confidence_codex",
+        "experiment/predict=organism_trends_with_chunking_and_evidence",
         "experiment/predict=organism_trends_with_evidence_and_confidence_codex",
     ],
 )

@@ -274,6 +274,8 @@ extractor:
 
 The backend fills placeholders in the message templates in one pass. Braces inside inserted fragments remain literal. Reference each fragment directly in a message template. An unused fragment key raises `TypeError`.
 
+The inline `organism_trends_v1` presets share [Organism Trends instructions](/configs/extractor/prompt_template/fragments/organism_trends.yaml). To adapt the habitat, override both `document_context` and `habitat_question` as in [the Agrar- und Offenland preset](/configs/extractor/prompt_template/organism_trends_v1_with_chunking_AuO.yaml). The two Codex presets share [their own wording for file inputs](/configs/extractor/prompt_template/organism_trends_v1_with_evidence_codex.yaml).
+
 OpenAI and vLLM reserve `document`, `schema`, and `schema_description`. Codex reserves `document_filename`, `schema_filename`, `schema`, and `schema_description`. Defining a fragment for a referenced built-in placeholder raises `ValueError`.
 
 OpenAI and vLLM prompts must reference `{document}` for inline source text on the first turn. Follow-ups with history can omit it. See [Codex file inputs](#codex-file-inputs) for how to attach the source document in Codex prompts.
