@@ -1,0 +1,4 @@
+# @package extractor.prompt_template
+
+habitat_question: |-
+  Geht es um den Lebensraum 'Wald'?

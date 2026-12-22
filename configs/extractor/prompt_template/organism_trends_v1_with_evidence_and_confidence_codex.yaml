@@ -5,7 +5,13 @@ defaults:
   - confidence_instructions: default
 
 system_message: |
-  {extraction_instructions}
+  {introduction}
+
+  {document_context}
+  {study_task} {habitat_question}
+  {trend_instructions}
+
+  {answer_rules}
 
   Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
   {evidence_instructions}

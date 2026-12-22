@@ -3,36 +3,23 @@
 # that refer to the staged schema and document files.
 
 defaults:
+  - introduction: organism_trends_codex
+  - document_context: organism_trends_codex
+  - study_task: organism_trends_codex
+  - habitat_question: organism_trends_codex
+  - trend_instructions: organism_trends_codex
+  - answer_rules: organism_trends_codex
   - evidence_instructions: organism_trends_codex
   - user_message: codex
 
-extraction_instructions: |-
-  Du bist ein Spezialist für Biodiversitätsforschung, Biodiversitätstrends und für die strukturierte
-  Datenextraktion aus wissenschaftlichen Dokumenten im Bereich Ökosystemforschung.
-  Bitte lies den folgenden Text vollständig.
-
-  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität für den Lebensraum 'Wald'
-  und bezieht sich meist auf eine Gegend in Deutschland oder auf Gesamtdeutschland.
-  Prüfe, ob der Text biodiversitätsbezogene wissenschaftliche Erkenntnisse enthält.
-  Analysiere dafür zunächst den Rahmen der Studie oder des Berichts. Geht es um den Lebensraum 'Wald'?
-  Welche Arten oder Artengruppen wurden untersucht?
-  Enthält der Text Angaben zur betrachteten Biodiversitätsebene, z. B. Artenvielfalt, genetische Diversität
-  oder Habitatdiversität? Falls ja, enthält der Text Angaben zu positiven, negativen oder neutralen Trends
-  für die genannten Ebenen und Arten bzw. Artengruppen? Sammle diese und weitere Informationen entsprechend dem
-  Schema. Biodiversitätstrends sind nur dann gültig, wenn alle Informationen bis auf die optionale
-  Untergruppe Rote Liste vorhanden sind.
-  Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, kann es sein, dass keine
-  vollständigen Trendaussagen vorhanden sind.
-
-  Der Text ist als Markdown formatiert.
-  Gib die Antworten auf Deutsch, auch wenn der Text auf Englisch ist.
-  Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, wähle nur aus den durch Semikolon getrennten
-  Antwortmöglichkeiten. Extrahiere nur Informationen, die du im Text sicher identifizieren und belegen kannst.
-  Lass Antwortfelder für fehlende Informationen leer und beachte die Kardinalität jedes Feldes.
-  Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen.
-
 system_message: |
-  {extraction_instructions}
+  {introduction}
+
+  {document_context}
+  {study_task} {habitat_question}
+  {trend_instructions}
+
+  {answer_rules}
 
   Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
   {evidence_instructions}

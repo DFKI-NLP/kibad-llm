@@ -40,8 +40,9 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
 
     habitat = "Agrar- und Offenland" if suffix.endswith("_AuO") else "Wald"
     assert prompt.count(f"Lebensraum '{habitat}'") == 2
-    question = f"um den Lebensraum '{habitat}'?" if suffix else "um den Lebensraum 'Wald' ?"
-    assert question in prompt
+    ending = f"um den Lebensraum '{habitat}'?" if suffix else "um den Lebensraum 'Wald' ?"
+    question = f"Geht es {ending}\n" if codex else f"Geht es\n{ending} "
+    assert question + cfg.extractor.prompt_template.trend_instructions in prompt
     assert ("Spezialist" in prompt) == (suffix not in ("", "_with_evidence"))
     assert ("ein Teil davon" in prompt) == ("chunking" in suffix)
     assert ("evidence_anchor" in prompt) == bool(suffix)
