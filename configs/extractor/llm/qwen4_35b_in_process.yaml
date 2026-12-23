@@ -1,0 +1,75 @@
+# Example configuration for running Qwen/Qwen4-35B-A3B-FP8 fully in-process via vLLM (Python API)
+#
+# HARDWARE: requires an 80GB GPU (e.g. A100-80GB / H100). According to https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B,
+# the GPU-resident FP8 weights take 39.7GB, which leaves too little room for the KV cache of long documents on a
+# single 48GB RTX A6000. The 20.5GB N-gram embedding table is offloaded to host RAM by default.
+#
+# VLLM VERSION: Qwen4 is newer than the vLLM version pinned in pyproject.toml (0.12.x). This config only
+# works after raising that pin (see docs/CONTRIBUTING-CODE.md on dependency changes). Until then, use the
+# externally served `qwen4_35b` config instead.
+#
+# The weights are stored locally at /ds/models/llms/Qwen4-35B-A3B-FP8 (downloaded with `hf download
+# --local-dir`). Set QWEN4_35B_PATH in your .env to use them; otherwise the HF id is used and vLLM
+# downloads the model into VLLM_DOWNLOAD_DIR.
+#
+# - No OpenAI-compatible HTTP server is required; inference runs inside the current Python process.
+# - Uses vllm.LLM.chat(...), which formats the prompt with the model's chat template.
+# - The implementation optionally enables JSON-schema guided decoding via vLLM Structured Outputs
+#   (StructuredOutputsParams(json=...) inside SamplingParams).
+#
+# Notes:
+# - `vllm_kwargs` are engine/init-time settings applied once when the vLLM engine is created.
+# - Remaining parameters are separated into different generation arguments:
+#   1) vllm.SamplingParams values (temperature, top_p, max_tokens, etc.)
+#   2) parameters for the llm.chat(...) call.
+# - Generation parameters can also be overridden via the extractor's request_parameters,
+#   see configs/extractor/request_parameters/default.yaml for examples.
+
+_target_: kibad_llm.llms.VllmInProcess
+
+# local path (preferred, see above) or HuggingFace model id
+model: ${oc.env:QWEN4_35B_PATH,Qwen/Qwen4-35B-A3B-FP8}
+
+# Initialization parameters for vLLM LLM engine.
+# See https://docs.vllm.ai/en/latest/api/vllm/entrypoints/llm/ for details.
+vllm_kwargs:
+  tensor_parallel_size: 1  # one 80GB GPU
+  # Supports up to 1M tokens natively (see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8).
+  # Use a lower value to save memory and improve performance.
+  max_model_len: 65536
+  # see https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
+  reasoning_parser: "qwen4"
+  trust_remote_code: true
+  # The model is multimodal; disable image/video inputs to save memory.
+  limit_mm_per_prompt:
+    image: 0
+    video: 0
+  gpu_memory_utilization: 0.95 # fraction of GPU memory reserved (impacts KV cache size)
+  download_dir: ${oc.env:VLLM_DOWNLOAD_DIR}
+  seed: ${seed}  # needs to be set starting with vllm 0.13.0
+
+
+# Generation parameters, can be either ...
+# 1) ... vllm.SamplingParams values ...
+# See https://docs.vllm.ai/en/latest/api/vllm/sampling_params/ for details.
+# Recommended settings for thinking mode, see https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+# (non-thinking mode: temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5)
+temperature: 1.0
+# With reasoning_effort "high", the reasoning trace and the final answer share this budget, so 8192 (as used for
+# other models) risks truncated JSON. 32768 still fits into max_model_len together with a chunk of
+# max_char_buffer=20000 characters plus prompt and schema.
+max_tokens: 32768
+top_p: 0.95
+top_k: 20
+# min_p: 0 <- 0.0 is default, so no need to set this
+# repetition_penalty: 1.0 <- 1.0 is default and recommended by the model card
+
+# 2) ... or direct parameters for the llm.chat(...) call (should be rarely needed).
+chat_template_kwargs:
+  # Supported: xhigh, high (model default), low, and a value that disables thinking: the model card says
+  # "off", the vLLM recipe says "none" (test which one the server accepts).
+  reasoning_effort: "high"
+
+# LlamaIndex-style request parameters (they get merged with the parameters above, but take lower precedence)
+# additional_kwargs:
+#   ...
