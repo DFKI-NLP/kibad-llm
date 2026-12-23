@@ -1,4 +1,4 @@
-"""Check that each Faktencheck core prompt adds only three questions to its general counterpart."""
+"""Check the study questions and schema instructions in the Faktencheck V1 prompts."""
 
 import json
 
@@ -8,6 +8,25 @@ import pytest
 from kibad_llm.llms.request import PreparedRequest
 from kibad_llm.schema.description import build_schema_description
 from tests.conftest import cfg_global
+
+INLINE_CHOICE_RULE = (
+    "Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, "
+    "wähle nur aus den durch Semikolon getrennten Antwortmöglichkeiten."
+)
+CODEX_CHOICE_RULE = (
+    "Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, "  # codespell:ignore feld
+    "verwende nur diese."
+)
+
+
+def test_faktencheck_answer_rules() -> None:
+    """Keep the inline and Codex rules identical apart from how choices are presented."""
+    inline = cfg_global(overrides=["extractor/prompt_template=faktencheck_v1_with_evidence"])
+    codex = cfg_global(overrides=["extractor/prompt_template=faktencheck_v1_with_evidence_codex"])
+    expected = inline.extractor.prompt_template.answer_rules.replace(
+        INLINE_CHOICE_RULE, CODEX_CHOICE_RULE
+    )
+    assert codex.extractor.prompt_template.answer_rules == expected
 
 
 @pytest.mark.parametrize(
@@ -25,7 +44,10 @@ from tests.conftest import cfg_global
 def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
     """Only the core prompts should ask the extra questions about the study."""
     document = "Studie über Wälder"
-    schema = {"type": "object", "properties": {"habitat": {"type": "string"}}}
+    schema = {
+        "type": "object",
+        "properties": {"habitat": {"type": "string", "enum": ["Wald", "Wiese"]}},
+    }
     codex = suffix.endswith("_codex")
 
     def render(name: str) -> PreparedRequest:
@@ -55,9 +77,13 @@ def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
     assert ("evidence_anchor" in system.content) == bool(suffix)
     assert ('"confidence"' in system.content) == ("confidence" in suffix)
     if codex:
+        assert system.content.count(CODEX_CHOICE_RULE) == 1
+        assert "Semikolon" not in system.content
         assert "input.md" in user.content and "schema.json" in system.content
         assert full.input_artifacts["input.md"] == document
         assert json.loads(full.input_artifacts["schema.json"]) == schema
     else:
+        assert system.content.count(INLINE_CHOICE_RULE) == 1
+        assert "Wald; Wiese" in system.content
         assert document in user.content
         assert build_schema_description(schema) in system.content
