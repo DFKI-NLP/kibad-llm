@@ -7,17 +7,19 @@ defaults:
   - trend_instructions: organism_trends
   - answer_rules: organism_trends
   - json_instructions: default
-  - evidence_instructions: v1
+  - evidence_instructions: v3
   - user_message: inline
 
 system_message: |
   {introduction}
 
   {document_context}
-  {study_task} {trend_instructions}
+  {study_task}
+  {trend_instructions}
 
   {answer_rules}
 
-  {json_instructions} {evidence_instructions}
+  {json_instructions}
+  {evidence_instructions}
 
   {schema_description}

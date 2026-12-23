@@ -6,16 +6,17 @@ defaults:
   - introduction: organism_trends_persona
   - document_context: organism_trends
   - study_task: organism_trends
-  - trend_instructions: organism_trends_codex
+  - trend_instructions: organism_trends
   - answer_rules: organism_trends_codex
-  - evidence_instructions: v1
+  - evidence_instructions: v3
   - user_message: codex
 
 system_message: |
   {introduction}
 
   {document_context}
-  {study_task} {trend_instructions}
+  {study_task}
+  {trend_instructions}
 
   {answer_rules}
 
