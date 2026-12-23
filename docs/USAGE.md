@@ -25,6 +25,8 @@
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
     - [Token usage in prediction results](#token-usage-in-prediction-results)
     - [Evaluation](#evaluation)
+        - [Faktencheck value classes](#faktencheck-value-classes)
+        - [Prediction usage](#prediction-usage)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
 
@@ -413,12 +415,10 @@ Metadata is retained even if response parsing, schema validation, or reasoning e
 
 ### Evaluation
 
-To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. Both still score open-class names such as `project`, `location.name` and `taxa.scientific_name`.
+To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both score the same information and exclude [free text](#faktencheck-value-classes) such as `conservation_area.description`. They differ in how they match compound entries.
 
-- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. For compound entries, all scored subfields must match together.
-- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) scores the same information as 35 independent fields and subfields. A correct ecosystem category earns credit even when the term is wrong.
-
-Both presets exclude `management_measure` and `impulse_measure` entirely. Only `description` identifies each measure, so scoring `success` alone could give full credit for outcomes assigned to the wrong measures. Both presets retain `conservation_area.name` and `conservation_area.success`.
+- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. All scored subfields must match within one entry. For example, `conservation_area.name` and `conservation_area.success` must match as a pair.
+- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) flattens compound entries and scores 35 fields and subfields independently. A correct `success` value earns credit even when the area name differs.
 
 ```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
@@ -439,6 +439,20 @@ See [configs/evaluate.yaml](/configs/evaluate.yaml) for further information and 
 Note: The `confusion_matrix` metric calculates the confusion matrix just for a single field, which needs to be specified (`metric.field=<field>`). To evaluate multiple fields at once, use multirun below.
 
 See [evaluation presets](/configs/experiment/evaluate) for other experiment setups and [metrics](/configs/metric) for the underlying metrics.
+
+#### Faktencheck value classes
+
+| Value class  | Meaning                             | Example field                   |
+| ------------ | ----------------------------------- | ------------------------------- |
+| Closed class | A value from a fixed vocabulary.    | `conservation_area.success`     |
+| Open class   | A name or label with no fixed list. | `conservation_area.name`        |
+| Free text    | Prose that allows paraphrasing.     | `conservation_area.description` |
+
+Both presets exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. They keep open-class names such as `project`, `location.name` and `taxa.scientific_name` because they identify entities.
+
+For example, `NSG Sonnenberg` and `Naturschutzgebiet Sonnenberg` can name the same area, but exact matching treats the abbreviation and the full name as different strings. If both entries report `ja` for `success`, only the flat preset gives credit for that value.
+
+Both presets exclude `management_measure` and `impulse_measure` entirely. Without `description`, the remaining `success` value cannot identify the measure. Scoring it alone could give full credit for outcomes assigned to the wrong measures.
 
 #### Prediction usage
 
