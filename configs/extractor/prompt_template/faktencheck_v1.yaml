@@ -1,8 +1,12 @@
 # Whole document and schema inline. No extra questions about core fields.
 
 defaults:
-  - default
-  - fragments/faktencheck@_here_
+  - introduction: default
+  - document_context: faktencheck
+  - study_task: faktencheck
+  - answer_rules: faktencheck
+  - json_instructions: default
+  - user_message: inline
 
 system_message: |
   {introduction}

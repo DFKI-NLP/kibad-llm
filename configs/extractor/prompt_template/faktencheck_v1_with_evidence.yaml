@@ -2,12 +2,13 @@
 # Asks for an exact quote supporting each extracted value.
 
 defaults:
-  - faktencheck_v1
-
-evidence_instructions: |-
-  Allerdings besteht jedes Feld aus einem
-  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
-  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
+  - introduction: default
+  - document_context: faktencheck
+  - study_task: faktencheck
+  - answer_rules: faktencheck
+  - json_instructions: default
+  - evidence_instructions: inline
+  - user_message: inline
 
 system_message: |
   {introduction}

@@ -1,3 +1,5 @@
+# @package extractor.prompt_template
+
 confidence_instructions: |-
   Gib für jeden extrahierten Wert an, wie sicher du bist, den korrekten Wert extrahiert zu haben.
   Berücksichtige dabei sowohl deine Interpretation des Quelltexts als auch die Wahl des Werts für

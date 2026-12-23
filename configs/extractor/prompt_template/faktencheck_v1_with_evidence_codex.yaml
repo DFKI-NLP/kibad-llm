@@ -2,12 +2,13 @@
 # Ecosystem specialist persona. Requests an exact quote per value.
 
 defaults:
-  - faktencheck_v1_with_evidence_and_persona
-
-evidence_instructions: |-
-  Beachte, das jedes Feld aus einem "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem
-  "evidence_anchor"-Unterfeld, in dem du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt,
-  besteht.
+  - introduction: faktencheck_persona
+  - document_context: faktencheck
+  - study_task: faktencheck
+  - answer_rules: faktencheck
+  - json_instructions: default
+  - evidence_instructions: faktencheck_codex
+  - user_message: codex
 
 system_message: |
   {introduction}
@@ -16,6 +17,3 @@ system_message: |
 
   {json_instructions} Lies das Schema aus der JSON-Datei `{schema_filename}`.
   {evidence_instructions}
-
-user_message: |
-  Lies das Markdown-Dokument aus der Datei `{document_filename}`.
