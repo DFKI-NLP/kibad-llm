@@ -5,7 +5,7 @@
 defaults:
   - introduction: organism_trends_persona
   - document_context: organism_trends
-  - study_task: organism_trends_evidence
+  - study_task: organism_trends
   - trend_instructions: organism_trends_codex
   - answer_rules: organism_trends_codex
   - evidence_instructions: organism_trends_codex

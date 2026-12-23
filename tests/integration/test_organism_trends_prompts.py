@@ -16,9 +16,9 @@ SCHEMA = {
     "type": "object",
     "properties": {"Trend": {"type": "string", "enum": ["Zunahme", "Abnahme"]}},
 }
-# Rendered with SCHEMA on main at 7a8ef74. Even whitespace changes affect reproducibility.
+# Rendered with SCHEMA at 7a8ef74, with the space before '?' removed from the base preset.
 INLINE_SYSTEM_SHA256 = {
-    "": "f80e70168c0daafe1a899ab07de35740d918399087654878a767b46a8e7eaf9a",
+    "": "503d32a410101ce08f7e140bfe60a46248745b491fa772b76795ce637e805148",
     "_with_evidence": "cfd76f582ff9144e31ea95000cfff3747b0307c7f11722c54eb3bef28c4f27e4",
     "_with_evidence_and_persona": "f75bdf94d95e8fb89f8e39fb0cfcb221a61d053027732c900a1feceb304dbda9",
     "_with_chunking": "23b03887bd3c67401b559d94780a298fb0aeec5a3c23f5d0851ecf7d1539aec0",
@@ -69,8 +69,7 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
     habitat = "Agrar- und Offenland" if suffix.endswith("_AuO") else "Wald"
     assert prompt.count(f"Lebensraum '{habitat}'") == 2
     assert f"Lebensraum '{habitat}'," in prompt
-    ending = f"'{habitat}'?" if suffix else "'Wald' ?"
-    assert f"Studie / des Berichts: Geht es\num den Lebensraum {ending} Welche Arten" in prompt
+    assert f"Studie / des Berichts: Geht es\num den Lebensraum '{habitat}'? Welche Arten" in prompt
     assert ("Spezialist" in prompt) == (suffix not in ("", "_with_evidence"))
     assert ("ein Teil davon" in prompt) == ("chunking" in suffix)
     assert ("evidence_anchor" in prompt) == bool(suffix)
