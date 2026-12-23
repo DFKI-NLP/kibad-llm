@@ -5,7 +5,7 @@ defaults:
   - introduction: faktencheck_persona
   - document_context: faktencheck
   - study_task: faktencheck
-  - answer_rules: faktencheck
+  - answer_rules: faktencheck_codex
   - json_instructions: default
   - evidence_instructions: faktencheck_codex
   - user_message: codex
