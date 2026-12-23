@@ -47,16 +47,16 @@ def _render(tmp_path, suffix: str) -> PreparedRequest:
 
 
 @pytest.mark.parametrize("suffix", CODEX_SUFFIXES)
-def test_organism_trends_answer_rules(suffix: str) -> None:
-    """Only the sentence explaining where to find allowed choices should differ."""
+def test_organism_trends_answer_and_evidence_instructions(suffix: str) -> None:
+    """Share evidence instructions and adapt only the answer rule about allowed choices."""
     inline = cfg_global(
         overrides=["extractor/prompt_template=organism_trends_v1_with_evidence_and_persona"]
-    )
-    codex = cfg_global(overrides=[f"extractor/prompt_template=organism_trends_v1{suffix}"])
-    expected = inline.extractor.prompt_template.answer_rules.replace(
-        INLINE_CHOICE_RULE, CODEX_CHOICE_RULE
-    )
-    assert codex.extractor.prompt_template.answer_rules == expected
+    ).extractor.prompt_template
+    codex = cfg_global(
+        overrides=[f"extractor/prompt_template=organism_trends_v1{suffix}"]
+    ).extractor.prompt_template
+    assert codex.answer_rules == inline.answer_rules.replace(INLINE_CHOICE_RULE, CODEX_CHOICE_RULE)
+    assert codex.evidence_instructions == inline.evidence_instructions
 
 
 @pytest.mark.parametrize("suffix", [*INLINE_SYSTEM_SHA256, *CODEX_SUFFIXES])
@@ -80,7 +80,7 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
         assert prompt.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in prompt
         assert "leere Liste" not in prompt
-        assert "`schema.json` zurück.\nTrage für jeden extrahierten Wert" in prompt
+        assert "`schema.json` zurück.\nAllerdings besteht" in prompt
         assert user.content == "Lies das Markdown-Dokument aus der Datei `input.md`.\n"
         assert request.input_artifacts == {
             "input.md": DOCUMENT,

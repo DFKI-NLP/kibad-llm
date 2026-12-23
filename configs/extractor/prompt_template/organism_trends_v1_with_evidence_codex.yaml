@@ -8,7 +8,7 @@ defaults:
   - study_task: organism_trends
   - trend_instructions: organism_trends_codex
   - answer_rules: organism_trends_codex
-  - evidence_instructions: organism_trends_codex
+  - evidence_instructions: inline
   - user_message: codex
 
 system_message: |
