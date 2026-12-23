@@ -13,7 +13,10 @@ INLINE_CHOICE_RULE = (
     "Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, "
     "wähle nur aus den durch Semikolon getrennten Antwortmöglichkeiten."
 )
-CODEX_CHOICE_RULE = "Wähle nur aus den im Schema erlaubten Werten."
+CODEX_CHOICE_RULE = (
+    "Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, "  # codespell:ignore feld
+    "verwende nur diese."
+)
 
 
 def test_faktencheck_answer_rules() -> None:
