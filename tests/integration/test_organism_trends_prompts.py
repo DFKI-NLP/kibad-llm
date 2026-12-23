@@ -25,6 +25,10 @@ INLINE_SYSTEM_SHA256 = {
     "_with_chunking_AuO": "9f725b629670ebd9ef2cf0299f1b1650c1bed81583e514645d129c85f62031c6",
     "_with_chunking_and_evidence": "ea15b918213805d16abba7ea220025c517ff088af1be6d2fb6281df7e9d6dae1",
 }
+INLINE_CHOICE_RULE = (
+    "Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, "
+    "wähle nur aus den durch Semikolon getrennten\nAntwortmöglichkeiten."
+)
 CODEX_CHOICE_RULE = (
     "Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, "  # codespell:ignore feld
     "verwende nur diese."
@@ -44,6 +48,19 @@ def _render(tmp_path, suffix: str, *overrides: str) -> PreparedRequest:
     cfg = cfg_global(out_dir=tmp_path, overrides=settings)
     backend = instantiate(cfg.extractor.llm, _convert_="all")
     return backend.prepare_request(cfg.extractor.prompt_template, document=DOCUMENT, schema=SCHEMA)
+
+
+@pytest.mark.parametrize("suffix", CODEX_SUFFIXES)
+def test_organism_trends_answer_rules(suffix: str) -> None:
+    """Only the sentence explaining where to find allowed choices should differ."""
+    inline = cfg_global(
+        overrides=["extractor/prompt_template=organism_trends_v1_with_evidence_and_persona"]
+    )
+    codex = cfg_global(overrides=[f"extractor/prompt_template=organism_trends_v1{suffix}"])
+    expected = inline.extractor.prompt_template.answer_rules.replace(
+        INLINE_CHOICE_RULE, CODEX_CHOICE_RULE
+    )
+    assert codex.extractor.prompt_template.answer_rules == expected
 
 
 @pytest.mark.parametrize("suffix", [*INLINE_SYSTEM_SHA256, *CODEX_SUFFIXES])
@@ -75,7 +92,7 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
             "schema.json": json.dumps(SCHEMA, ensure_ascii=False),
         }
     else:
-        assert "durch Semikolon getrennten" in prompt
+        assert prompt.count(INLINE_CHOICE_RULE) == 1
         assert "Zunahme; Abnahme" in prompt
         separator = ".\n\n" if suffix else ".\n"
         assert prompt.endswith(separator + build_schema_description(SCHEMA) + "\n")
