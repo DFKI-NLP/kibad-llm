@@ -31,7 +31,10 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
     cfg = cfg_global(out_dir=tmp_path, overrides=overrides)
     backend = instantiate(cfg.extractor.llm, _convert_="all")
     document = "Die Artenzahl nahm zu."
-    schema = {"type": "object", "properties": {"Trend": {"type": "string"}}}
+    schema = {
+        "type": "object",
+        "properties": {"Trend": {"type": "string", "enum": ["Zunahme", "Abnahme"]}},
+    }
     template = cfg.extractor.prompt_template
     request = backend.prepare_request(template, document=document, schema=schema)
     system, user = request.current_messages
@@ -51,6 +54,8 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
         suffix in ("_with_chunking_and_evidence", "_with_evidence_and_confidence_codex")
     )
     if codex:
+        assert prompt.count("Wähle nur aus den im Schema erlaubten Werten.") == 1
+        assert "Semikolon" not in prompt
         assert prompt.count("leere Liste") == 1
         assert "leere Liste" not in template.evidence_instructions
         assert "`schema.json`" in prompt
@@ -58,6 +63,8 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
         assert request.input_artifacts["input.md"] == document
         assert json.loads(request.input_artifacts["schema.json"]) == schema
     else:
+        assert "durch Semikolon getrennten" in prompt
+        assert "Zunahme; Abnahme" in prompt
         separator = ".\n\n" if suffix else ".\n"
         assert prompt.endswith(separator + build_schema_description(schema) + "\n")
         assert user.content.endswith(f"\n\n{document}\n")
