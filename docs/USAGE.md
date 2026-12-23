@@ -17,6 +17,7 @@
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
     - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
+        - [Prediction caches](#prediction-caches)
         - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
@@ -197,6 +198,14 @@ On compute nodes it is recommended to set a large value, like 200. It may be lar
 Use this to send more than one simultaneous request to vLLM.
 
 </details>
+
+#### Prediction caches
+
+Concurrent jobs can reuse the same cached Markdown. By default (`extraction_caching=false`), each run writes its intermediate predictions to a private directory under the Hugging Face datasets cache (`HF_DATASETS_CACHE`). The directory is removed after a successful JSONL export.
+
+If extraction or export fails, check the log for `Temporary extraction files`. The directory may contain completed Arrow shards, including the input Markdown. Remove it once you have recovered any needed results.
+
+Set `extraction_caching=true` to reuse extraction results across runs for debugging. This uses the shared datasets cache, so avoid running jobs that populate the same extraction cache entry concurrently.
 
 #### Text store
 

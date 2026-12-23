@@ -16,10 +16,13 @@ from datetime import datetime
 import logging
 import os
 from pathlib import Path
+import shutil
+from tempfile import mkdtemp
 import time
 from typing import Any
 
 from datasets import Dataset
+from datasets import config as datasets_config
 from datasets.fingerprint import Hasher
 import git
 import hydra
@@ -240,14 +243,24 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     extractor: Callable[[str, str], dict[str, Any]] = instantiate(cfg.extractor, _convert_="all")
     backend_metadata = get_backend_run_metadata(extractor)
 
+    # Dataset.map writes and reopens Arrow files even when cache reuse is disabled.
+    # Give each such run a private path for all its extraction workers.
+    extraction_caching = cfg.get("extraction_caching", False)
+    extraction_dir = None
+    if not extraction_caching:
+        cache_root = datasets_config.HF_DATASETS_CACHE.expanduser()
+        extraction_dir = Path(mkdtemp(prefix="kibad-extraction-", dir=cache_root))
+        logger.info(f"Temporary extraction files: {extraction_dir}")
+
     logger.info("Extract information from markdown ...")
     t_start_extraction = time.perf_counter()
     dataset = dataset.map(
         function=extractor,
         input_columns=["text", "file_name"],
-        load_from_cache_file=cfg.get("extraction_caching", False),
-        # prevent hashing based on the extractor code/content if caching is disabled
-        new_fingerprint="dummy" if not cfg.get("extraction_caching", False) else None,
+        load_from_cache_file=extraction_caching,
+        cache_file_name=str(extraction_dir / "predictions.arrow") if extraction_dir else None,
+        # Avoid hashing the extractor (which may contain an LLM) for uncached runs.
+        new_fingerprint=extraction_dir.name if extraction_dir else None,
         num_proc=cfg.extractor_num_proc,
     )
     t_delta_extraction = time.perf_counter() - t_start_extraction
@@ -263,6 +276,11 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     output_file = os.path.join(cfg.output_dir, formatted_time, cfg.output_file_name)
     logger.info(f"Writing results to {output_file} ...")
     dataset.to_json(output_file, force_ascii=False)
+    # Keep completed shards for recovery if merging or exporting predictions failed.
+    if extraction_dir is not None:
+        del dataset
+        shutil.rmtree(extraction_dir)
+
     result = {
         RESULT_FORMAT_VERSION_KEY: PREDICT_VERSION,
         "output_file": os.path.relpath(output_file, start=os.getcwd()),

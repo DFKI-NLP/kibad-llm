@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from datasets import Dataset
+from datasets import config as datasets_config
 import pytest
 
 from kibad_llm import predict as predict_module
@@ -109,3 +110,87 @@ def test_predict_writes_text_store(tmp_path, cfg_predict, monkeypatch, text_stor
 def test_predict_text_store_defaults_to_save_dir(cfg_predict):
     """The default text store lives in the (gitignored) save directory, next to `predictions/`."""
     assert cfg_predict.text_store_dir == f"{cfg_predict.paths.save_dir}/texts"
+
+
+@pytest.fixture
+def prediction_cache(tmp_path, cfg_predict, monkeypatch):
+    """Set up a disk-backed prediction run with its own datasets cache."""
+    monkeypatch.setattr(datasets_config, "HF_DATASETS_CACHE", tmp_path / "datasets")
+    (tmp_path / "paper.pdf").touch()
+    cfg_predict.pdf_directory = str(tmp_path)
+    cfg_predict.output_dir = str(tmp_path)
+    return datasets_config.HF_DATASETS_CACHE
+
+
+def test_predict_isolates_overlapping_extractions(cfg_predict, prediction_cache, monkeypatch):
+    """Run B finishes after A writes its Arrow file but before A reopens it."""
+    cfg_predict.extractor_num_proc = 1
+    from_file = Dataset.from_file
+    results = []
+
+    def reopen_after_b(filename, **kwargs):
+        """Let B publish its predictions while A is waiting to read its own."""
+        monkeypatch.setattr(Dataset, "from_file", from_file)
+        results.append(predict_module.predict(cfg_predict))
+        return from_file(filename, **kwargs)
+
+    def extract_a(text, file_name):
+        """Intercept the next Arrow read only after Markdown conversion."""
+        monkeypatch.setattr(Dataset, "from_file", reopen_after_b)
+        return {"prediction": "A"}
+
+    def reader(file_name, base_path):
+        """Both runs should use the first conversion."""
+        (base_path / "converted").touch(exist_ok=False)
+        return "shared Markdown"
+
+    monkeypatch.setattr(
+        predict_module,
+        "instantiate",
+        Mock(side_effect=[reader, extract_a, reader, lambda text, file_name: {"prediction": "B"}]),
+    )
+    results.append(predict_module.predict(cfg_predict))
+
+    rows = [json.loads(Path(result["output_file_absolute"]).read_text()) for result in results]
+    assert [row["prediction"] for row in rows] == ["B", "A"]
+    assert not list(prediction_cache.glob("kibad-extraction-*"))
+
+
+def test_predict_reuses_extraction_when_enabled(cfg_predict, prediction_cache, monkeypatch):
+    """Opting into extraction caching reuses the result on a second run."""
+    cfg_predict.extraction_caching = True
+
+    def extract(text, file_name):
+        """Fail if the same input is extracted twice."""
+        (prediction_cache / "extracted").touch(exist_ok=False)
+        return {"prediction": text}
+
+    def reader(file_name, base_path):
+        """Return a fixed input for both runs."""
+        return "shared Markdown"
+
+    monkeypatch.setattr(
+        predict_module, "instantiate", Mock(side_effect=[reader, extract, reader, extract])
+    )
+    first = predict_module.predict(cfg_predict)
+    second = predict_module.predict(cfg_predict)
+    assert (
+        Path(first["output_file_absolute"]).read_bytes()
+        == Path(second["output_file_absolute"]).read_bytes()
+    )
+
+
+def test_predict_keeps_arrow_on_export_failure(cfg_predict, prediction_cache, monkeypatch):
+    """A failed JSONL export leaves the completed extraction available for recovery."""
+    monkeypatch.setattr(
+        predict_module,
+        "instantiate",
+        Mock(side_effect=[lambda file_name, base_path: "text", lambda text, name: {"value": 42}]),
+    )
+    monkeypatch.setattr(Dataset, "to_json", Mock(side_effect=OSError("export failed")))
+
+    with pytest.raises(OSError, match="export failed"):
+        predict_module.predict(cfg_predict)
+
+    (arrow_file,) = prediction_cache.glob("kibad-extraction-*/*.arrow")
+    assert Dataset.from_file(str(arrow_file))[0]["value"] == 42
