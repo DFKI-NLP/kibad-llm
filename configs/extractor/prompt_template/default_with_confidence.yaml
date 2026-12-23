@@ -1,7 +1,7 @@
 # Default extraction prompt with a rubric for use with confidence scoring.
 defaults:
   - default
-  - confidence_instructions: default
+  - confidence_instructions: per_value_scale_1_to_5
 
 system_message: |
   Du extrahierst Informationen aus einem Markdown-Dokument.

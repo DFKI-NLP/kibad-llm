@@ -3,5 +3,5 @@
 
 defaults:
   - faktencheck_v1_with_evidence
-  - override introduction: faktencheck_persona
-  - override document_context: faktencheck_chunk
+  - override introduction: ecosystem_research_specialist
+  - override document_context: biodiversity_study_or_excerpt

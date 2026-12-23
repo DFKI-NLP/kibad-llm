@@ -10,7 +10,7 @@ def test_study_task_override() -> None:
     selected = cfg_global(
         overrides=[
             "extractor/prompt_template=faktencheck_v1_with_chunking",
-            "extractor/prompt_template/study_task=faktencheck_core",
+            "extractor/prompt_template/study_task=identify_habitats_taxa_and_biodiversity_levels",
         ]
     )
     core = cfg_global(overrides=["extractor/prompt_template=faktencheck_core_v1_with_chunking"])
@@ -19,11 +19,11 @@ def test_study_task_override() -> None:
 
 @pytest.mark.parametrize("family", ["faktencheck_v1", "faktencheck_core_v1", "organism_trends_v1"])
 def test_introduction_override(family: str) -> None:
-    """Selecting the default introduction should remove only the specialist persona."""
+    """Selecting the plain introduction should remove only the specialist persona."""
     selected = cfg_global(
         overrides=[
             f"extractor/prompt_template={family}_with_evidence_and_persona",
-            "extractor/prompt_template/introduction=default",
+            "extractor/prompt_template/introduction=read_full_text",
         ]
     )
     plain = cfg_global(overrides=[f"extractor/prompt_template={family}_with_evidence"])
@@ -33,9 +33,9 @@ def test_introduction_override(family: str) -> None:
 @pytest.mark.parametrize(
     ("family", "context"),
     [
-        ("faktencheck_v1", "faktencheck_chunk"),
-        ("faktencheck_core_v1", "faktencheck_chunk"),
-        ("organism_trends_v1", "organism_trends_chunk"),
+        ("faktencheck_v1", "biodiversity_study_or_excerpt"),
+        ("faktencheck_core_v1", "biodiversity_study_or_excerpt"),
+        ("organism_trends_v1", "forest_biodiversity_study_or_excerpt"),
     ],
 )
 def test_chunking_context_override(family: str, context: str) -> None:
@@ -55,8 +55,9 @@ def test_habitat_overrides() -> None:
     selected = cfg_global(
         overrides=[
             "extractor/prompt_template=organism_trends_v1_with_chunking",
-            "extractor/prompt_template/document_context=organism_trends_chunk_auo",
-            "extractor/prompt_template/study_task=organism_trends_auo",
+            "extractor/prompt_template/document_context="
+            "farmland_and_open_land_biodiversity_study_or_excerpt",
+            "extractor/prompt_template/study_task=check_farmland_and_open_land_habitat",
         ]
     )
     auo = cfg_global(overrides=["extractor/prompt_template=organism_trends_v1_with_chunking_AuO"])

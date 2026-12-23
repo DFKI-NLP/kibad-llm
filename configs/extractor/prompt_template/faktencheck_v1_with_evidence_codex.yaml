@@ -2,13 +2,13 @@
 # Ecosystem specialist persona. Requests an exact quote per value.
 
 defaults:
-  - introduction: faktencheck_persona
-  - document_context: faktencheck
-  - study_task: faktencheck
-  - answer_rules: faktencheck_codex
-  - json_instructions: default
-  - evidence_instructions: v2
-  - user_message: codex
+  - introduction: ecosystem_research_specialist
+  - document_context: biodiversity_study
+  - study_task: extract_biodiversity_findings
+  - answer_rules: schema_defined_choices_with_review_guidance
+  - json_instructions: return_only_schema_compliant_json
+  - evidence_instructions: exact_quote_beachte
+  - user_message: read_document_from_file
 
 system_message: |
   {introduction}

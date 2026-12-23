@@ -2,4 +2,4 @@
 
 defaults:
   - organism_trends_v1_with_evidence
-  - override introduction: organism_trends_persona
+  - override introduction: biodiversity_trends_specialist
