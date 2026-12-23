@@ -6,7 +6,6 @@ defaults:
   - introduction: organism_trends_codex
   - document_context: organism_trends_codex
   - study_task: organism_trends_codex
-  - habitat_question: organism_trends_codex
   - trend_instructions: organism_trends_codex
   - answer_rules: organism_trends_codex
   - evidence_instructions: organism_trends_codex
@@ -16,7 +15,7 @@ system_message: |
   {introduction}
 
   {document_context}
-  {study_task} {habitat_question}
+  {study_task}
   {trend_instructions}
 
   {answer_rules}

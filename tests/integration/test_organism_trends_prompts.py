@@ -32,17 +32,18 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
     backend = instantiate(cfg.extractor.llm, _convert_="all")
     document = "Die Artenzahl nahm zu."
     schema = {"type": "object", "properties": {"Trend": {"type": "string"}}}
-    request = backend.prepare_request(
-        cfg.extractor.prompt_template, document=document, schema=schema
-    )
+    template = cfg.extractor.prompt_template
+    request = backend.prepare_request(template, document=document, schema=schema)
     system, user = request.current_messages
     prompt = system.content
 
     habitat = "Agrar- und Offenland" if suffix.endswith("_AuO") else "Wald"
     assert prompt.count(f"Lebensraum '{habitat}'") == 2
     ending = f"um den Lebensraum '{habitat}'?" if suffix else "um den Lebensraum 'Wald' ?"
-    question = f"Geht es {ending}\n" if codex else f"Geht es\n{ending} "
-    assert question + cfg.extractor.prompt_template.trend_instructions in prompt
+    task_end = f"Berichts. Geht es {ending}" if codex else f"Berichts: Geht es\n{ending}"
+    assert template.study_task.endswith(task_end)
+    separator = "\n" if codex else " "
+    assert template.study_task + separator + template.trend_instructions in prompt
     assert ("Spezialist" in prompt) == (suffix not in ("", "_with_evidence"))
     assert ("ein Teil davon" in prompt) == ("chunking" in suffix)
     assert ("evidence_anchor" in prompt) == bool(suffix)
@@ -51,7 +52,7 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
     )
     if codex:
         assert prompt.count("leere Liste") == 1
-        assert "leere Liste" not in cfg.extractor.prompt_template.evidence_instructions
+        assert "leere Liste" not in template.evidence_instructions
         assert "`schema.json`" in prompt
         assert user.content == "Lies das Markdown-Dokument aus der Datei `input.md`.\n"
         assert request.input_artifacts["input.md"] == document

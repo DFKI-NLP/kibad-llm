@@ -8,7 +8,7 @@ system_message: |
   {introduction}
 
   {document_context}
-  {study_task} {habitat_question}
+  {study_task}
   {trend_instructions}
 
   {answer_rules}

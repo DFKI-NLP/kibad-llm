@@ -3,4 +3,4 @@
 defaults:
   - organism_trends_v1_with_chunking
   - override document_context: organism_trends_chunk_auo
-  - override habitat_question: organism_trends_auo
+  - override study_task: organism_trends_auo

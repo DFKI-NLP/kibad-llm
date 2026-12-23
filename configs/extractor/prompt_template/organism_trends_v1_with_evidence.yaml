@@ -3,8 +3,7 @@
 defaults:
   - introduction: default
   - document_context: organism_trends
-  - study_task: organism_trends
-  - habitat_question: organism_trends_evidence
+  - study_task: organism_trends_evidence
   - trend_instructions: organism_trends
   - answer_rules: organism_trends
   - json_instructions: default
@@ -15,7 +14,7 @@ system_message: |
   {introduction}
 
   {document_context}
-  {study_task} {habitat_question} {trend_instructions}
+  {study_task} {trend_instructions}
 
   {answer_rules}
 

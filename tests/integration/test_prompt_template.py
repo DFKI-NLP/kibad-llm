@@ -51,12 +51,12 @@ def test_chunking_context_override(family: str, context: str) -> None:
 
 
 def test_habitat_overrides() -> None:
-    """Changing the context and habitat question should reproduce the open-land preset."""
+    """Changing the document context and study task should reproduce the open-land preset."""
     selected = cfg_global(
         overrides=[
             "extractor/prompt_template=organism_trends_v1_with_chunking",
             "extractor/prompt_template/document_context=organism_trends_chunk_auo",
-            "extractor/prompt_template/habitat_question=organism_trends_auo",
+            "extractor/prompt_template/study_task=organism_trends_auo",
         ]
     )
     auo = cfg_global(overrides=["extractor/prompt_template=organism_trends_v1_with_chunking_AuO"])
