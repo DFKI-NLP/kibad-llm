@@ -17,7 +17,7 @@
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
     - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
-        - [Prediction caches](#prediction-caches)
+        - [Prediction output](#prediction-output)
         - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
@@ -195,17 +195,17 @@ This is important for execution on personal machines or Pegasus login nodes!<br>
 On compute nodes it is recommended to set a large value, like 200. It may be larger than the number of available CPU cores or documents to process.
 
 **`extractor_num_proc: <integer greater 0>`:**<br>
-Use this to send more than one simultaneous request to vLLM.
+Set the maximum number of worker processes for concurrent requests to a model server. Use `null` (the default) or `1` for serial extraction, including when running vLLM in process.
 
 </details>
 
-#### Prediction caches
+#### Prediction output
 
-Concurrent jobs can reuse the same cached Markdown. By default (`extraction_caching=false`), each run writes its intermediate predictions to a private directory under the Hugging Face datasets cache (`HF_DATASETS_CACHE`). The directory is removed after a successful JSONL export.
+Runs can share cached Markdown. Each run extracts fresh predictions for every selected PDF. Remove the obsolete `extraction_caching` override from existing commands and configs.
 
-If extraction or export fails, check the log for `Temporary extraction files`. The directory may contain completed Arrow shards, including the input Markdown. Remove it once you have recovered any needed results.
+The run writes one JSON record per PDF in sorted filename order, including when workers finish out of order. It publishes `<output_dir>/<timestamp>/<output_file_name>` only after checking that every selected PDF has exactly one record. Set `output_file_name=predictions.jsonl.gz` for gzip compression.
 
-Set `extraction_caching=true` to reuse extraction results across runs for debugging. This uses the shared datasets cache, so avoid running jobs that populate the same extraction cache entry concurrently.
+If the run stops early, look for `<output_file_name>.partial` in the same directory. It contains plain UTF-8 JSONL even when compression was requested. You can recover complete lines from it. A new run starts from the first PDF.
 
 #### Text store
 

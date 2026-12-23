@@ -139,7 +139,7 @@ class Codex(LLM):
 
     @cached_property
     def run_metadata(self) -> dict[str, str]:
-        """Cache the CLI version on the backend so it also enters the extraction cache key."""
+        """Record the CLI version once per prediction run."""
         try:
             with TemporaryDirectory(prefix="codex-version-") as home:
                 result = subprocess.run(  # nosec B603

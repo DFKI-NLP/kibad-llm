@@ -11,18 +11,20 @@ Functions:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Generator
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import closing
 from datetime import datetime
+from itertools import islice
+import json
 import logging
 import os
 from pathlib import Path
-import shutil
-from tempfile import mkdtemp
 import time
 from typing import Any
 
 from datasets import Dataset
-from datasets import config as datasets_config
 from datasets.fingerprint import Hasher
 import git
 import hydra
@@ -31,8 +33,10 @@ from hydra.utils import instantiate
 from llama_index.core import set_global_handler
 from omegaconf import DictConfig, OmegaConf
 from omegaconf.errors import OmegaConfBaseException
+from tqdm import tqdm
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
+from kibad_llm.dataset.compression import publish_jsonl
 from kibad_llm.preprocessing import PREPROCESSING_VERSION
 from kibad_llm.text_store import compute_text_hash, write_texts
 from kibad_llm.utils.datasets import wrap_map_func
@@ -161,14 +165,66 @@ def convert_pdfs_to_markdown(
     )
 
 
+_Extractor = Callable[[str, str], dict[str, Any]]
+_worker_extractor: _Extractor | None = None
+
+
+def _init_worker(extractor: _Extractor) -> None:
+    """Give each process its own extractor so tasks only need to send the document."""
+    global _worker_extractor
+    _worker_extractor = extractor
+
+
+def _extract_in_worker(text: str, file_name: str) -> dict[str, Any]:
+    """Run the extractor initialized in this worker process."""
+    if _worker_extractor is None:
+        raise RuntimeError("Extraction worker has not been initialized")
+    return _worker_extractor(text, file_name)
+
+
+def _extract_documents(
+    dataset: Dataset, extractor: _Extractor, num_proc: int | None
+) -> Generator[tuple[dict[str, str], dict[str, Any]]]:
+    """Yield each document and its extraction result in input order.
+
+    Args:
+        dataset: Preprocessed documents with `text` and `file_name` columns.
+        extractor: Callable that extracts information from one document.
+        num_proc: Maximum worker count. Use the calling process for one worker or document.
+
+    Yields:
+        The input document and its JSON-serializable prediction.
+    """
+    if num_proc is not None and num_proc < 1:
+        raise ValueError("extractor_num_proc must be positive or null")
+    if num_proc is None or num_proc == 1 or len(dataset) <= 1:
+        for document in dataset:
+            yield document, extractor(document["text"], document["file_name"])
+        return
+
+    workers = min(num_proc, len(dataset))
+    with ProcessPoolExecutor(
+        max_workers=workers, initializer=_init_worker, initargs=(extractor,)
+    ) as pool:
+        tasks = (
+            (doc, pool.submit(_extract_in_worker, doc["text"], doc["file_name"]))
+            for doc in dataset
+        )
+        # Limit the Markdown and results held in memory even if an early document is slow.
+        pending = deque(islice(tasks, 2 * workers))
+        while pending:
+            document, future = pending.popleft()
+            yield document, future.result()
+            pending.extend(islice(tasks, 1))
+
+
 def predict(cfg: DictConfig) -> dict[str, Any]:
     """Run classification-based information extraction on PDF files.
 
     Reads all PDF files from cfg.pdf_directory, converts them to markdown,
     extracts structured information using an LLM model and a prompt template,
-    and writes the results to cfg.output_file in JSON lines format. Caches
-    intermediate results by using map from the datasets library. If
-    cfg.text_store_dir is set, the markdown texts are also saved there by their
+    and writes the results as JSON lines. Only PDF conversion uses the datasets cache.
+    If cfg.text_store_dir is set, the markdown texts are also saved there by their
     hash (see `kibad_llm.text_store`).
 
     Args:
@@ -211,6 +267,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
             f"fast_dev_run is set: only processing the first PDF file ({dataset[0]['file_name']}) but show extended logging ..."
         )
         dataset = dataset.take(1)
+        file_names = file_names[:1]
         set_global_handler("simple")
 
     logger.info("Converting PDF to markdown ...")
@@ -238,48 +295,38 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
-    # The extractor gets the text and file_name as input
-    # and should return a json serializable dictionary with the extracted information.
-    extractor: Callable[[str, str], dict[str, Any]] = instantiate(cfg.extractor, _convert_="all")
+    extractor: _Extractor = instantiate(cfg.extractor, _convert_="all")
     backend_metadata = get_backend_run_metadata(extractor)
 
-    # Dataset.map writes and reopens Arrow files even when cache reuse is disabled.
-    # Give each such run a private path for all its extraction workers.
-    extraction_caching = cfg.get("extraction_caching", False)
-    extraction_dir = None
-    if not extraction_caching:
-        cache_root = datasets_config.HF_DATASETS_CACHE.expanduser()
-        extraction_dir = Path(mkdtemp(prefix="kibad-extraction-", dir=cache_root))
-        logger.info(f"Temporary extraction files: {extraction_dir}")
-
-    logger.info("Extract information from markdown ...")
+    output_dir = Path(cfg.output_dir) / formatted_time
+    output_file = output_dir / cfg.output_file_name
+    if output_file.parent != output_dir:
+        raise ValueError("output_file_name must be a file name within the run directory")
+    output_dir.mkdir(parents=True)
+    partial = output_dir / f"{output_file.name}.partial"
+    store_text = cfg.get("store_text_in_predictions", True)
+    logger.info(f"Writing predictions to {partial} ...")
     t_start_extraction = time.perf_counter()
-    dataset = dataset.map(
-        function=extractor,
-        input_columns=["text", "file_name"],
-        load_from_cache_file=extraction_caching,
-        cache_file_name=str(extraction_dir / "predictions.arrow") if extraction_dir else None,
-        # Avoid hashing the extractor (which may contain an LLM) for uncached runs.
-        new_fingerprint=extraction_dir.name if extraction_dir else None,
-        num_proc=cfg.extractor_num_proc,
-    )
+    predictions = _extract_documents(dataset, extractor, cfg.extractor_num_proc)
+    with closing(predictions), partial.open("x", encoding="utf-8") as stream:
+        # The sorted PDF names are unique. Check both identity and count before publishing.
+        rows = zip(file_names, text_hashes, predictions, strict=True)
+        for expected, text_hash, (doc, prediction) in tqdm(rows, total=len(file_names)):
+            row = {"file_name": doc["file_name"], **prediction, "text_hash": text_hash}
+            if row["file_name"] != expected:
+                raise ValueError(f"Expected prediction for {expected}, got {row['file_name']}")
+            if store_text:
+                row["text"] = doc["text"]
+            else:
+                row.pop("text", None)
+            stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
+            stream.flush()
     t_delta_extraction = time.perf_counter() - t_start_extraction
 
-    # delete the extractor (may free up GPU memory if the extractor contains a vllm in-process LLM)
+    # Release any in-process model before compressing the output.
     del extractor
-
-    dataset = dataset.add_column("text_hash", text_hashes)
-    if not cfg.get("store_text_in_predictions", True):
-        dataset = dataset.remove_columns("text")
-
-    # use output dir with timestamp to avoid overwriting previous results
-    output_file = os.path.join(cfg.output_dir, formatted_time, cfg.output_file_name)
-    logger.info(f"Writing results to {output_file} ...")
-    dataset.to_json(output_file, force_ascii=False)
-    # Keep completed shards for recovery if merging or exporting predictions failed.
-    if extraction_dir is not None:
-        del dataset
-        shutil.rmtree(extraction_dir)
+    publish_jsonl(partial, output_file)
+    logger.info(f"Wrote predictions to {output_file}")
 
     result = {
         RESULT_FORMAT_VERSION_KEY: PREDICT_VERSION,

@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from functools import partial
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -13,6 +14,8 @@ import pytest
 
 from kibad_llm import predict as predict_module
 from kibad_llm import preprocessing
+from kibad_llm.dataset.compression import open_text
+from kibad_llm.extractors.base import SingleExtractionResult
 from kibad_llm.predict import convert_pdfs_to_markdown
 from kibad_llm.preprocessing import read_pdf_as_markdown_via_pymupdf4llm
 from tests.unit.test_preprocessing import _write_pdf_without_unicode_mapping
@@ -60,7 +63,7 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
         Mock(
             side_effect=[
                 lambda _file_name, base_path: markdown,
-                lambda text, _file_name: {"characters": len(text)},
+                lambda text, _file_name: {"text": "extractor output", "characters": len(text)},
             ]
         ),
     )
@@ -122,27 +125,30 @@ def prediction_cache(tmp_path, cfg_predict, monkeypatch):
     return datasets_config.HF_DATASETS_CACHE
 
 
-def test_predict_isolates_overlapping_extractions(cfg_predict, prediction_cache, monkeypatch):
-    """Run B finishes after A writes its Arrow file but before A reopens it."""
-    cfg_predict.extractor_num_proc = 1
-    from_file = Dataset.from_file
+def test_predict_isolates_overlapping_extractions(
+    tmp_path, cfg_predict, prediction_cache, monkeypatch
+):
+    """Two overlapping runs share the Markdown cache and write independent predictions."""
+    (tmp_path / "second.pdf").touch()
     results = []
 
-    def reopen_after_b(filename, **kwargs):
-        """Let B publish its predictions while A is waiting to read its own."""
-        monkeypatch.setattr(Dataset, "from_file", from_file)
-        results.append(predict_module.predict(cfg_predict))
-        return from_file(filename, **kwargs)
+    def reader(file_name, base_path):
+        """Fail on a second conversion."""
+        (base_path / f"{file_name}.converted").touch(exist_ok=False)
+        return "shared Markdown"
 
     def extract_a(text, file_name):
-        """Intercept the next Arrow read only after Markdown conversion."""
-        monkeypatch.setattr(Dataset, "from_file", reopen_after_b)
+        """Finish run B between run A's first and second writes."""
+        if file_name == "second.pdf":
+            (partial,) = tmp_path.glob("*/predictions.jsonl.partial")
+            first = partial.read_bytes()
+            assert json.loads(first)["prediction"] == "A"
+            cached = set(prediction_cache.rglob("*.arrow"))
+            assert cached
+            results.append(predict_module.predict(cfg_predict))
+            assert set(prediction_cache.rglob("*.arrow")) == cached
+            assert partial.read_bytes() == first
         return {"prediction": "A"}
-
-    def reader(file_name, base_path):
-        """Both runs should use the first conversion."""
-        (base_path / "converted").touch(exist_ok=False)
-        return "shared Markdown"
 
     monkeypatch.setattr(
         predict_module,
@@ -151,46 +157,116 @@ def test_predict_isolates_overlapping_extractions(cfg_predict, prediction_cache,
     )
     results.append(predict_module.predict(cfg_predict))
 
-    rows = [json.loads(Path(result["output_file_absolute"]).read_text()) for result in results]
-    assert [row["prediction"] for row in rows] == ["B", "A"]
-    assert not list(prediction_cache.glob("kibad-extraction-*"))
+    for result, expected in zip(results, ["B", "A"], strict=True):
+        lines = Path(result["output_file_absolute"]).read_text().splitlines()
+        assert [json.loads(line)["prediction"] for line in lines] == [expected, expected]
 
 
-def test_predict_reuses_extraction_when_enabled(cfg_predict, prediction_cache, monkeypatch):
-    """Opting into extraction caching reuses the result on a second run."""
-    cfg_predict.extraction_caching = True
+def _extract_once(text, file_name, *, calls):
+    """Record each call exclusively and return results with different nested value types."""
+    with (calls / file_name).open("x") as marker:
+        marker.write(str(os.getpid()))
+    populated = file_name.startswith("z")
+    return SingleExtractionResult(
+        character_start=0,
+        character_end=len(text),
+        structured={
+            "species": [{"name": "Buche" if populated else None}],
+            "sites": ["Köln"] if populated else [],
+        },
+        errors=["Missing evidence"] if populated else [],
+        backend_metadata={"usage": {"tokens": 7}} if populated else None,
+    )
+
+
+def test_predict_mixed_results(tmp_path, cfg_predict, prediction_cache, monkeypatch):
+    """Serial and parallel runs preserve the same mixed records in input order."""
+    cfg_predict.output_file_name = "predictions.jsonl.gz"
+    # The first half contains only nulls and empty lists in the fields populated in the second.
+    names = ["a.pdf", "b.pdf", "paper.pdf", "z1.pdf", "z2.pdf", "z3.pdf"]
+    for name in reversed(names):
+        (tmp_path / name).touch()
+
+    def run(num_proc):
+        """Return the ordered rows after checking that every file was extracted once."""
+        cfg_predict.extractor_num_proc = num_proc
+        calls = tmp_path / f"calls-{num_proc}"
+        calls.mkdir()
+        monkeypatch.setattr(
+            predict_module,
+            "instantiate",
+            Mock(
+                side_effect=[
+                    lambda name, base_path: f"# {name}",
+                    partial(_extract_once, calls=calls),
+                ]
+            ),
+        )
+        result = predict_module.predict(cfg_predict)
+        output = Path(result["output_file_absolute"])
+        assert list(output.parent.iterdir()) == [output]
+        with open_text(output) as stream:
+            rows = [json.loads(line) for line in stream]
+        assert [row["file_name"] for row in rows] == names
+        pids = {int((calls / name).read_text()) for name in names}
+        if num_proc == 1:
+            assert pids == {os.getpid()}
+        else:
+            assert os.getpid() not in pids
+        return rows
+
+    rows = run(1)
+    assert run(2) == rows
+    for row in rows[:3]:
+        assert row["structured"] == {"species": [{"name": None}], "sites": []}
+        assert row["errors"] == []
+        assert row["backend_metadata"] is None
+    for row in rows[3:]:
+        assert row["structured"] == {"species": [{"name": "Buche"}], "sites": ["Köln"]}
+        assert row["errors"] == ["Missing evidence"]
+        assert row["backend_metadata"] == {"usage": {"tokens": 7}}
+
+
+def test_predict_keeps_completed_rows_on_failure(
+    tmp_path, cfg_predict, prediction_cache, monkeypatch
+):
+    """The partial file is readable during inference and survives an unexpected failure."""
+    (tmp_path / "second.pdf").touch()
+    cfg_predict.output_file_name = "predictions.jsonl.gz"
 
     def extract(text, file_name):
-        """Fail if the same input is extracted twice."""
-        (prediction_cache / "extracted").touch(exist_ok=False)
-        return {"prediction": text}
-
-    def reader(file_name, base_path):
-        """Return a fixed input for both runs."""
-        return "shared Markdown"
+        """Check the first result is already flushed before the next request."""
+        if file_name == "second.pdf":
+            (partial,) = tmp_path.glob("*/predictions.jsonl.gz.partial")
+            assert json.loads(partial.read_text())["value"] == 42
+            raise RuntimeError("extraction failed")
+        return {"value": 42}
 
     monkeypatch.setattr(
-        predict_module, "instantiate", Mock(side_effect=[reader, extract, reader, extract])
-    )
-    first = predict_module.predict(cfg_predict)
-    second = predict_module.predict(cfg_predict)
-    assert (
-        Path(first["output_file_absolute"]).read_bytes()
-        == Path(second["output_file_absolute"]).read_bytes()
+        predict_module, "instantiate", Mock(side_effect=[lambda name, base_path: "text", extract])
     )
 
+    with pytest.raises(RuntimeError, match="extraction failed"):
+        predict_module.predict(cfg_predict)
 
-def test_predict_keeps_arrow_on_export_failure(cfg_predict, prediction_cache, monkeypatch):
-    """A failed JSONL export leaves the completed extraction available for recovery."""
+    (partial,) = tmp_path.glob("*/predictions.jsonl.gz.partial")
+    assert json.loads(partial.read_text())["file_name"] == "paper.pdf"
+    assert not list(tmp_path.glob("*/predictions.jsonl.gz"))
+
+
+def test_predict_rejects_duplicate_document(tmp_path, cfg_predict, prediction_cache, monkeypatch):
+    """Never publish a file containing two predictions for the first document."""
+    (tmp_path / "second.pdf").touch()
     monkeypatch.setattr(
         predict_module,
         "instantiate",
-        Mock(side_effect=[lambda file_name, base_path: "text", lambda text, name: {"value": 42}]),
+        Mock(
+            side_effect=[
+                lambda name, base_path: "text",
+                lambda text, name: {"file_name": "paper.pdf"},
+            ]
+        ),
     )
-    monkeypatch.setattr(Dataset, "to_json", Mock(side_effect=OSError("export failed")))
-
-    with pytest.raises(OSError, match="export failed"):
+    with pytest.raises(ValueError, match="Expected prediction for second.pdf, got paper.pdf"):
         predict_module.predict(cfg_predict)
-
-    (arrow_file,) = prediction_cache.glob("kibad-extraction-*/*.arrow")
-    assert Dataset.from_file(str(arrow_file))[0]["value"] == 42
+    assert not list(tmp_path.glob("*/predictions.jsonl"))

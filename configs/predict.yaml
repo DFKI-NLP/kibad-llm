@@ -6,7 +6,7 @@
 # Uses:
 # - pymupdf4llm for PDF text extraction,
 # - LlamaIndex to interact with a local LLM model to classify and extract structured data, and
-# - datasets for pipeline management and caching.
+# - datasets to cache PDF conversion.
 #
 # Usage:
 #   python -m kibad_llm.predict pdf_directory=path/to/pdf/files
@@ -18,7 +18,7 @@ defaults:
   - hydra: default
   # The PDF reader gets the PDF path as positional argument and needs to return a string with the extracted text.
   - pdf_reader: pymupdf4llm
-  # The extractor gets the 'text' and 'text_id' as positional parameters
+  # The extractor gets the 'text' and 'file_name' as positional parameters
   # and needs to return a dictionary with the extracted data.
   - extractor: simple
   # Experiment configs allow to define specific inference setups. This is useful for complex setups to simplify
@@ -40,15 +40,11 @@ seed: 1337
 pdf_directory: ???
 # path to the directory where the JSONL file with the predictions will be saved
 output_dir: ${paths.prediction_save_dir}
-# Name of the output JSONL file containing the predictions. To enable compression,
-# set e.g. to "predictions.jsonl.gz" (handled automatically by pandas, see "compression"
-# parameter in https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_json.html).
+# Name of the output file within the run directory. Use "predictions.jsonl.gz" for gzip.
 output_file_name: "predictions.jsonl"
 
 # enable to process only a subset of the data, useful for debugging
 fast_dev_run: False
-# set True to enable caching of extraction results, useful for debugging
-extraction_caching: False
 # set True to enable storing the text in predictions, costs loads of storage
 store_text_in_predictions: False
 # Directory of the text store: each converted Markdown text is saved once as <text_hash>.md, so that
@@ -57,4 +53,5 @@ text_store_dir: ${paths.text_store_dir}
 # set to a number of cores (int) you want to use for pdf_reader or 100 for all cores
 # https://huggingface.co/docs/datasets/v1.10.0/package_reference/main_classes.html#datasets.Dataset.map
 pdf_reader_num_proc: null
+# Maximum number of extraction workers. Use null or 1 for an in-process model.
 extractor_num_proc: null
