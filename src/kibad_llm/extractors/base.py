@@ -33,6 +33,7 @@ from dataclasses import field
 from functools import partial
 import json
 import logging
+import math
 import re
 import traceback
 from typing import Any
@@ -136,11 +137,9 @@ def check_utf8_encodable(data: Any) -> None:
     """Recursively check that every string in `data` can be encoded to UTF-8.
 
     Walks nested dicts/lists/tuples and encodes every string leaf. A lone (unpaired)
-    surrogate is valid in a Python `str` but cannot be encoded to UTF-8, which is
-    the reason `datasets`/`pyarrow` crash with an unhandled `UnicodeEncodeError`
-    when writing out a batch that contains one. Encoding here, right when the
-    offending string is produced, lets us attribute the failure to a single
-    document instead of losing an entire batch's results.
+    surrogate is valid in a Python `str` but cannot be encoded to UTF-8.
+    Catching it during extraction lets us record an error for that document
+    before the JSONL writer tries to encode it.
 
     Args:
         data: Arbitrary nested data (e.g. a `SingleExtractionResult`) to check.
@@ -547,6 +546,14 @@ def add_reasoning_content_callback(
     out.reasoning_content = llm.get_reasoning_from_chat_response(response=response)
 
 
+def _parse_finite_float(token: str) -> float:
+    """Report non-finite numbers on the document before they can break JSONL export."""
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"Non-finite number in model response: {token}")
+    return value
+
+
 def add_structured_callback(
     out: SingleExtractionResult,
     response: ChatResponse,
@@ -567,7 +574,11 @@ def add_structured_callback(
     """
     # no-op if response content is None
     if out.response_content is not None:
-        parsed = json.loads(out.response_content)
+        parsed = json.loads(
+            out.response_content,
+            parse_float=_parse_finite_float,
+            parse_constant=_parse_finite_float,
+        )
         if validate_with_schema and schema is not None:
             validator_cls = validator_for(schema)
             validator = validator_cls(schema)
