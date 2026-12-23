@@ -21,7 +21,8 @@ system_message: |
   {introduction}
 
   {document_context}
-  {study_task} {trend_instructions}
+  {study_task}
+  {trend_instructions}
 
   {answer_rules}
 

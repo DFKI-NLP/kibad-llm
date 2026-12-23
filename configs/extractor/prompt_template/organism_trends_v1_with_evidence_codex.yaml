@@ -3,10 +3,10 @@
 # that refer to the staged schema and document files.
 
 defaults:
-  - introduction: organism_trends_codex
-  - document_context: organism_trends_codex
-  - study_task: organism_trends_codex
-  - trend_instructions: organism_trends_codex
+  - introduction: organism_trends_persona
+  - document_context: organism_trends
+  - study_task: organism_trends
+  - trend_instructions: organism_trends
   - answer_rules: organism_trends_codex
   - evidence_instructions: organism_trends_codex
   - user_message: codex
