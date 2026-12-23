@@ -236,8 +236,6 @@ uv run -m kibad_llm.predict \
 
 Select [`experiment/predict=faktencheck_core_fields_schema_with_evidence_and_confidence_codex`](/configs/experiment/predict/faktencheck_core_fields_schema_with_evidence_and_confidence_codex.yaml) to enable confidence scoring for Faktencheck Core.
 
-The Faktencheck and Faktencheck Core Codex presets use `extractor/prompt_template/answer_rules=faktencheck_codex` to direct the model to the values allowed by `schema.json`. Inline prompts list the choices separated by semicolons. To reproduce an earlier prompt, use the code revision recorded for that run.
-
 For Organism Trends V1, set `experiment/predict=organism_trends_with_evidence_codex` to apply the Wald evidence instructions in one Codex invocation per PDF. Use [`experiment/predict=organism_trends_with_evidence_and_confidence_codex`](/configs/experiment/predict/organism_trends_with_evidence_and_confidence_codex.yaml) to enable confidence scoring.
 
 The confidence presets ask Codex for an integer score from 1 to 5 for each extracted value. Predictions store the score alongside the evidence in `structured_with_metadata`.
