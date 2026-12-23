@@ -3,11 +3,11 @@
 defaults:
   - introduction: default
   - document_context: organism_trends
-  - study_task: organism_trends_evidence
+  - study_task: organism_trends
   - trend_instructions: organism_trends
   - answer_rules: organism_trends
   - json_instructions: default
-  - evidence_instructions: inline
+  - evidence_instructions: v1
   - user_message: inline
 
 system_message: |

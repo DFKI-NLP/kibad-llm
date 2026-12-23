@@ -7,7 +7,7 @@ defaults:
   - study_task: faktencheck
   - answer_rules: faktencheck_codex
   - json_instructions: default
-  - evidence_instructions: faktencheck_codex
+  - evidence_instructions: v2
   - user_message: codex
 
 system_message: |

@@ -3,23 +3,21 @@
 # that refer to the staged schema and document files.
 
 defaults:
-  - introduction: organism_trends_codex
-  - document_context: organism_trends_codex
-  - study_task: organism_trends_codex
+  - introduction: organism_trends_persona
+  - document_context: organism_trends
+  - study_task: organism_trends
   - trend_instructions: organism_trends_codex
   - answer_rules: organism_trends_codex
-  - evidence_instructions: organism_trends_codex
+  - evidence_instructions: v1
   - user_message: codex
 
 system_message: |
   {introduction}
 
   {document_context}
-  {study_task}
-  {trend_instructions}
+  {study_task} {trend_instructions}
 
   {answer_rules}
 
   Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
-  Gib `organism_trends` als leere Liste zurück, wenn keine vollständige Trendaussage vorliegt.
   {evidence_instructions}

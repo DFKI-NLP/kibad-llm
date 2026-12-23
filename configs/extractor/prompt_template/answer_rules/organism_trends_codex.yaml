@@ -3,7 +3,8 @@
 answer_rules: |-
   Der Text ist als Markdown formatiert.
   Gib die Antworten auf Deutsch, auch wenn der Text auf Englisch ist.
-  Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, wähle nur aus den durch Semikolon getrennten
-  Antwortmöglichkeiten. Extrahiere nur Informationen, die du im Text sicher identifizieren und belegen kannst.
-  Lass Antwortfelder für fehlende Informationen leer und beachte die Kardinalität jedes Feldes.
-  Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen.
+  Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, verwende nur diese. Extrahiere dabei nur, was auch im Text steht, konzentriere dich daher auf die
+  Informationen, die du sicher identifizieren und auch belegen kannst. Für nicht im Text vorhandene
+  Informationen lasse die entsprechenden Antwortfelder leer. Wenn eine Antwortmöglichkeit zutrifft, genügt es,
+  sie einmal zu nennen, wiederhole sie also nicht mehrfach.
+  Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.
