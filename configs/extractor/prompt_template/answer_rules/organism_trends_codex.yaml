@@ -3,7 +3,7 @@
 answer_rules: |-
   Der Text ist als Markdown formatiert.
   Gib die Antworten auf Deutsch, auch wenn der Text auf Englisch ist.
-  Wähle nur aus den im Schema erlaubten Werten.
+  Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, verwende nur diese.
   Extrahiere nur Informationen, die du im Text sicher identifizieren und belegen kannst.
   Lass Antwortfelder für fehlende Informationen leer und beachte die Kardinalität jedes Feldes.
   Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen.

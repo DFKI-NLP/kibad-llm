@@ -14,6 +14,10 @@ SCHEMA = {
     "type": "object",
     "properties": {"Trend": {"type": "string", "enum": ["Zunahme", "Abnahme"]}},
 }
+CODEX_CHOICE_RULE = (
+    "Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, "  # codespell:ignore feld
+    "verwende nur diese."
+)
 EMPTY_LIST_RULE = (
     "Gib `organism_trends` als leere Liste zurück, "  # codespell:ignore als
     "wenn keine vollständige Trendaussage vorliegt."
@@ -60,7 +64,7 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
         suffix in ("_with_chunking_and_evidence", "_with_evidence_and_confidence_codex")
     )
     if suffix.endswith("_codex"):
-        assert prompt.count("Wähle nur aus den im Schema erlaubten Werten.") == 1
+        assert prompt.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in prompt
         assert prompt.count("leere Liste") == 1
         assert f"`schema.json` zurück.\n{EMPTY_LIST_RULE}" in prompt
