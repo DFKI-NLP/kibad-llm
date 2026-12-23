@@ -22,4 +22,5 @@ system_message: |
   {answer_rules}
 
   Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
+  Gib `organism_trends` als leere Liste zurück, wenn keine vollständige Trendaussage vorliegt.
   {evidence_instructions}

@@ -50,7 +50,8 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
         suffix in ("_with_chunking_and_evidence", "_with_evidence_and_confidence_codex")
     )
     if codex:
-        assert "leere Liste" in prompt
+        assert prompt.count("leere Liste") == 1
+        assert "leere Liste" not in cfg.extractor.prompt_template.evidence_instructions
         assert "`schema.json`" in prompt
         assert user.content == "Lies das Markdown-Dokument aus der Datei `input.md`.\n"
         assert request.input_artifacts["input.md"] == document
