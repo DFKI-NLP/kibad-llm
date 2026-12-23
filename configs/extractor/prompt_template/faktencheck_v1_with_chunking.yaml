@@ -3,5 +3,5 @@
 
 defaults:
   - faktencheck_v1_with_evidence
-  - override introduction: ecosystem_research_specialist
-  - override document_context: biodiversity_study_or_excerpt
+  - override introduction: read_full_text_as_ecosystem_research_specialist
+  - override document_context: germany_focused_biodiversity_study_or_chunk

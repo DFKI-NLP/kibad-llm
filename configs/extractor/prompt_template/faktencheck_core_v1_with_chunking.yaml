@@ -3,4 +3,4 @@
 
 defaults:
   - faktencheck_v1_with_chunking
-  - override study_task: identify_habitats_taxa_and_biodiversity_levels
+  - override study_task: analyse_subject_and_identify_biodiversity_findings_per_schema

@@ -2,5 +2,5 @@
 
 defaults:
   - organism_trends_v1_with_chunking
-  - override document_context: farmland_and_open_land_biodiversity_study_or_excerpt
-  - override study_task: check_farmland_and_open_land_habitat
+  - override document_context: germany_focused_farmland_and_open_land_biodiversity_study_or_chunk
+  - override study_task: detect_farmland_and_open_land_and_identify_biodiversity_findings

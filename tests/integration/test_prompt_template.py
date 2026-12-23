@@ -10,7 +10,8 @@ def test_study_task_override() -> None:
     selected = cfg_global(
         overrides=[
             "extractor/prompt_template=faktencheck_v1_with_chunking",
-            "extractor/prompt_template/study_task=identify_habitats_taxa_and_biodiversity_levels",
+            "extractor/prompt_template/study_task="
+            "analyse_subject_and_identify_biodiversity_findings_per_schema",
         ]
     )
     core = cfg_global(overrides=["extractor/prompt_template=faktencheck_core_v1_with_chunking"])
@@ -33,9 +34,9 @@ def test_introduction_override(family: str) -> None:
 @pytest.mark.parametrize(
     ("family", "context"),
     [
-        ("faktencheck_v1", "biodiversity_study_or_excerpt"),
-        ("faktencheck_core_v1", "biodiversity_study_or_excerpt"),
-        ("organism_trends_v1", "forest_biodiversity_study_or_excerpt"),
+        ("faktencheck_v1", "germany_focused_biodiversity_study_or_chunk"),
+        ("faktencheck_core_v1", "germany_focused_biodiversity_study_or_chunk"),
+        ("organism_trends_v1", "germany_focused_forest_biodiversity_study_or_chunk"),
     ],
 )
 def test_chunking_context_override(family: str, context: str) -> None:
@@ -56,8 +57,9 @@ def test_habitat_overrides() -> None:
         overrides=[
             "extractor/prompt_template=organism_trends_v1_with_chunking",
             "extractor/prompt_template/document_context="
-            "farmland_and_open_land_biodiversity_study_or_excerpt",
-            "extractor/prompt_template/study_task=check_farmland_and_open_land_habitat",
+            "germany_focused_farmland_and_open_land_biodiversity_study_or_chunk",
+            "extractor/prompt_template/study_task="
+            "detect_farmland_and_open_land_and_identify_biodiversity_findings",
         ]
     )
     auo = cfg_global(overrides=["extractor/prompt_template=organism_trends_v1_with_chunking_AuO"])

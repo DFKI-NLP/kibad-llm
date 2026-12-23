@@ -267,7 +267,7 @@ This example adds a biodiversity trends specialist persona to the basic Organism
 ```bash
 uv run -m kibad_llm.predict \
   extractor/prompt_template=organism_trends_v1 \
-  extractor/prompt_template/introduction=biodiversity_trends_specialist \
+  extractor/prompt_template/introduction=read_full_text_as_biodiversity_trends_specialist \
   --cfg job --package extractor.prompt_template
 ```
 

@@ -2,12 +2,12 @@
 
 defaults:
   - introduction: read_full_text
-  - document_context: forest_biodiversity_study
-  - study_task: check_forest_habitat
+  - document_context: germany_focused_forest_biodiversity_study
+  - study_task: detect_forest_and_identify_biodiversity_findings
   - trend_instructions: biodiversity_trends_schema_follows
-  - answer_rules: semicolon_separated_choices
+  - answer_rules: semicolon_separated_list_of_choices
   - json_instructions: return_only_schema_compliant_json
-  - evidence_instructions: exact_quote_allerdings
+  - evidence_instructions: exact_quote_qualifying
   - user_message: inline_markdown_document
 
 system_message: |
