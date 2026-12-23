@@ -11,8 +11,6 @@ defaults:
   - evidence_instructions: organism_trends_codex
   - user_message: codex
 
-empty_list_rule: Gib `organism_trends` als leere Liste zurück, wenn keine vollständige Trendaussage vorliegt.
-
 system_message: |
   {introduction}
 
@@ -22,5 +20,4 @@ system_message: |
   {answer_rules}
 
   Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
-  {empty_list_rule}
   {evidence_instructions}

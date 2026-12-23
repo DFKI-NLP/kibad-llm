@@ -13,7 +13,6 @@ system_message: |
   {answer_rules}
 
   Gib **ausschließlich** gültiges JSON gemäß dem Schema in der Datei `{schema_filename}` zurück.
-  {empty_list_rule}
   {evidence_instructions}
 
   {confidence_instructions}

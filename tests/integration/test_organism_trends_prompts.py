@@ -33,16 +33,12 @@ CODEX_CHOICE_RULE = (
     "Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, "  # codespell:ignore feld
     "verwende nur diese."
 )
-EMPTY_LIST_RULE = (
-    "Gib `organism_trends` als leere Liste zurück, "  # codespell:ignore als
-    "wenn keine vollständige Trendaussage vorliegt."
-)
 CODEX_SUFFIXES = ["_with_evidence_codex", "_with_evidence_and_confidence_codex"]
 
 
-def _render(tmp_path, suffix: str, *overrides: str) -> PreparedRequest:
+def _render(tmp_path, suffix: str) -> PreparedRequest:
     """Render the same input with the backend used by each preset."""
-    settings = [f"extractor/prompt_template=organism_trends_v1{suffix}", *overrides]
+    settings = [f"extractor/prompt_template=organism_trends_v1{suffix}"]
     if suffix.endswith("_codex"):
         settings.append("extractor/llm=codex")
     cfg = cfg_global(out_dir=tmp_path, overrides=settings)
@@ -84,8 +80,8 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
     if suffix.endswith("_codex"):
         assert prompt.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in prompt
-        assert prompt.count("leere Liste") == 1
-        assert f"`schema.json` zurück.\n{EMPTY_LIST_RULE}" in prompt
+        assert "leere Liste" not in prompt
+        assert "`schema.json` zurück.\nTrage für jeden extrahierten Wert" in prompt
         assert user.content == "Lies das Markdown-Dokument aus der Datei `input.md`.\n"
         assert request.input_artifacts == {
             "input.md": DOCUMENT,
@@ -109,12 +105,3 @@ def test_codex_matches_inline_study_and_trend_instructions(tmp_path, suffix: str
     answer_start = "Der Text ist als Markdown formatiert."  # codespell:ignore ist,als
     expected = inline[: inline.index(answer_start)].replace("nachfolgenden Schema", "Schema")
     assert codex[: codex.index(answer_start)] == expected
-
-
-@pytest.mark.parametrize("suffix", CODEX_SUFFIXES)
-def test_codex_empty_list_rule_survives_evidence_override(tmp_path, suffix: str) -> None:
-    """Changing how to quote evidence should preserve the rule for missing trends."""
-    request = _render(tmp_path, suffix, "extractor/prompt_template/evidence_instructions=inline")
-    prompt = request.current_messages[0].content
-    assert '"content"-Unterfeld' in prompt
-    assert prompt.count(EMPTY_LIST_RULE) == 1
