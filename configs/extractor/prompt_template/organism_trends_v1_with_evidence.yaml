@@ -7,7 +7,7 @@ defaults:
   - trend_instructions: organism_trends
   - answer_rules: organism_trends
   - json_instructions: default
-  - evidence_instructions: inline
+  - evidence_instructions: v1
   - user_message: inline
 
 system_message: |
