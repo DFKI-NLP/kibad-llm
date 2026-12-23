@@ -5,8 +5,8 @@
 defaults:
   - introduction: organism_trends_persona
   - document_context: organism_trends
-  - study_task: organism_trends
-  - trend_instructions: organism_trends
+  - study_task: organism_trends_evidence
+  - trend_instructions: organism_trends_codex
   - answer_rules: organism_trends_codex
   - evidence_instructions: organism_trends_codex
   - user_message: codex
@@ -17,8 +17,7 @@ system_message: |
   {introduction}
 
   {document_context}
-  {study_task}
-  {trend_instructions}
+  {study_task} {trend_instructions}
 
   {answer_rules}
 
