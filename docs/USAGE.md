@@ -269,6 +269,8 @@ uv run -m kibad_llm.predict \
   --cfg job --package extractor.prompt_template
 ```
 
+All Organism Trends V1 presets share the trend criteria. Inline prompts list allowed values separated by semicolons. Both Codex presets use the allowed values in `schema.json` and request an empty `organism_trends` list when no complete trend is found. Overriding `extractor/prompt_template/evidence_instructions` preserves this rule.
+
 > **Use one shared prompt template across extraction passes.** Each pass can use a different schema. Loading a composed template under `extractor.overrides.<pass>.prompt_template` can silently leave that template incomplete and change the shared template.
 
 Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message.
