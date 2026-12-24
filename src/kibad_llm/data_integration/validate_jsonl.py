@@ -1,4 +1,9 @@
-"""Validate JSONL files against an importable Pydantic model."""
+"""Validate complete JSONL records or nested values with Pydantic.
+
+Functions:
+    iter_validation_errors: Yield errors for one file, optionally checking for duplicate IDs.
+    main: Validate files from the command line and report errors on standard error.
+"""
 
 import argparse
 from collections.abc import Iterator
@@ -19,7 +24,18 @@ _MISSING = object()
 
 
 def _load_model(name: str) -> type[BaseModel]:
-    """Resolve the CLI model once, before opening any files."""
+    """Resolve the model before opening any input files.
+
+    Args:
+        name: Import path supplied via `--model`.
+
+    Returns:
+        The Pydantic model class used to validate each selected value.
+
+    Raises:
+        argparse.ArgumentTypeError: The name cannot be resolved or does not identify a
+            subclass of `pydantic.BaseModel`.
+    """
     try:
         model = resolve_name(name)
     except (ImportError, AttributeError, ValueError) as error:
@@ -30,7 +46,15 @@ def _load_model(name: str) -> type[BaseModel]:
 
 
 def _lookup(record: object, path: str) -> object:
-    """Follow dot-separated object keys, distinguishing a missing path from JSON null."""
+    """Follow object keys from the root of a JSON record.
+
+    Args:
+        record: Decoded JSON value for one line.
+        path: Dot-separated keys such as `metadata.document.id`.
+
+    Returns:
+        The value at `path`, including `None` for JSON `null`, or `_MISSING` if lookup fails.
+    """
     for key in path.split("."):
         if not isinstance(record, dict) or key not in record:
             return _MISSING
@@ -39,7 +63,17 @@ def _lookup(record: object, path: str) -> object:
 
 
 def _field_errors(error: ValidationError, data_path: str | None) -> Iterator[str]:
-    """Show locations in the original record without dumping whole rows or enum lists."""
+    """Format Pydantic errors relative to the original record.
+
+    Omit the parent record for missing fields and the list of choices for enum errors.
+
+    Args:
+        error: Validation failure for the selected value.
+        data_path: Path to that value, or `None` for a complete record.
+
+    Yields:
+        One message per issue with the full field path, such as `structured.habitat[0]`.
+    """
     for issue in error.errors(include_url=False):
         field = data_path or ""
         for key in issue["loc"]:
@@ -70,17 +104,41 @@ def iter_validation_errors(
 ) -> Iterator[str]:
     """Validate one JSONL file, reading each line independently.
 
+    Both paths start at the record root. A missing path is an error. The model
+    determines whether the selected value may be `null`. An empty file produces
+    one error. A valid file produces no messages.
+
     Args:
         path: Plain or compressed JSONL file.
-        model: Pydantic model for the selected JSON value. Field names are accepted
-            alongside the model's aliases.
-        data_path: Dot-separated keys selecting the value to validate, or the whole
-            record when omitted.
-        id_path: Dot-separated keys selecting a nonblank string or integer ID from
-            the original record. Omit to skip ID lookup and duplicate detection.
+        model: Pydantic model class for the selected value. Validation accepts field
+            names alongside the model's aliases.
+
+    Keyword Args:
+        data_path: Dot-separated keys selecting the value to validate. Omit to
+            validate the entire record.
+        id_path: Dot-separated keys selecting a nonblank string or integer ID.
+            Omit to skip ID lookup and duplicate detection within the file.
 
     Yields:
-        One diagnostic per error, including file, line and available record context.
+        One message per error with the file path, line number and ID when available.
+
+    Examples:
+        Check each prediction's `structured` object and identify errors by PDF filename.
+
+        ```python
+        from pathlib import Path
+
+        from kibad_llm.data_integration.validate_jsonl import iter_validation_errors
+        from kibad_llm.schema.types import EcosystemStudyFeaturesCoreFields
+
+        for error in iter_validation_errors(
+            Path("predictions.jsonl"),
+            EcosystemStudyFeaturesCoreFields,
+            data_path="structured",
+            id_path="file_name",
+        ):
+            print(error)
+        ```
     """
     lookup_needed = data_path is not None or id_path is not None
     seen: set[str | int] = set()
@@ -130,12 +188,18 @@ def main(argv: list[str] | None = None) -> int:
     """Validate one or more files without modifying them.
 
     Args:
-        argv: Command-line arguments, defaulting to the process arguments.
+        argv: Command-line arguments without the program name. Defaults to the
+            arguments passed to the process.
 
     Returns:
-        Zero if all files pass, one otherwise.
+        Zero if every file passes, or one if any file fails validation or cannot be read.
+
+    Raises:
+        SystemExit: The argument parser displays help or rejects an argument.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Validate JSONL files against an importable Pydantic model."
+    )
     parser.add_argument("files", type=Path, nargs="+", help="JSONL files to validate")
     parser.add_argument(
         "--model", type=_load_model, required=True, help="Dotted import path of a Pydantic model"

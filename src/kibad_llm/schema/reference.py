@@ -1,7 +1,13 @@
-"""Stored Faktencheck annotations, using the same controlled vocabularies as extraction.
+"""Validate stored Faktencheck annotations using the extraction vocabularies.
 
-Use `model_validate_json(line)` on either reference model to check one JSONL record.
-The stored keys are also the default names in `model_json_schema()`.
+Call `model_validate_json(line)` on the model for the file being checked.
+Both models use the stored field names in `model_json_schema()`.
+
+Classes:
+    FaktencheckCoreReference: Corrected development labels with four required lists.
+        An empty list means no labels apply.
+    FaktencheckReference: Complete database export with all columns present.
+        Missing lists are stored as `null`.
 """
 
 from typing import Literal
@@ -45,7 +51,18 @@ class FaktencheckCoreReference(ReferencePaper):
     @field_validator("ecosystem_type")
     @classmethod
     def unique_ecosystems(cls, entries: list[CoreEcosystem]) -> list[CoreEcosystem]:
-        """Reject a repeated category and term within a paper."""
+        """Check that each ecosystem category and term pair occurs only once.
+
+        Args:
+            entries: Ecosystems for one paper. Two entries with a `null` term
+                and the same category also count as duplicates.
+
+        Returns:
+            The original list in its input order.
+
+        Raises:
+            ValueError: Two entries have the same category and term.
+        """
         if len({(entry.category, entry.term) for entry in entries}) != len(entries):
             raise ValueError("duplicate ecosystem entry")
         return entries
