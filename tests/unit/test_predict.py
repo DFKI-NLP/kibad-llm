@@ -134,30 +134,6 @@ def prediction_cache(tmp_path, cfg_predict, monkeypatch):
     return datasets_config.HF_DATASETS_CACHE
 
 
-@pytest.mark.parametrize("store_text", [False, True])
-@pytest.mark.parametrize("key", ["text", "text_hash"])
-@pytest.mark.parametrize("value", ["extractor output", None])
-def test_predict_rejects_reserved_keys(
-    tmp_path, cfg_predict, prediction_cache, monkeypatch, store_text, key, value
-):
-    """Only the writer may set top-level text and text_hash in either storage mode."""
-    cfg_predict.store_text_in_predictions = store_text
-    monkeypatch.setattr(
-        predict_module,
-        "instantiate",
-        Mock(
-            side_effect=[
-                lambda name, base_path: "Markdown",
-                lambda text, name: {key: value},
-            ]
-        ),
-    )
-
-    with pytest.raises(ValueError, match=rf"paper\.pdf.*'{key}'"):
-        predict_module.predict(cfg_predict)
-    assert not list(tmp_path.glob("*/predictions.jsonl"))
-
-
 def test_predict_isolates_overlapping_extractions(
     tmp_path, cfg_predict, prediction_cache, monkeypatch
 ):
@@ -359,8 +335,18 @@ def test_predict_keeps_completed_rows_on_failure(
     assert not list(tmp_path.glob("*/predictions.jsonl.gz"))
 
 
-def test_predict_rejects_duplicate_document(tmp_path, cfg_predict, prediction_cache, monkeypatch):
-    """Never publish a file containing two predictions for the first document."""
+@pytest.mark.parametrize(
+    "prediction, error",
+    [
+        ({"file_name": "paper.pdf"}, "Expected prediction for second.pdf, got paper.pdf"),
+        ({"text": None}, "paper.pdf.*'text'"),
+        ({"text_hash": "different"}, "paper.pdf.*'text_hash'"),
+    ],
+)
+def test_predict_rejects_invalid_record(
+    tmp_path, cfg_predict, prediction_cache, monkeypatch, prediction, error
+):
+    """Never publish predictions with a mismatched PDF name or a reserved input field."""
     (tmp_path / "second.pdf").touch()
     monkeypatch.setattr(
         predict_module,
@@ -368,10 +354,10 @@ def test_predict_rejects_duplicate_document(tmp_path, cfg_predict, prediction_ca
         Mock(
             side_effect=[
                 lambda name, base_path: "text",
-                lambda text, name: {"file_name": "paper.pdf"},
+                lambda text, name: prediction,
             ]
         ),
     )
-    with pytest.raises(ValueError, match="Expected prediction for second.pdf, got paper.pdf"):
+    with pytest.raises(ValueError, match=error):
         predict_module.predict(cfg_predict)
     assert not list(tmp_path.glob("*/predictions.jsonl"))

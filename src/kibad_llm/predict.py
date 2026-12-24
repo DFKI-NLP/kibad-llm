@@ -38,6 +38,7 @@ from tqdm import tqdm
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
 from kibad_llm.dataset.compression import publish_jsonl
+from kibad_llm.dataset.prediction import build_prediction_record
 from kibad_llm.extraction_worker import Extractor, extract_in_worker, initialize_worker
 from kibad_llm.preprocessing import PREPROCESSING_VERSION
 from kibad_llm.text_store import compute_text_hash, write_texts
@@ -316,17 +317,11 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
         # The sorted PDF names are unique. Check both identity and count before publishing.
         rows = zip(file_names, text_hashes, predictions, strict=True)
         for expected, text_hash, (doc, prediction) in tqdm(rows, total=len(file_names)):
-            for key in ("text", "text_hash"):
-                if key in prediction:
-                    raise ValueError(
-                        f"Extractor result for {doc['file_name']} contains '{key}' at the top level. "
-                        f"This key is reserved for the input Markdown. Use 'structured.{key}' instead."
-                    )
-            row = {"file_name": doc["file_name"], **prediction, "text_hash": text_hash}
+            row = build_prediction_record(
+                doc, prediction, text_hash=text_hash, store_text=store_text
+            )
             if row["file_name"] != expected:
                 raise ValueError(f"Expected prediction for {expected}, got {row['file_name']}")
-            if store_text:
-                row["text"] = doc["text"]
             stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
             stream.flush()
     t_delta_extraction = time.perf_counter() - t_start_extraction

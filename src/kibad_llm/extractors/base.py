@@ -693,8 +693,6 @@ def extract_from_text(
         schema: Optional JSON schema for structured output.
         use_guided_decoding: Whether to use guided decoding.
         validate_with_schema: Whether to validate the output against the provided schema.
-            IMPORTANT: Disabling validation may lead to invalid structured outputs and, thus,
-            may break result serialization (since we use .map() and .to_json() from datasets).
         llm: The LLM model to use. Must be a chat model (i.e. is_chat_model=True) and support extra_body
             parameters for guided decoding if schema is provided. If None, no LLM call is made.
         request_parameters: Additional parameters to pass to the LLM chat call.
