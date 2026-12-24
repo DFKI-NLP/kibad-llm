@@ -174,7 +174,7 @@ _worker: tuple[_Extractor, Event] | None = None
 
 def _init_worker(extractor: _Extractor, stop: Event) -> None:
     """Give each worker its own extractor and the run's shared stop signal."""
-    from kibad_llm.extractors.base import set_cancellation_check
+    from kibad_llm.llms.base import set_cancellation_check
 
     global _worker
     _worker = extractor, stop

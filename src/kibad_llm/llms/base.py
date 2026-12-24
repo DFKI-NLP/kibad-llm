@@ -15,10 +15,15 @@ Classes:
     SimpleChatMessage: Simplified representation of a chat message.
     LLM: Base class for LLM interaction. This class defines the project internal LLM API.
 
+Functions:
+    set_cancellation_check: Register the extraction worker's stop signal.
+    raise_if_cancelled: Stop before starting a new model request after cancellation.
+    prepare_request: Render the prompt for an inline request.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import CancelledError
 from copy import deepcopy
 import json
 from typing import Any
@@ -39,6 +44,28 @@ DOCUMENT_PLACEHOLDER = "document"
 SCHEMA_PLACEHOLDER = "schema"
 SCHEMA_DESCRIPTION_PLACEHOLDER = "schema_description"
 SCHEMA_DESCRIPTION_KWARGS_KEY = "schema_description_kwargs"
+
+_cancellation_requested: Callable[[], bool] | None = None
+
+
+def set_cancellation_check(check: Callable[[], bool]) -> None:
+    """Register a stop check for the lifetime of this extraction worker.
+
+    Args:
+        check: Return True when the worker should skip further model requests.
+    """
+    global _cancellation_requested
+    _cancellation_requested = check
+
+
+def raise_if_cancelled() -> None:
+    """Check the worker's stop signal before starting a model request.
+
+    Raises:
+        CancelledError: The worker was asked to stop.
+    """
+    if _cancellation_requested is not None and _cancellation_requested():
+        raise CancelledError
 
 
 class MissingRawChatResponseError(Exception):

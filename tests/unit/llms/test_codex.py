@@ -1,8 +1,11 @@
 """Tests for file-backed Codex extraction and native usage reporting."""
 
+from concurrent.futures import CancelledError, ThreadPoolExecutor
+from functools import partial
 import json
 from pathlib import Path
 import subprocess  # nosec B404  # Used to run the fixed probe script and simulate CLI results.
+from threading import Event
 from unittest.mock import Mock
 
 from hydra.utils import instantiate
@@ -587,6 +590,77 @@ def test_codex_prefers_api_keys_over_saved_login(tmp_path, monkeypatch, codex_ke
 
     assert backend.call_llm_chat_with_guided_decoding([]).message.content == "{}"
     assert list(login_home.iterdir()) == [auth]
+
+
+def test_codex_skips_cancelled_request_waiting_for_login(tmp_path, monkeypatch):
+    """Cancel the second document while the first holds the shared login lock."""
+    import fcntl
+
+    (tmp_path / "auth.json").write_text('{"auth_mode": "chatgpt"}', encoding="utf-8")
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    monkeypatch.delenv("CODEX_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    started = Event()
+    stop = Event()
+    commands = []
+    flock = fcntl.flock
+
+    def lock(file, operation):
+        """Signal cancellation only once the second request encounters the held lock."""
+        try:
+            flock(file, operation | fcntl.LOCK_NB)
+        except BlockingIOError:
+            stop.set()
+            flock(file, operation)
+
+    def run_cli(args, *, cwd, **kwargs):
+        """Keep the first inference active until another request needs the login."""
+        commands.append(args[1])
+        if args[1] == "sandbox":
+            (cwd / "probe").touch()
+        else:
+            started.set()
+            assert stop.wait(timeout=10)
+            Path(args[args.index("--output-last-message") + 1]).write_text("{}", encoding="utf-8")
+            kwargs["stdout"].write('{"type":"turn.completed","usage":{}}\n')
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(fcntl, "flock", lock)
+    monkeypatch.setattr("kibad_llm.llms.base._cancellation_requested", stop.is_set)
+    monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
+    monkeypatch.setattr("kibad_llm.llms.codex.subprocess.run", run_cli)
+    extract = partial(
+        extract_from_text_lenient,
+        llm=_make_backend(tmp_path / "artifacts"),
+        prompt_template={"user_message": "Read {document_filename}"},
+        use_guided_decoding=False,
+    )
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(extract, "First", "a.pdf")
+        assert started.wait(timeout=10)
+        with pytest.raises(CancelledError):
+            extract("Second", "b.pdf")
+        assert first.result().errors == []
+    assert commands == ["sandbox", "exec"]
+
+
+def test_codex_skips_inference_if_cancelled_during_probe(tmp_path, monkeypatch):
+    """Check cancellation immediately before inference even with an API key."""
+    stop = Event()
+
+    def run_probe(args, *, cwd, **kwargs):
+        """Simulate a successful sandbox probe during which the parent stops the run."""
+        assert args[1] == "sandbox"
+        (cwd / "probe").touch()
+        stop.set()
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setenv("CODEX_API_KEY", "test")
+    monkeypatch.setattr("kibad_llm.llms.base._cancellation_requested", stop.is_set)
+    monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
+    monkeypatch.setattr("kibad_llm.llms.codex.subprocess.run", run_probe)
+    with pytest.raises(CancelledError):
+        _make_backend(tmp_path).call_llm_chat_with_guided_decoding([])
 
 
 @pytest.mark.parametrize("first_exit_code", [0, 1])
