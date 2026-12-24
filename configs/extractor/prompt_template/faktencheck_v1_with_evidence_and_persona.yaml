@@ -3,4 +3,4 @@
 
 defaults:
   - faktencheck_v1_with_evidence
-  - override introduction: faktencheck_persona
+  - override introduction: read_full_text_as_ecosystem_research_specialist

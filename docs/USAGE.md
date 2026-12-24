@@ -262,12 +262,12 @@ For Codex runs, `job_return_value.json` and `job_return_value.md` in the Hydra r
 
 Select a prompt template with `extractor/prompt_template=<preset>`. Some presets let you override individual instructions through Hydra configuration groups. See the [prompt template directory](/configs/extractor/prompt_template) for available presets and variants.
 
-This example adds a specialist persona to the basic Organism Trends prompt and prints the resulting configuration without running inference.
+This example adds a biodiversity trends specialist persona to the basic Organism Trends prompt and prints the resulting configuration without running inference.
 
 ```bash
 uv run -m kibad_llm.predict \
   extractor/prompt_template=organism_trends_v1 \
-  extractor/prompt_template/introduction=organism_trends_persona \
+  extractor/prompt_template/introduction=read_full_text_as_biodiversity_trends_specialist \
   --cfg job --package extractor.prompt_template
 ```
 

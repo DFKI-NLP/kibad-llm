@@ -3,13 +3,13 @@
 # that refer to the staged schema and document files.
 
 defaults:
-  - introduction: organism_trends_persona
-  - document_context: organism_trends
-  - study_task: organism_trends
-  - trend_instructions: organism_trends_codex
-  - answer_rules: organism_trends_codex
-  - evidence_instructions: v1
-  - user_message: codex
+  - introduction: read_full_text_as_biodiversity_trends_specialist
+  - document_context: germany_focused_forest_biodiversity_study
+  - study_task: detect_forest_and_identify_biodiversity_findings
+  - trend_instructions: biodiversity_trends
+  - answer_rules: schema_defined_choices
+  - evidence_instructions: exact_quote_qualifying
+  - user_message: read_markdown_document_from_file
 
 system_message: |
   {introduction}
