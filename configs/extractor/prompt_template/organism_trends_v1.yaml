@@ -14,7 +14,7 @@ defaults:
   - study_task: detect_forest_and_identify_biodiversity_findings
   - trend_instructions: biodiversity_trends_schema_follows
   - answer_rules: semicolon_separated_list_of_choices
-  - json_instructions: return_only_schema_compliant_json
+  - json_instructions: return_only_json_for_following_schema
   - user_message: inline_markdown_document
 
 system_message: |

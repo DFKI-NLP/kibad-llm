@@ -76,10 +76,10 @@ def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
     assert ("ein Teil davon" in system.content) == ("chunking" in suffix)
     assert ("evidence_anchor" in system.content) == bool(suffix)
     assert ('"confidence"' in system.content) == ("confidence" in suffix)
+    wording = " ".join(system.content.split())
     if codex:
         assert system.content.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in system.content
-        wording = " ".join(system.content.split())
         assert "entsprechend dem Schema." in wording
         assert "gültiges JSON gemäß dem vorgegebenen Schema zurück." in wording
         assert "Lies das Schema aus der JSON-Datei `schema.json`." in wording
@@ -88,6 +88,8 @@ def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
         assert json.loads(full.input_artifacts["schema.json"]) == schema
     else:
         assert system.content.count(INLINE_CHOICE_RULE) == 1
+        assert "entsprechend dem nachfolgenden Schema." in wording
+        assert "gültiges JSON nach dem folgendem Schema zurück." in wording
         assert "Wald; Wiese" in system.content
         assert document in user.content
         assert build_schema_description(schema) in system.content

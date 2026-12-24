@@ -4,9 +4,9 @@
 defaults:
   - introduction: read_full_text_as_ecosystem_research_specialist
   - document_context: germany_focused_biodiversity_study
-  - study_task: identify_biodiversity_findings_per_provided_schema
+  - study_task: identify_biodiversity_findings_per_schema
   - answer_rules: schema_defined_choices_with_missing_info_examples
-  - json_instructions: return_only_json_for_provided_schema
+  - json_instructions: return_only_schema_compliant_json
   - evidence_instructions: exact_quote_imperative
   - user_message: read_markdown_document_from_file
 
