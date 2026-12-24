@@ -152,14 +152,26 @@ Approved PRs should be squash merged to keep the tree clean.
 
 ### PR description
 
-Use these headings in order. The examples show how to describe a single change across the four sections.
+For a **breaking change**, start the description with a GitHub alert before **Why**. Say who is affected, what breaks, and where to find migration instructions.
 
-| Heading                      | What to include                                                                                | Example                                                                                              |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `## Why`                     | Explain the problem and the intended outcome. Link the issues the PR addresses.                | Reference files can contain invalid habitat labels. We want to catch them before evaluation.         |
-| `## How`                     | Describe the approach and explain key design decisions. Link any PRs this one depends on.      | Validate each record against a schema that reuses the extraction vocabulary.                         |
-| `## Changes`                 | Summarize the concrete changes by feature or file. Include migration instructions when needed. | Add a JSONL validator, a reference schema, and tests for invalid labels.                             |
-| `## Verification` (optional) | Tell reviewers how to check the change and what result to expect.                              | Run the validator on a record with an unknown habitat. The error should identify the line and field. |
+```markdown
+> [!IMPORTANT]
+> **Breaking change**
+>
+> Passing positional arguments to `OpenAI` or `Codex` in Python now raises `TypeError`. See **Migration** below.
+```
+
+If a change affects **experiment reproducibility**, flag it in an opening alert even if existing code still runs. For example, when a prompt, extraction schema, or evaluation metric changes, identify the affected experiments and explain which revision to use or which runs to repeat for a valid comparison.
+
+Use the following headings in order. Always include **Why**, **How**, and **Changes**. Omit sections that do not apply.
+
+| Heading                      | What to include                                                                                            | Example                                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `## Why`                     | Explain the problem and the intended outcome. Link the issues the PR addresses.                            | We want to prevent silent errors when a backend changes the order of its parameters.               |
+| `## How`                     | Describe the approach and explain key design decisions. Link any PRs this one depends on.                  | Require keyword arguments so Python matches each value to an option by name.                       |
+| `## Migration` (when needed) | Show how to update existing code, configurations, or data. Include before-and-after examples when helpful. | Name each argument. For example, replace `OpenAI("gpt-5")` with `OpenAI(model="gpt-5")`.           |
+| `## Changes`                 | Summarize the concrete changes by feature or file.                                                         | Update the `OpenAI` and `Codex` constructors, their docstrings, and their tests.                   |
+| `## Verification` (optional) | Tell reviewers how to check the change and what result to expect.                                          | Run the constructor tests. Both backends should reject positional arguments and accept named ones. |
 
 For a simple check, you can include the instructions under **Changes** and omit **Verification**.
 
