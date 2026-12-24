@@ -170,8 +170,10 @@ Use the following headings in order. Always include **Why**, **How**, and **Chan
 | `## Why`                     | Explain the problem and the intended outcome. Link the issues the PR addresses.                            | We want to prevent silent errors when a backend changes the order of its parameters.               |
 | `## How`                     | Describe the approach and explain key design decisions. Link any PRs this one depends on.                  | Require keyword arguments so Python matches each value to an option by name.                       |
 | `## Migration` (when needed) | Show how to update existing code, configurations, or data. Include before-and-after examples when helpful. | Name each argument. For example, replace `OpenAI("gpt-5")` with `OpenAI(model="gpt-5")`.           |
-| `## Changes`                 | Summarize the concrete changes by feature or file.                                                         | Update the `OpenAI` and `Codex` constructors, their docstrings, and their tests.                   |
+| `## Changes`                 | Map each part of **How** to the relevant edits in the diff and explain why each change is needed.          | Remove `*args` from `OpenAI.__init__` and move `*` before `model` in `Codex.__init__`.             |
 | `## Verification` (optional) | Tell reviewers how to check the change and what result to expect.                                          | Run the constructor tests. Both backends should reject positional arguments and accept named ones. |
+
+In **Changes**, name the relevant files or symbols and link to the diff where useful. In this example, reviewers can check that the edits to [`OpenAI.__init__`](https://github.com/DFKI-NLP/kibad-llm/pull/713/files#diff-44b2fc30b26e4b9f7149fcc1c89cf4e4a7c2eb4d53fd2807c442e2f28713d5fe) and [`Codex.__init__`](https://github.com/DFKI-NLP/kibad-llm/pull/713/files#diff-dfd1f2b1aaae7a57e727ef84fb90f31fd53a77b506a9f5fba9a1cee4c636829b) each prevent callers from passing positional arguments.
 
 For a simple check, you can include the instructions under **Changes** and omit **Verification**.
 
