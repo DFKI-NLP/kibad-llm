@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from functools import partial
 from hashlib import sha256
 import json
+from multiprocessing import Barrier
 import os
 from pathlib import Path
 from unittest.mock import Mock
@@ -225,6 +226,36 @@ def test_predict_mixed_results(tmp_path, cfg_predict, prediction_cache, monkeypa
         assert row["structured"] == {"species": [{"name": "Buche"}], "sites": ["Köln"]}
         assert row["errors"] == ["Missing evidence"]
         assert row["backend_metadata"] == {"usage": {"tokens": 7}}
+
+
+def _interrupt_extraction(text, file_name, *, calls, barrier):
+    """Interrupt both workers after they have entered the extractor."""
+    (calls / file_name).touch()
+    if file_name in {"a.pdf", "b.pdf"}:
+        barrier.wait()
+        raise KeyboardInterrupt
+    return {}
+
+
+def test_predict_skips_queued_documents_on_interrupt(
+    tmp_path, cfg_predict, prediction_cache, monkeypatch
+):
+    """Two interrupted workers must leave the other two documents untouched."""
+    cfg_predict.extractor_num_proc = 2
+    for name in ("a.pdf", "b.pdf", "c.pdf"):  # prediction_cache also creates paper.pdf
+        (tmp_path / name).touch()
+    calls = tmp_path / "calls"
+    calls.mkdir()
+    extract = partial(_interrupt_extraction, calls=calls, barrier=Barrier(2, timeout=30))
+    monkeypatch.setattr(
+        predict_module, "instantiate", Mock(side_effect=[lambda name, base_path: "text", extract])
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        predict_module.predict(cfg_predict)
+
+    assert {path.name for path in calls.iterdir()} == {"a.pdf", "b.pdf"}
+    assert not list(tmp_path.glob("*/predictions.jsonl"))
 
 
 def test_predict_keeps_completed_rows_on_failure(

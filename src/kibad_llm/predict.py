@@ -12,13 +12,15 @@ Functions:
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable, Generator
-from concurrent.futures import ProcessPoolExecutor
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from concurrent.futures import CancelledError, ProcessPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime
 from itertools import islice
 import json
 import logging
+from multiprocessing import get_context
+from multiprocessing.synchronize import Event
 import os
 from pathlib import Path
 import time
@@ -166,26 +168,50 @@ def convert_pdfs_to_markdown(
 
 
 _Extractor = Callable[[str, str], dict[str, Any]]
-_worker_extractor: _Extractor | None = None
+_DocumentPrediction = tuple[dict[str, str], dict[str, Any]]
+_worker: tuple[_Extractor, Event] | None = None
 
 
-def _init_worker(extractor: _Extractor) -> None:
-    """Give each process its own extractor so tasks only need to send the document."""
-    global _worker_extractor
-    _worker_extractor = extractor
+def _init_worker(extractor: _Extractor, stop: Event) -> None:
+    """Give each worker its own extractor and the run's shared stop signal."""
+    global _worker
+    _worker = extractor, stop
 
 
 def _extract_in_worker(text: str, file_name: str) -> dict[str, Any]:
-    """Run the extractor initialized in this worker process."""
-    if _worker_extractor is None:
+    """Skip queued documents once the run has stopped."""
+    if _worker is None:
         raise RuntimeError("Extraction worker has not been initialized")
-    return _worker_extractor(text, file_name)
+    extractor, stop = _worker
+    if stop.is_set():
+        raise CancelledError
+    try:
+        return extractor(text, file_name)
+    except KeyboardInterrupt:
+        # The pool can give this worker another document before the parent handles Ctrl+C.
+        stop.set()
+        raise
 
 
-def _extract_documents(
+def _ordered_predictions(
+    dataset: Dataset, pool: ProcessPoolExecutor, max_pending: int
+) -> Iterator[_DocumentPrediction]:
+    """Limit the Markdown and results held in memory even if an early document is slow."""
+    tasks = (
+        (doc, pool.submit(_extract_in_worker, doc["text"], doc["file_name"])) for doc in dataset
+    )
+    pending = deque(islice(tasks, max_pending))
+    while pending:
+        document, future = pending.popleft()
+        yield document, future.result()
+        pending.extend(islice(tasks, 1))
+
+
+@contextmanager
+def _extract_from_documents(
     dataset: Dataset, extractor: _Extractor, num_proc: int | None
-) -> Generator[tuple[dict[str, str], dict[str, Any]]]:
-    """Yield each document and its extraction result in input order.
+) -> Iterator[Iterator[_DocumentPrediction]]:
+    """Manage extraction workers for the lifetime of the prediction stream.
 
     Args:
         dataset: Preprocessed documents with `text` and `file_name` columns.
@@ -193,29 +219,28 @@ def _extract_documents(
         num_proc: Maximum worker count. Use the calling process for one worker or document.
 
     Yields:
-        The input document and its JSON-serializable prediction.
+        An iterator of documents and their JSON-serializable predictions in input order.
     """
     if num_proc is not None and num_proc < 1:
         raise ValueError("extractor_num_proc must be positive or null")
     if num_proc is None or num_proc == 1 or len(dataset) <= 1:
-        for document in dataset:
-            yield document, extractor(document["text"], document["file_name"])
+        yield ((doc, extractor(doc["text"], doc["file_name"])) for doc in dataset)
         return
 
     workers = min(num_proc, len(dataset))
+    context = get_context()
+    stop = context.Event()
     with ProcessPoolExecutor(
-        max_workers=workers, initializer=_init_worker, initargs=(extractor,)
+        max_workers=workers,
+        mp_context=context,
+        initializer=_init_worker,
+        initargs=(extractor, stop),
     ) as pool:
-        tasks = (
-            (doc, pool.submit(_extract_in_worker, doc["text"], doc["file_name"]))
-            for doc in dataset
-        )
-        # Limit the Markdown and results held in memory even if an early document is slow.
-        pending = deque(islice(tasks, 2 * workers))
-        while pending:
-            document, future = pending.popleft()
-            yield document, future.result()
-            pending.extend(islice(tasks, 1))
+        try:
+            yield _ordered_predictions(dataset, pool, max_pending=2 * workers)
+        finally:
+            # Signal workers before the executor waits for submitted tasks on exit.
+            stop.set()
 
 
 def predict(cfg: DictConfig) -> dict[str, Any]:
@@ -307,8 +332,10 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     store_text = cfg.get("store_text_in_predictions", True)
     logger.info(f"Writing predictions to {partial} ...")
     t_start_extraction = time.perf_counter()
-    predictions = _extract_documents(dataset, extractor, cfg.extractor_num_proc)
-    with closing(predictions), partial.open("x", encoding="utf-8") as stream:
+    with (
+        _extract_from_documents(dataset, extractor, cfg.extractor_num_proc) as predictions,
+        partial.open("x", encoding="utf-8") as stream,
+    ):
         # The sorted PDF names are unique. Check both identity and count before publishing.
         rows = zip(file_names, text_hashes, predictions, strict=True)
         for expected, text_hash, (doc, prediction) in tqdm(rows, total=len(file_names)):

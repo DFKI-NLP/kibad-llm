@@ -205,6 +205,8 @@ Runs can share cached Markdown. Each run extracts fresh predictions for every se
 
 The run writes one JSON record per PDF in sorted filename order, including when workers finish out of order. It publishes `<output_dir>/<timestamp>/<output_file_name>` only after checking that every selected PDF has exactly one record. Set `output_file_name=predictions.jsonl.gz` for gzip compression.
 
+If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Requests already sent to a model server may still finish and incur charges.
+
 If the run stops early, look for `<output_file_name>.partial` in the same directory. It contains plain UTF-8 JSONL even when compression was requested. You can recover complete lines from it. A new run starts from the first PDF.
 
 #### Text store
