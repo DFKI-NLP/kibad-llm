@@ -7,7 +7,8 @@ Classes:
 Functions:
     extract_from_text: Extract structured output from text using an LLM.
     extract_from_text_lenient: Wrapper around [`extract_from_text`][.extract_from_text]
-        that catches and records all exceptions instead of raising.
+        that records document errors and propagates cancellation.
+    set_cancellation_check: Register the worker's stop signal for model requests.
     get_backend_run_metadata: Read run metadata from the extractor's configured backend.
     strip_metadata: Strip metadata wrappers from a JSON-parsed result.
     augment_metadata: Recursively augment metadata wrapper dicts.
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping
+from concurrent.futures import CancelledError
 import dataclasses
 from dataclasses import field
 from functools import partial
@@ -55,6 +57,18 @@ from kibad_llm.utils.dictionary import FieldDict
 from kibad_llm.utils.log import warn_once
 
 logger = logging.getLogger(__name__)
+
+_cancellation_requested: Callable[[], bool] | None = None
+
+
+def set_cancellation_check(check: Callable[[], bool]) -> None:
+    """Register a stop check for the lifetime of this extraction worker.
+
+    Args:
+        check: Return True when the worker should skip further model requests.
+    """
+    global _cancellation_requested
+    _cancellation_requested = check
 
 
 class TextOffsetValueError(ValueError):
@@ -733,6 +747,7 @@ def extract_from_text(
         UserWarning: When there is no LLM provided, the call to it is skipped.
 
     Raises:
+        CancelledError: The worker was asked to stop before the model request.
         TextOffsetValueError: If character_start and/or character_end are set erroneously.
         ValueError: If guided decoding, evidence wrapping, or confidence is enabled without a schema.
     """
@@ -873,6 +888,8 @@ def extract_from_text(
         request_kwargs = dict(request_parameters or {})
         if request.input_artifacts:
             request_kwargs["input_artifacts"] = request.input_artifacts
+        if _cancellation_requested is not None and _cancellation_requested():
+            raise CancelledError
         resp = llm.call_llm_chat_with_guided_decoding(
             messages=request.messages,
             json_schema=schema if use_guided_decoding else None,
@@ -907,7 +924,7 @@ def extract_from_text_lenient(
     character_end: int | None = None,
     **kwargs,
 ) -> SingleExtractionResult:
-    """Wrapper around extract_from_text that catches all exceptions.
+    """Record document errors from extract_from_text and propagate cancellation.
 
     This is useful when processing multiple documents and we want to
     continue processing even if one document fails.
@@ -925,6 +942,9 @@ def extract_from_text_lenient(
 
     Returns:
         A SingleExtractionResult object with the extraction result or error message.
+
+    Raises:
+        CancelledError: The worker was asked to stop processing the document.
     """
 
     try:
@@ -935,6 +955,8 @@ def extract_from_text_lenient(
             character_end=character_end,
             **kwargs,
         )
+    except CancelledError:
+        raise
     except Exception as e:
         error_msg_short, error_msg_long = exception2error_msg(e)
         logger.error(f"Error processing document {text_id}: {error_msg_short}")

@@ -208,7 +208,7 @@ During extraction, `predict` writes and flushes one JSON record per PDF to `<out
 
 After checking that every selected PDF has exactly one record, `predict` publishes `<output_file_name>` atomically in the same directory. The `.partial` file is removed on success. Set `output_file_name=predictions.jsonl.gz` to compress the final file with gzip.
 
-If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Requests already sent to a model server may still finish and incur charges.
+If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Built-in extractors also check the signal before each model request, so they skip remaining repetitions, chunks and passes in the current document. Requests already sent to a model server may still finish and incur charges.
 
 If the run stops early, you can recover complete lines from the `.partial` file. A new run starts from the first PDF.
 

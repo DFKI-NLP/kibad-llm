@@ -1,22 +1,27 @@
 """Tests for `kibad_llm.predict`."""
 
+from concurrent.futures import CancelledError, ProcessPoolExecutor
 from contextlib import nullcontext
 from functools import partial
 from hashlib import sha256
 import json
-from multiprocessing import Barrier
+from multiprocessing import Barrier, Event, Value
 import os
 from pathlib import Path
 from unittest.mock import Mock
 
 from datasets import Dataset
 from datasets import config as datasets_config
+from llama_index.core.base.llms.types import ChatMessage, ChatResponse
 import pytest
 
 from kibad_llm import predict as predict_module
 from kibad_llm import preprocessing
 from kibad_llm.dataset.compression import open_text
+from kibad_llm.extractors import RepeatingExtractor
+from kibad_llm.extractors.aggregation_utils import aggregate_majority_vote
 from kibad_llm.extractors.base import SingleExtractionResult
+from kibad_llm.llms.base import LLM
 from kibad_llm.predict import convert_pdfs_to_markdown
 from kibad_llm.preprocessing import read_pdf_as_markdown_via_pymupdf4llm
 from tests.unit.test_preprocessing import _write_pdf_without_unicode_mapping
@@ -280,6 +285,51 @@ def test_predict_skips_queued_documents_on_interrupt(
 
     assert {path.name for path in calls.iterdir()} == {"a.pdf", "b.pdf"}
     assert not list(tmp_path.glob("*/predictions.jsonl"))
+
+
+class _BlockingLLM(LLM):
+    """Hold the first request from each worker until the parent signals cancellation."""
+
+    def __init__(self):
+        """Share the call count and synchronization primitives with both workers."""
+        self.calls = Value("i", 0)
+        self.started = Barrier(3, timeout=30)
+        self.stop = Event()
+
+    def call_llm_chat_with_guided_decoding(self, messages, **kwargs):
+        """Count every request, including any started after cancellation."""
+        with self.calls.get_lock():
+            self.calls.value += 1
+        if not self.stop.is_set():
+            self.started.wait()
+            self.stop.wait(timeout=30)
+        return ChatResponse(message=ChatMessage(content="{}"))
+
+
+def test_predict_stops_repetitions_within_active_documents():
+    """A parent interrupt during the first two requests must prevent all four follow-ups."""
+    llm = _BlockingLLM()
+    extractor = RepeatingExtractor(
+        aggregator=aggregate_majority_vote,
+        n=3,
+        llm=llm,
+        prompt_template={"user_message": "{document}"},
+        use_guided_decoding=False,
+    )
+    with ProcessPoolExecutor(
+        max_workers=2, initializer=predict_module._init_worker, initargs=(extractor, llm.stop)
+    ) as pool:
+        futures = [
+            pool.submit(predict_module._extract_in_worker, "text", name)
+            for name in ("a.pdf", "b.pdf")
+        ]
+        llm.started.wait()
+        llm.stop.set()
+
+    assert llm.calls.value == 2
+    for future in futures:
+        with pytest.raises(CancelledError):
+            future.result()
 
 
 def test_predict_keeps_completed_rows_on_failure(
