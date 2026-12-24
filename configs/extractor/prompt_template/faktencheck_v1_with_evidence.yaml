@@ -2,12 +2,13 @@
 # Asks for an exact quote supporting each extracted value.
 
 defaults:
-  - faktencheck_v1
-
-evidence_instructions: |-
-  Allerdings besteht jedes Feld aus einem
-  "content"-Unterfeld, in dem du die eigentliche Antwort einträgst und einem "evidence_anchor"-Unterfeld, in dem
-  du die Textstelle (als exaktes Zitat) angibst, die deine Antwort am besten belegt.
+  - introduction: read_full_text
+  - document_context: germany_focused_biodiversity_study
+  - study_task: identify_biodiversity_findings_per_following_schema
+  - answer_rules: semicolon_separated_list_of_choices_with_missing_info_examples
+  - json_instructions: return_only_json_for_following_schema
+  - evidence_instructions: exact_quote_qualifying
+  - user_message: inline_markdown_document
 
 system_message: |
   {introduction}

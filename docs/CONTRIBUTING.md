@@ -142,7 +142,9 @@ Run `just -l` to see what commands are available.
 
 Pushing to main is prohibited. If you want to contribute code, open a pull request against main.
 
-All contributions need to be documented, both in the [PR description](#pr-description), and in the repo's [Documentation](#documentation).
+Describe every contribution in the [PR description](#pr-description). Update the [project documentation](#documentation) when users or contributors need new guidance or the change would make existing guidance inaccurate.
+
+For example, document a new command-line option alongside the command that accepts it. A fix that restores documented behavior usually needs no change to the guide.
 
 PRs must be reviewed.
 
@@ -177,7 +179,7 @@ For more info, check section [Local checks and CI commands](#local-checks-and-ci
 Use
 
 - `feat/description-here` for any new features.
-- `docs/description-here` for documentation work. (other branches, e.g. `feat/` are expected to document their features too.)
+- `docs/description-here` for documentation work.
 - `fix/description-here` for (bug)fixes.
 - `hotfix/description-here` for urgent fixes.
 

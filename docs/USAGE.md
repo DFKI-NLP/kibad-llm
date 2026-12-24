@@ -21,12 +21,13 @@
         - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
-        - [Faktencheck prompts](#faktencheck-prompts)
         - [Codex file inputs](#codex-file-inputs)
     - [Prediction confidence](#prediction-confidence)
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
     - [Token usage in prediction results](#token-usage-in-prediction-results)
     - [Evaluation](#evaluation)
+        - [Faktencheck value classes](#faktencheck-value-classes)
+        - [Prediction usage](#prediction-usage)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
 
@@ -272,6 +273,19 @@ For Codex runs, `job_return_value.json` and `job_return_value.md` in the Hydra r
 
 ### Prompt templates and schema descriptions
 
+Select a prompt template with `extractor/prompt_template=<preset>`. Some presets let you override individual instructions through Hydra configuration groups. See the [prompt template directory](/configs/extractor/prompt_template) for available presets and variants.
+
+This example adds a biodiversity trends specialist persona to the basic Organism Trends prompt and prints the resulting configuration without running inference.
+
+```bash
+uv run -m kibad_llm.predict \
+  extractor/prompt_template=organism_trends_v1 \
+  extractor/prompt_template/introduction=read_full_text_as_biodiversity_trends_specialist \
+  --cfg job --package extractor.prompt_template
+```
+
+> **Use one shared prompt template across extraction passes.** Each pass can use a different schema. Loading a composed template under `extractor.overrides.<pass>.prompt_template` can silently leave that template incomplete and change the shared template.
+
 Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message.
 
 Define reusable fragments as keys alongside the message templates and reference them by name in either message. A derived Hydra config can override each fragment individually.
@@ -327,12 +341,6 @@ prompt_template:
 ```
 
 `use_wrapped_schema_in_prompt` selects the schema for `{schema}`, `{schema_description}`, and Codex's `{schema_filename}` independently of guided decoding. Set it to `false` to use the original schema in templates that explain the wrappers themselves.
-
-#### Faktencheck prompts
-
-Use `extractor/prompt_template=faktencheck_v1` for general instructions or `faktencheck_core_v1` to add questions about habitats, ecosystem types, taxa, and biodiversity levels. Select the extraction schema separately with `extractor/schema`.
-
-Both families use the same suffixes. For example, `faktencheck_v1_with_chunking` and `faktencheck_core_v1_with_chunking` share the persona, chunking, and evidence instructions. Each core template inherits its counterpart and overrides only the [study task](/configs/extractor/prompt_template/fragments/faktencheck_core.yaml).
 
 #### Codex file inputs
 
@@ -420,12 +428,10 @@ Metadata is retained even if response parsing, schema validation, or reasoning e
 
 ### Evaluation
 
-To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. Both still score open-class names such as `project`, `location.name` and `taxa.scientific_name`.
+To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both score the same information and exclude [free text](#faktencheck-value-classes) such as `conservation_area.description`. They differ in how they match compound entries.
 
-- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. For compound entries, all scored subfields must match together.
-- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) scores the same information as 35 independent fields and subfields. A correct ecosystem category earns credit even when the term is wrong.
-
-Both presets exclude `management_measure` and `impulse_measure` entirely. Only `description` identifies each measure, so scoring `success` alone could give full credit for outcomes assigned to the wrong measures. Both presets retain `conservation_area.name` and `conservation_area.success`.
+- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. All scored subfields must match within one entry. For example, `conservation_area.name` and `conservation_area.success` must match as a pair.
+- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) flattens compound entries and scores 35 fields and subfields independently. A correct `success` value earns credit even when the area name differs.
 
 ```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
@@ -446,6 +452,20 @@ See [configs/evaluate.yaml](/configs/evaluate.yaml) for further information and 
 Note: The `confusion_matrix` metric calculates the confusion matrix just for a single field, which needs to be specified (`metric.field=<field>`). To evaluate multiple fields at once, use multirun below.
 
 See [evaluation presets](/configs/experiment/evaluate) for other experiment setups and [metrics](/configs/metric) for the underlying metrics.
+
+#### Faktencheck value classes
+
+| Value class  | Meaning                             | Example field                   |
+| ------------ | ----------------------------------- | ------------------------------- |
+| Closed class | A value from a fixed vocabulary.    | `conservation_area.success`     |
+| Open class   | A name or label with no fixed list. | `conservation_area.name`        |
+| Free text    | Prose that allows paraphrasing.     | `conservation_area.description` |
+
+Both presets exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. They keep open-class names such as `project`, `location.name` and `taxa.scientific_name` because they identify entities.
+
+For example, `NSG Sonnenberg` and `Naturschutzgebiet Sonnenberg` can name the same area, but exact matching treats the abbreviation and the full name as different strings. If both entries report `ja` for `success`, only the flat preset gives credit for that value.
+
+Both presets exclude `management_measure` and `impulse_measure` entirely. Without `description`, the remaining `success` value cannot identify the measure. Scoring it alone could give full credit for outcomes assigned to the wrong measures.
 
 #### Prediction usage
 

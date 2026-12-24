@@ -1,8 +1,12 @@
 # Whole document and schema inline. No extra questions about core fields.
 
 defaults:
-  - default
-  - fragments/faktencheck@_here_
+  - introduction: read_full_text
+  - document_context: germany_focused_biodiversity_study
+  - study_task: identify_biodiversity_findings_per_following_schema
+  - answer_rules: semicolon_separated_list_of_choices_with_missing_info_examples
+  - json_instructions: return_only_json_for_following_schema
+  - user_message: inline_markdown_document
 
 system_message: |
   {introduction}

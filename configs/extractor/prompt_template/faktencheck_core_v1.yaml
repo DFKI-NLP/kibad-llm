@@ -2,4 +2,4 @@
 
 defaults:
   - faktencheck_v1
-  - fragments/faktencheck_core@_here_
+  - override study_task: analyse_study_scope_and_identify_biodiversity_findings_per_following_schema

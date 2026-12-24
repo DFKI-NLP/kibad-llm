@@ -1,15 +1,4 @@
-# Shared Faktencheck instructions for reading the study, selecting answers, and returning JSON.
-
-introduction: Bitte lies den folgenden Text vollständig.
-
-document_context: |-
-  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität, und bezieht sich meist
-  auf eine Gegend in Deutschland oder Gesamtdeutschland.
-
-study_task: |-
-  Prüfe, ob der Text biodiversitätsbezogene
-  wissenschaftliche Erkenntnisse enthält. Sammle diese und weitere Informationen entsprechend dem nachfolgenden
-  Schema.
+# @package extractor.prompt_template
 
 answer_rules: |-
   Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, und daher manche der
@@ -22,7 +11,3 @@ answer_rules: |-
   identifizieren und auch belegen kannst. Für nicht im Text vorhandene Informationen lasse die entsprechenden Antwortfelder leer.
   Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen, wiederhole sie also nicht mehrfach.
   Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.
-
-json_instructions: |-
-  Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
-  Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück.

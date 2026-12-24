@@ -3,7 +3,7 @@
 
 defaults:
   - faktencheck_v1_with_chunking
-  - fragments/confidence@_here_
+  - confidence_instructions: per_value_scale_1_to_5
 
 system_message: |
   {introduction}

@@ -1,0 +1,5 @@
+# @package extractor.prompt_template
+
+document_context: |-
+  Der Text ist eine Biodiversitätsstudie oder ein Bericht oder ein Teil davon zum Stand der Biodiversität für den Lebensraum 'Wald',
+  und bezieht sich meist auf eine Gegend in Deutschland oder auf Gesamtdeutschland.

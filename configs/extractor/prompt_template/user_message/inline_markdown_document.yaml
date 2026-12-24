@@ -1,0 +1,6 @@
+# @package extractor.prompt_template
+
+user_message: |
+  Dokument in Markdown Format:
+
+  {document}

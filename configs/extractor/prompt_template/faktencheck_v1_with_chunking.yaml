@@ -2,8 +2,6 @@
 # Ecosystem specialist persona. Requests an exact quote per value.
 
 defaults:
-  - faktencheck_v1_with_evidence_and_persona
-
-document_context: |-
-  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität oder ein Teil davon, und bezieht sich meist
-  auf eine Gegend in Deutschland oder Gesamtdeutschland.
+  - faktencheck_v1_with_evidence
+  - override introduction: read_full_text_as_ecosystem_research_specialist
+  - override document_context: germany_focused_biodiversity_study_or_chunk

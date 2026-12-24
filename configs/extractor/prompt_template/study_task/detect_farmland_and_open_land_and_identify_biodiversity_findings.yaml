@@ -1,0 +1,6 @@
+# @package extractor.prompt_template
+
+study_task: |-
+  Prüfe, ob der Text biodiversitätsbezogene wissenschaftliche Erkenntnisse enthält.
+  Analysiere dafür zunächst den Rahmen der Studie / des Berichts: Geht es
+  um den Lebensraum 'Agrar- und Offenland'?
