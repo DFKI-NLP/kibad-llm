@@ -152,14 +152,16 @@ Approved PRs should be squash merged to keep the tree clean.
 
 ### PR description
 
-A PR description needs to document:
+Use these headings in order. The examples show how to describe a single change across the four sections.
 
-- the reason and goal of the PR.
-- the changes made, and possibly why they were made.
-- the issues they work towards closing.
-- the PRs they depend on.
-- migration instructions, if needed.
-- simple testing instructions for reviewers.
+| Heading                      | What to include                                                                                | Example                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `## Why`                     | Explain the problem and the intended outcome. Link the issues the PR addresses.                | Reference files can contain invalid habitat labels. We want to catch them before evaluation.         |
+| `## How`                     | Describe the approach and explain key design decisions. Link any PRs this one depends on.      | Validate each record against a schema that reuses the extraction vocabulary.                         |
+| `## Changes`                 | Summarize the concrete changes by feature or file. Include migration instructions when needed. | Add a JSONL validator, a reference schema, and tests for invalid labels.                             |
+| `## Verification` (optional) | Tell reviewers how to check the change and what result to expect.                              | Run the validator on a record with an unknown habitat. The error should identify the line and field. |
+
+For a simple check, you can include the instructions under **Changes** and omit **Verification**.
 
 ### CI/CD
 
