@@ -1,0 +1,6 @@
+# @package extractor.prompt_template
+
+study_task: |-
+  Prüfe, ob der Text biodiversitätsbezogene
+  wissenschaftliche Erkenntnisse enthält. Sammle diese und weitere Informationen entsprechend dem
+  Schema.

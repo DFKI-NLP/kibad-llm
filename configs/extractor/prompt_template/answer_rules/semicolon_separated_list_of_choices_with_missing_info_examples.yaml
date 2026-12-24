@@ -1,0 +1,13 @@
+# @package extractor.prompt_template
+
+answer_rules: |-
+  Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, und daher manche der
+  abgefragten Informationen fehlen, lasse die entsprechenden Felder in deiner Antwort leer.
+
+  Der Text ist als Markdown formatiert.
+  Gib die Antworten auf Deutsch, auch wenn der Text auf Englisch ist.
+  Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, wähle nur aus den durch Semikolon getrennten Antwortmöglichkeiten.
+  Extrahiere dabei nur, was auch im Text steht, konzentriere dich daher auf die Informationen, die du sicher
+  identifizieren und auch belegen kannst. Für nicht im Text vorhandene Informationen lasse die entsprechenden Antwortfelder leer.
+  Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen, wiederhole sie also nicht mehrfach.
+  Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.

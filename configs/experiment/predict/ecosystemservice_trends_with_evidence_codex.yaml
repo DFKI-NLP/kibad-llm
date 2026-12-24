@@ -1,0 +1,11 @@
+# @package _global_
+
+defaults:
+  - ecosystemservice_trends
+  - override /extractor: simple
+  - override /extractor/llm: codex
+  - override /extractor/prompt_template: ecosystem_service_with_evidence_codex
+
+extractor:
+  use_guided_decoding: false
+  validate_with_schema: true

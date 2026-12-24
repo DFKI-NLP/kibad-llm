@@ -2,6 +2,12 @@
 # and aggregates the results per key unanimously (i.e., only if all extractions agree
 # on the same value, otherwise an error is raised)
 
+# IMPORTANT
+# Use one shared prompt template across all passes. Schemas can vary by pass.
+# Shared prompt components always target `extractor.prompt_template`. Selecting a
+# preset under `extractor.overrides.<pass>.prompt_template` can silently leave
+# that pass with an incomplete template and change the shared template.
+
 defaults:
   # example with two setups (setup_ad and setup_b) that use different dummy (..._simple) schemas:
   # - schema@overrides.setup_a.schema: faktencheck_simple

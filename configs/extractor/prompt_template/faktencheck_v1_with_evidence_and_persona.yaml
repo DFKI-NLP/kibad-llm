@@ -1,0 +1,6 @@
+# Whole document and schema inline. No extra questions about core fields.
+# Ecosystem specialist persona. Requests an exact quote per value.
+
+defaults:
+  - faktencheck_v1_with_evidence
+  - override introduction: read_full_text_as_ecosystem_research_specialist

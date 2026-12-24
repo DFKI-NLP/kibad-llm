@@ -1,0 +1,13 @@
+# @package _global_
+
+# This experiment is faktencheck_single_schema with chunking: a single schema for all fields
+# in the Faktencheck database, extracted from each chunk of the document. It is the baseline
+# for faktencheck_subgroup_schemata_with_chunking and uses the same prompt template.
+
+# To execute this experiment run:
+# uv run -m kibad_llm.predict experiment/predict=faktencheck_single_schema_with_chunking pdf_directory=path/to/pdf/files
+
+defaults:
+  - override /extractor: chunking
+  - override /extractor/schema: faktencheck_all
+  - override /extractor/prompt_template: faktencheck_core_v1_with_chunking

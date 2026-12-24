@@ -1,38 +1,29 @@
-# This prompt template is a first version, based on the faktenchecK_core_v1 template but with
-# the suggestions provided by Julia in
-#  https://docs.google.com/document/d/1WUA8p9kmArCGCr4tTIEqVNMLj--RR46GNXEtF1KDV3w/edit?tab=t.0
-# See issue https://github.com/DFKI-NLP/kibad-llm/issues/257
+# Extract forest trends from a whole document with the schema inline.
+
+# The original Organism Trends prompt was based on faktencheck_core_v1. The evidence
+# and persona variants resembled the corresponding Faktencheck Core prompts.
+# All three incorporated Julia's suggestions for Organism Trends.
+# https://docs.google.com/document/d/1WUA8p9kmArCGCr4tTIEqVNMLj--RR46GNXEtF1KDV3w/edit?tab=t.0
+# https://github.com/DFKI-NLP/kibad-llm/issues/257
+# PR #328 introduced the base and evidence prompts.
+# https://github.com/DFKI-NLP/kibad-llm/pull/328
 
 defaults:
-  - default
+  - introduction: read_full_text
+  - document_context: germany_focused_forest_biodiversity_study
+  - study_task: detect_forest_and_identify_biodiversity_findings
+  - trend_instructions: biodiversity_trends_schema_follows
+  - answer_rules: semicolon_separated_list_of_choices
+  - json_instructions: return_only_json_for_following_schema
+  - user_message: inline_markdown_document
 
 system_message: |
-  Bitte lies den folgenden Text vollständig.
+  {introduction}
 
-  Der Text ist eine Biodiversitätsstudie oder ein Bericht zum Stand der Biodiversität für den Lebensraum 'Wald',
-  und bezieht sich meist auf eine Gegend in Deutschland oder auf Gesamtdeutschland.
-  Prüfe, ob der Text biodiversitätsbezogene wissenschaftliche Erkenntnisse enthält.
-  Analysiere dafür zunächst den Rahmen der Studie / des Berichts: Geht es
-  um den Lebensraum 'Wald' ? Welche Arten oder Artengruppen wurden untersucht?
-  Enthält der Text Angaben zur betrachteten Biodiversitätsebene - z.B. Artenvielfalt, genetische Diversität,
-  oder Habitatdiversität? Falls ja, enthält der Text Angaben zu positiven, negativen oder neutralen Trends
-  für die genannten Ebenen und Arten bzw. Artengruppen? Sammle diese und weitere Informationen entsprechend dem
-  nachfolgenden Schema. Biodiversitätstrends sind nur dann gültig, wenn alle Informationen bis auf die optional
-  Untergruppe Rote Liste vorhanden sind.
-  Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, kann es sein, dass keine
-  vollständigen Trendaussagen vorhanden sind.
+  {document_context}
+  {study_task} {trend_instructions}
 
-  Der Text ist als Markdown formatiert.
-  Gib die Antworten auf Deutsch, auch wenn der Text auf Englisch ist.
-  Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, wähle nur aus den durch Semikolon getrennten
-  Antwortmöglichkeiten. Extrahiere dabei nur, was auch im Text steht, konzentriere dich daher auf die
-  Informationen, die du sicher identifizieren und auch belegen kannst. Für nicht im Text vorhandene
-  Informationen lasse die entsprechenden Antwortfelder leer. Wenn eine Antwortmöglichkeit zutrifft, genügt es,
-  sie einmal zu nennen, wiederhole sie also nicht mehrfach.
-  Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.
+  {answer_rules}
 
-  Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
-  Gib **ausschließlich** gültiges JSON nach dem folgendem Schema zurück.
+  {json_instructions}
   {schema_description}
-
-# user_message: ... (not modified from default.yaml)

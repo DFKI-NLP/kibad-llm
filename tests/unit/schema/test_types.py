@@ -1,3 +1,6 @@
+"""Check the extraction schemas and the vocabularies used in their prompts."""
+
+from collections import Counter
 import json
 import re
 from typing import Any
@@ -16,6 +19,9 @@ from kibad_llm.schema.types import (
     DirectionalEinflussEnum,
     EcosystemStudyEcosystemServiceTrends,
     EcosystemStudyEcosystemServiceTrendsWithoutHabitat,
+    EcosystemType,
+    EcosystemTypeCategoryEnum,
+    EcosystemTypeTermEnum,
     EinflussEnum,
     GradientBiodiversityFacetEnum,
     HabitatEnum,
@@ -65,6 +71,16 @@ def test_compound_models(model_cls: type[BaseModel]):
     assert schema == expected
 
 
+def test_ecosystem_type_description_lists_each_term_once() -> None:
+    """Keep the names in the category instructions in sync with the allowed terms."""
+    description = " ".join(EcosystemType.model_json_schema()["description"].split())
+    groups = re.findall(r"\(Namen\) möglich: (.*?)(?:\. |$)", description)
+    assert len(groups) == len(EcosystemTypeCategoryEnum)
+
+    terms = [term for group in groups for term in group.split("; ")]
+    assert Counter(terms) == Counter(term.value for term in EcosystemTypeTermEnum)
+
+
 CATEGORICAL_FACETS = {facet.value for facet in CategoricalBiodiversityFacetEnum}
 GRADIENT_FACETS = {facet.value for facet in GradientBiodiversityFacetEnum}
 OTHER_FACETS = {facet.value for facet in OtherBiodiversityFacetEnum}
@@ -73,7 +89,7 @@ OTHER_FACETS = {facet.value for facet in OtherBiodiversityFacetEnum}
 def _prompt_oesl_by_themenkomplex() -> dict[str, list[str]]:
     """Read the closed ÖSL list per Themenkomplex from the ecosystem-service prompt."""
     path = PROJ_ROOT / "configs" / "extractor" / "prompt_template" / "ecosystem_service.yaml"
-    prompt = yaml.safe_load(path.read_text(encoding="utf-8"))["system_message"]
+    prompt = yaml.safe_load(path.read_text(encoding="utf-8"))["extraction_instructions"]
     section = prompt.split("## Themenkomplexe")[1].split("## ÖSL/ÖSF")[0]
     names = "|".join(re.escape(theme.value) for theme in ThemenkomplexEnum)
     matches = re.findall(

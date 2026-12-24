@@ -1,3 +1,5 @@
+<!-- Guide to preparing data, choosing extraction prompts, and evaluating predictions. -->
+
 # Usage Instructions
 
 ## Table of Contents
@@ -16,6 +18,7 @@
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
     - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
+        - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
         - [Codex file inputs](#codex-file-inputs)
@@ -23,7 +26,9 @@
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
     - [Token usage in prediction results](#token-usage-in-prediction-results)
     - [Evaluation](#evaluation)
+        - [Faktencheck value classes](#faktencheck-value-classes)
         - [Corrected dev-set-100](#corrected-dev-set-100)
+        - [Prediction usage](#prediction-usage)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
 
@@ -188,8 +193,6 @@ pdf_directory=path/to/pdf/files
 
 This will process all PDF files in `pdf_directory` and save the result in a JSON line file. See [data/readme.md](/data/readme.md) for a description of the various PDF datasets available, and their storage locations.
 
-Each prediction row includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8. The hash is saved in both modes of `store_text_in_predictions` so that externally supplied Markdown can be verified when the `text` field is omitted.
-
 See [configs/predict](/configs/predict.yaml) for further information and options.
 
 **NOTE:** If you plan on using OpenAI API models such as 'gpt_5' or access-restricted Huggingface models such as
@@ -222,6 +225,28 @@ Use this to send more than one simultaneous request to vLLM.
 
 </details>
 
+#### Text store
+
+Each prediction includes `text_hash`, the lowercase hexadecimal SHA-256 digest of the exact Markdown passed to the extractor, encoded as UTF-8.
+
+By default, `predict` saves each distinct input once as `<text_store_dir>/<text_hash>.md` and omits the `text` field from predictions. The store defaults to `<paths.save_dir>/texts` (normally the gitignored top-level `texts/`).
+
+Use `store_text_in_predictions=true` to also embed the Markdown in each prediction. To keep only the embedded copy, set `text_store_dir=null store_text_in_predictions=true`. With `text_store_dir=null` alone, `predict` writes no Markdown file and each prediction keeps only the input’s hash. You need another copy of the exact Markdown to recover the input.
+
+Before reusing an existing file, `predict` compares its bytes with the current Markdown input. If they differ, `predict` stops before extraction, reports the path and leaves the file untouched.
+
+On the cluster, [link `texts/` to persistent storage](/models/README.md#full-project-srun) before running `run_in_process.sh --ref`. Follow the [results contribution guide](https://github.com/DFKI-NLP/kibad-llm-results/blob/main/docs/CONTRIBUTING-EXPERIMENTS.md) to transfer the required texts to the private results repository (`data/results/texts/`). Use the run’s actual `text_store_dir` if you changed the storage location.
+
+**Keep the originals until you verify the contents in the results checkout**, including files already there. The results check only confirms availability. [PDF conversion can vary between runs](https://github.com/DFKI-NLP/kibad-llm/issues/698), so converting a PDF again may produce a different hash and leave the original input unrecoverable.
+
+For each file, set the shell variable `text_hash` to the value from the corresponding prediction row. From the `kibad-llm` project root, run this command to verify the file’s bytes against that hash.
+
+```bash
+printf '%s  %s\n' "$text_hash" "data/results/texts/$text_hash.md" | sha256sum --check
+```
+
+To convert a set of PDFs and save their texts without calling an LLM, run `predict` with `extractor.llm=null`.
+
 #### Codex extraction backend
 
 Install Codex CLI on a Linux host that supports its restricted filesystem sandbox. The backend checks `CODEX_API_KEY` first, then `OPENAI_API_KEY`, including a project key loaded from `.env`. The first available key selects the API project for the run, even if the host also has a saved Codex login.
@@ -243,6 +268,8 @@ For Organism Trends V1, set `experiment/predict=organism_trends_with_evidence_co
 
 The confidence presets ask Codex for an integer score from 1 to 5 for each extracted value. Predictions store the score alongside the evidence in `structured_with_metadata`.
 
+For ecosystem service trends on the Wald development set, use [`experiment/predict=ecosystemservice_trends_with_evidence_codex`](/configs/experiment/predict/ecosystemservice_trends_with_evidence_codex.yaml). It reuses the forest instructions and evidence schema from [`ecosystemservice_trends`](/configs/experiment/predict/ecosystemservice_trends.yaml) and processes each PDF's full Markdown in one Codex invocation.
+
 These presets stage the source Markdown and the wrapped JSON Schema as files. See [Codex file inputs](#codex-file-inputs) to reference them in a custom prompt. You can override `extractor.llm.reasoning_effort` (default `high`) and `extractor.llm.timeout` (default 600 seconds).
 
 These presets set `extractor.use_guided_decoding=false` and validate the response after inference by default (`extractor.validate_with_schema=true`). Keep `extractor.request_parameters` empty. Codex rejects guided decoding and additional request parameters before starting the CLI.
@@ -258,6 +285,19 @@ For Codex runs, `job_return_value.json` and `job_return_value.md` in the Hydra r
 <a id="schema-descriptions-in-prompts"></a>
 
 ### Prompt templates and schema descriptions
+
+Select a prompt template with `extractor/prompt_template=<preset>`. Some presets let you override individual instructions through Hydra configuration groups. See the [prompt template directory](/configs/extractor/prompt_template) for available presets and variants.
+
+This example adds a biodiversity trends specialist persona to the basic Organism Trends prompt and prints the resulting configuration without running inference.
+
+```bash
+uv run -m kibad_llm.predict \
+  extractor/prompt_template=organism_trends_v1 \
+  extractor/prompt_template/introduction=read_full_text_as_biodiversity_trends_specialist \
+  --cfg job --package extractor.prompt_template
+```
+
+> **Use one shared prompt template across extraction passes.** Each pass can use a different schema. Loading a composed template under `extractor.overrides.<pass>.prompt_template` can silently leave that template incomplete and change the shared template.
 
 Put message text in `prompt_template` under `system_message` or `user_message`. Use `{schema}` for inline JSON Schema and `{schema_description}` for a readable description. Template fields can appear in either message.
 
@@ -401,12 +441,10 @@ Metadata is retained even if response parsing, schema validation, or reasoning e
 
 ### Evaluation
 
-To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. Both still score open-class names such as `project`, `location.name` and `taxa.scientific_name`.
+To evaluate saved predictions against the original Faktencheck annotations (`data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl`), choose one of two micro-F1 presets. Both score the same information and exclude [free text](#faktencheck-value-classes) such as `conservation_area.description`. They differ in how they match compound entries.
 
-- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. For compound entries, all scored subfields must match together.
-- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) scores the same information as 35 independent fields and subfields. A correct ecosystem category earns credit even when the term is wrong.
-
-Both presets exclude `management_measure` and `impulse_measure` entirely. Only `description` identifies each measure, so scoring `success` alone could give full credit for outcomes assigned to the wrong measures. Both presets retain `conservation_area.name` and `conservation_area.success`.
+- [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. All scored subfields must match within one entry. For example, `conservation_area.name` and `conservation_area.success` must match as a pair.
+- [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) flattens compound entries and scores 35 fields and subfields independently. A correct `success` value earns credit even when the area name differs.
 
 ```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
@@ -427,6 +465,20 @@ See [configs/evaluate.yaml](/configs/evaluate.yaml) for further information and 
 Note: The `confusion_matrix` metric calculates the confusion matrix just for a single field, which needs to be specified (`metric.field=<field>`). To evaluate multiple fields at once, use multirun below.
 
 See [evaluation presets](/configs/experiment/evaluate) for other experiment setups and [metrics](/configs/metric) for the underlying metrics.
+
+#### Faktencheck value classes
+
+| Value class  | Meaning                             | Example field                   |
+| ------------ | ----------------------------------- | ------------------------------- |
+| Closed class | A value from a fixed vocabulary.    | `conservation_area.success`     |
+| Open class   | A name or label with no fixed list. | `conservation_area.name`        |
+| Free text    | Prose that allows paraphrasing.     | `conservation_area.description` |
+
+Both presets exclude the free-text subfields `description` and `details` because exact matching penalizes paraphrases. They keep open-class names such as `project`, `location.name` and `taxa.scientific_name` because they identify entities.
+
+For example, `NSG Sonnenberg` and `Naturschutzgebiet Sonnenberg` can name the same area, but exact matching treats the abbreviation and the full name as different strings. If both entries report `ja` for `success`, only the flat preset gives credit for that value.
+
+Both presets exclude `management_measure` and `impulse_measure` entirely. Without `description`, the remaining `success` value cannot identify the measure. Scoring it alone could give full credit for outcomes assigned to the wrong measures.
 
 #### Corrected dev-set-100
 

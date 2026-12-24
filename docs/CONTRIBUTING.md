@@ -66,6 +66,9 @@ High-level overview of contributor-relevant paths (local caches and other genera
 ├── predictions/                <- Local/generated prediction JSONL outputs grouped by experiment/run; created when
 │                                  executing prediction pipelines. This top-level directory should never contain
 │                                  committed data and may be symlinked to shared storage on the cluster.
+├── texts/                      <- Local/generated text store of the Markdown texts that predictions were made on
+│                                  (`<text_hash>.md`, see `kibad_llm.text_store`); created when executing prediction
+│                                  pipelines. Never committed here; copy referenced texts to the results repository.
 ├── references/                 <- Data dictionaries, manuals, and all other explanatory materials (not yet used).
 ├── reports/
 │   └── figures/                <- Legacy/outdated location for generated figures; current checked-in result artefacts
@@ -86,7 +89,8 @@ High-level overview of contributor-relevant paths (local caches and other genera
 │       ├── evaluate.py         <- Hydra entry point for metric computation against references.
 │       ├── metric.py           <- Shared metric interface/types used by evaluators.
 │       ├── predict.py          <- Hydra entry point for PDF-to-structured-prediction runs.
-│       └── preprocessing.py    <- PDF/content preprocessing helpers used before extraction.
+│       ├── preprocessing.py    <- PDF/content preprocessing helpers used before extraction.
+│       └── text_store.py       <- Content-addressed store of the Markdown texts that predictions were made on.
 │
 ├── scripts/                    <- Repository maintenance scripts, currently focused on building documentation.
 │
@@ -138,7 +142,9 @@ Run `just -l` to see what commands are available.
 
 Pushing to main is prohibited. If you want to contribute code, open a pull request against main.
 
-All contributions need to be documented, both in the [PR description](#pr-description), and in the repo's [Documentation](#documentation).
+Describe every contribution in the [PR description](#pr-description). Update the [project documentation](#documentation) when users or contributors need new guidance or the change would make existing guidance inaccurate.
+
+For example, document a new command-line option alongside the command that accepts it. A fix that restores documented behavior usually needs no change to the guide.
 
 PRs must be reviewed.
 
@@ -173,7 +179,7 @@ For more info, check section [Local checks and CI commands](#local-checks-and-ci
 Use
 
 - `feat/description-here` for any new features.
-- `docs/description-here` for documentation work. (other branches, e.g. `feat/` are expected to document their features too.)
+- `docs/description-here` for documentation work.
 - `fix/description-here` for (bug)fixes.
 - `hotfix/description-here` for urgent fixes.
 
