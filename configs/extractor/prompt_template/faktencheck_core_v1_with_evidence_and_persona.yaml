@@ -3,4 +3,4 @@
 
 defaults:
   - faktencheck_v1_with_evidence_and_persona
-  - override study_task: analyse_subject_and_identify_biodiversity_findings_per_schema
+  - override study_task: analyse_study_scope_and_identify_biodiversity_findings_per_schema
