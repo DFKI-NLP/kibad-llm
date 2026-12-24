@@ -421,6 +421,8 @@ To evaluate saved predictions against the original Faktencheck annotations (`dat
 - [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. All scored subfields must match within one entry. For example, `conservation_area.name` and `conservation_area.success` must match as a pair.
 - [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) flattens compound entries and scores 35 fields and subfields independently. A correct `success` value earns credit even when the area name differs.
 
+For multi-valued fields, both presets treat `null` and `[]` as an empty set of labels in predictions and references. For example, predicting `["Wald"]` for `habitat` counts as a false positive if the reference contains either `null` or `[]`. An empty prediction against `["Wald"]` counts as a false negative.
+
 ```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
   experiment/evaluate=faktencheck_without_free_text_f1_micro_flat \
