@@ -2,5 +2,5 @@
 
 defaults:
   - organism_trends_v1_with_evidence
-  - override introduction: organism_trends_persona
-  - override document_context: organism_trends_chunk
+  - override introduction: read_full_text_as_biodiversity_trends_specialist
+  - override document_context: germany_focused_forest_biodiversity_study_or_chunk

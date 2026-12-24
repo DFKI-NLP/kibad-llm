@@ -9,13 +9,13 @@
 # https://github.com/DFKI-NLP/kibad-llm/pull/328
 
 defaults:
-  - introduction: default
-  - document_context: organism_trends
-  - study_task: organism_trends
-  - trend_instructions: organism_trends
-  - answer_rules: organism_trends
-  - json_instructions: default
-  - user_message: inline
+  - introduction: read_full_text
+  - document_context: germany_focused_forest_biodiversity_study
+  - study_task: detect_forest_and_identify_biodiversity_findings
+  - trend_instructions: biodiversity_trends
+  - answer_rules: semicolon_separated_list_of_choices
+  - json_instructions: return_only_schema_compliant_json
+  - user_message: inline_markdown_document
 
 system_message: |
   {introduction}

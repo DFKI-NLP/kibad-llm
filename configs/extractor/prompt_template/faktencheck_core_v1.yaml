@@ -2,4 +2,4 @@
 
 defaults:
   - faktencheck_v1
-  - override study_task: faktencheck_core
+  - override study_task: analyse_study_scope_and_identify_biodiversity_findings_per_schema
