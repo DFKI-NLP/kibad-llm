@@ -29,6 +29,7 @@
         - [Prediction usage](#prediction-usage)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
+- [Validate JSONL files](#validate-jsonl-files)
 
 > [!WARNING]
 > All commands below assume that you are in the root directory of this project (where this `USAGE.md` is located).
@@ -420,6 +421,8 @@ To evaluate saved predictions against the original Faktencheck annotations (`dat
 - [`faktencheck_without_free_text_f1_micro`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro.yaml) scores 27 top-level fields. All scored subfields must match within one entry. For example, `conservation_area.name` and `conservation_area.success` must match as a pair.
 - [`faktencheck_without_free_text_f1_micro_flat`](/configs/experiment/evaluate/faktencheck_without_free_text_f1_micro_flat.yaml) flattens compound entries and scores 35 fields and subfields independently. A correct `success` value earns credit even when the area name differs.
 
+For multi-valued fields, both presets treat `null` and `[]` as an empty set of labels in predictions and references. For example, predicting `["Wald"]` for `habitat` counts as a false positive if the reference contains either `null` or `[]`. An empty prediction against `["Wald"]` counts as a false negative.
+
 ```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
   experiment/evaluate=faktencheck_without_free_text_f1_micro_flat \
@@ -535,3 +538,20 @@ uv run -m kibad_llm.evaluate \
   +hydra.callbacks.save_job_return.multirun_markdown_group_by=my_variable \
   --multirun
 ```
+
+## Validate JSONL files
+
+Use [`validate_jsonl`](reference/kibad_llm/data_integration/validate_jsonl.md) to check prediction or reference JSONL files against a Pydantic model.
+
+```bash
+uv run -m kibad_llm.data_integration.validate_jsonl \
+  --model kibad_llm.schema.types.EcosystemStudyFeaturesCoreFields \
+  --data-path structured --id-path file_name \
+  predictions.jsonl
+```
+
+- `--model` specifies the model’s import path. For reference files, see the [Faktencheck reference schemas](reference/kibad_llm/schema/reference.md). Both require all annotation keys and accept `null` or a list for multi-valued fields.
+- `--data-path` selects a nested value to validate. Omit it to validate the entire record.
+- `--id-path` adds the record ID to error messages and checks for duplicate IDs within each file.
+
+Both optional paths use dot-separated keys starting at the record root.

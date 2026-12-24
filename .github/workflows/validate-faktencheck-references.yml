@@ -1,0 +1,72 @@
+name: Validate Faktencheck references
+
+on:
+  pull_request:
+    branches: [main, "release/*"]
+    paths:
+      - data/interim/faktencheck-db/*.jsonl
+      - src/kibad_llm/schema/types.py
+      - src/kibad_llm/schema/reference.py
+      - src/kibad_llm/data_integration/validate_jsonl.py
+      - .github/workflows/validate-faktencheck-references.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Faktencheck reference validation
+    runs-on: ubuntu-latest
+    env:
+      CORE_FILES: |-
+        data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl
+      EXPORT_FILES: |-
+        data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl
+        data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Check that every JSONL file has exactly one schema
+        shell: python
+        run: |
+          import os
+          from collections import Counter
+          from pathlib import Path
+
+          directory = Path("data/interim/faktencheck-db")
+          actual = {str(path) for path in directory.glob("*.jsonl") if path.is_file()}
+          assigned = Counter(
+              os.environ["CORE_FILES"].splitlines() + os.environ["EXPORT_FILES"].splitlines()
+          )
+          errors = []
+          for path in sorted(actual - assigned.keys()):
+              errors.append(f"Unassigned JSONL file {path!r}")
+          for path in sorted(assigned.keys() - actual):
+              errors.append(f"Missing JSONL file {path!r}")
+          for path, count in assigned.items():
+              if count > 1:
+                  errors.append(f"Multiple schema assignments for {path!r}")
+          if errors:
+              workflow = ".github/workflows/validate-faktencheck-references.yml"
+              for error in errors:
+                  print(f"::error::{error}. Update CORE_FILES or EXPORT_FILES in {workflow}.")
+              raise SystemExit(1)
+      - name: Set up Python and uv
+        id: setup
+        uses: ./.github/actions/init-env
+        with:
+          os: ubuntu-latest
+          python: "3.12"
+      - name: Validate core references
+        run: |
+          mapfile -t files <<< "$CORE_FILES"
+          uv run --locked -m kibad_llm.data_integration.validate_jsonl \
+            --model kibad_llm.schema.reference.FaktencheckCoreReference \
+            --id-path zotitem_ptr_id "${files[@]}"
+      - name: Validate database exports
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          mapfile -t files <<< "$EXPORT_FILES"
+          uv run --locked -m kibad_llm.data_integration.validate_jsonl \
+            --model kibad_llm.schema.reference.FaktencheckReference \
+            --id-path zotitem_ptr_id "${files[@]}"
