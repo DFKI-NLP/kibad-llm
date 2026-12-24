@@ -328,13 +328,13 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     if output_file.parent != output_dir:
         raise ValueError("output_file_name must be a file name within the run directory")
     output_dir.mkdir(parents=True)
-    partial = output_dir / f"{output_file.name}.partial"
+    partial_predictions_file = output_dir / f"{output_file.name}.partial"
     store_text = cfg.get("store_text_in_predictions", True)
-    logger.info(f"Writing predictions to {partial} ...")
+    logger.info(f"Writing predictions to {partial_predictions_file} ...")
     t_start_extraction = time.perf_counter()
     with (
         _extract_from_documents(dataset, extractor, cfg.extractor_num_proc) as predictions,
-        partial.open("x", encoding="utf-8") as stream,
+        partial_predictions_file.open("x", encoding="utf-8") as stream,
     ):
         # The sorted PDF names are unique. Check both identity and count before publishing.
         rows = zip(file_names, text_hashes, predictions, strict=True)
@@ -352,7 +352,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     # Release any in-process model before compressing the output.
     del extractor
-    publish_jsonl(partial, output_file)
+    publish_jsonl(partial_predictions_file, output_file)
     logger.info(f"Wrote predictions to {output_file}")
 
     result = {
