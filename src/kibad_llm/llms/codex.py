@@ -15,12 +15,12 @@ from uuid import uuid4
 
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
 
+from kibad_llm.extraction_worker import raise_if_cancelled
 from kibad_llm.llms.base import (
     LLM,
     SCHEMA_DESCRIPTION_KWARGS_KEY,
     SCHEMA_DESCRIPTION_PLACEHOLDER,
     SCHEMA_PLACEHOLDER,
-    raise_if_cancelled,
 )
 from kibad_llm.llms.request import (
     PreparedRequest,

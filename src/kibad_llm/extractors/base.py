@@ -42,7 +42,8 @@ from typing import Any
 from jsonschema.validators import validator_for
 from llama_index.core.base.llms.types import ChatResponse
 
-from kibad_llm.llms.base import LLM, prepare_request, raise_if_cancelled
+from kibad_llm.extraction_worker import raise_if_cancelled
+from kibad_llm.llms.base import LLM, prepare_request
 from kibad_llm.llms.request import (
     SYSTEM_MESSAGE_KEY,
     USER_MESSAGE_KEY,

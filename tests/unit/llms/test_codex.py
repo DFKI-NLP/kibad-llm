@@ -610,6 +610,9 @@ def test_codex_skips_cancelled_request_waiting_for_login(tmp_path, monkeypatch):
         try:
             flock(file, operation | fcntl.LOCK_NB)
         except BlockingIOError:
+            monkeypatch.setattr(
+                "kibad_llm.llms.codex.raise_if_cancelled", Mock(side_effect=CancelledError)
+            )
             stop.set()
             flock(file, operation)
 
@@ -626,7 +629,6 @@ def test_codex_skips_cancelled_request_waiting_for_login(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setattr(fcntl, "flock", lock)
-    monkeypatch.setattr("kibad_llm.llms.base._cancellation_requested", stop.is_set)
     monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
     monkeypatch.setattr("kibad_llm.llms.codex.subprocess.run", run_cli)
     extract = partial(
@@ -646,17 +648,17 @@ def test_codex_skips_cancelled_request_waiting_for_login(tmp_path, monkeypatch):
 
 def test_codex_skips_inference_if_cancelled_during_probe(tmp_path, monkeypatch):
     """Check cancellation immediately before inference even with an API key."""
-    stop = Event()
 
     def run_probe(args, *, cwd, **kwargs):
         """Simulate a successful sandbox probe during which the parent stops the run."""
         assert args[1] == "sandbox"
         (cwd / "probe").touch()
-        stop.set()
+        monkeypatch.setattr(
+            "kibad_llm.llms.codex.raise_if_cancelled", Mock(side_effect=CancelledError)
+        )
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setenv("CODEX_API_KEY", "test")
-    monkeypatch.setattr("kibad_llm.llms.base._cancellation_requested", stop.is_set)
     monkeypatch.setattr("kibad_llm.llms.codex.shutil.which", lambda _: "/usr/bin/codex")
     monkeypatch.setattr("kibad_llm.llms.codex.subprocess.run", run_probe)
     with pytest.raises(CancelledError):

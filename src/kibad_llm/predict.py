@@ -13,14 +13,13 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Iterator
-from concurrent.futures import CancelledError, ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime
 from itertools import islice
 import json
 import logging
 from multiprocessing import get_context
-from multiprocessing.synchronize import Event
 import os
 from pathlib import Path
 import time
@@ -39,6 +38,7 @@ from tqdm import tqdm
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
 from kibad_llm.dataset.compression import publish_jsonl
+from kibad_llm.extraction_worker import Extractor, extract_in_worker, initialize_worker
 from kibad_llm.preprocessing import PREPROCESSING_VERSION
 from kibad_llm.text_store import compute_text_hash, write_texts
 from kibad_llm.utils.datasets import wrap_map_func
@@ -167,33 +167,7 @@ def convert_pdfs_to_markdown(
     )
 
 
-_Extractor = Callable[[str, str], dict[str, Any]]
 _DocumentPrediction = tuple[dict[str, str], dict[str, Any]]
-_worker: tuple[_Extractor, Event] | None = None
-
-
-def _init_worker(extractor: _Extractor, stop: Event) -> None:
-    """Give each worker its own extractor and the run's shared stop signal."""
-    from kibad_llm.llms.base import set_cancellation_check
-
-    global _worker
-    _worker = extractor, stop
-    set_cancellation_check(stop.is_set)
-
-
-def _extract_in_worker(text: str, file_name: str) -> dict[str, Any]:
-    """Skip queued documents once the run has stopped."""
-    if _worker is None:
-        raise RuntimeError("Extraction worker has not been initialized")
-    extractor, stop = _worker
-    if stop.is_set():
-        raise CancelledError
-    try:
-        return extractor(text, file_name)
-    except KeyboardInterrupt:
-        # The pool can give this worker another document before the parent handles Ctrl+C.
-        stop.set()
-        raise
 
 
 def _ordered_predictions(
@@ -201,7 +175,7 @@ def _ordered_predictions(
 ) -> Iterator[_DocumentPrediction]:
     """Limit the Markdown and results held in memory even if an early document is slow."""
     tasks = (
-        (doc, pool.submit(_extract_in_worker, doc["text"], doc["file_name"])) for doc in dataset
+        (doc, pool.submit(extract_in_worker, doc["text"], doc["file_name"])) for doc in dataset
     )
     pending = deque(islice(tasks, max_pending))
     while pending:
@@ -212,7 +186,7 @@ def _ordered_predictions(
 
 @contextmanager
 def _extract_from_documents(
-    dataset: Dataset, extractor: _Extractor, num_proc: int | None
+    dataset: Dataset, extractor: Extractor, num_proc: int | None
 ) -> Iterator[Iterator[_DocumentPrediction]]:
     """Manage extraction workers for the lifetime of the prediction stream.
 
@@ -236,7 +210,7 @@ def _extract_from_documents(
     with ProcessPoolExecutor(
         max_workers=workers,
         mp_context=context,
-        initializer=_init_worker,
+        initializer=initialize_worker,
         initargs=(extractor, stop),
     ) as pool:
         try:
@@ -323,7 +297,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
-    extractor: _Extractor = instantiate(cfg.extractor, _convert_="all")
+    extractor: Extractor = instantiate(cfg.extractor, _convert_="all")
     backend_metadata = get_backend_run_metadata(extractor)
 
     output_dir = Path(cfg.output_dir) / formatted_time

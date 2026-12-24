@@ -18,6 +18,7 @@ import pytest
 from kibad_llm import predict as predict_module
 from kibad_llm import preprocessing
 from kibad_llm.dataset.compression import open_text
+from kibad_llm.extraction_worker import extract_in_worker, initialize_worker
 from kibad_llm.extractors import RepeatingExtractor
 from kibad_llm.extractors.aggregation_utils import aggregate_majority_vote
 from kibad_llm.extractors.base import SingleExtractionResult
@@ -319,12 +320,9 @@ def test_predict_stops_repetitions_within_active_documents():
         use_guided_decoding=False,
     )
     with ProcessPoolExecutor(
-        max_workers=2, initializer=predict_module._init_worker, initargs=(extractor, llm.stop)
+        max_workers=2, initializer=initialize_worker, initargs=(extractor, llm.stop)
     ) as pool:
-        futures = [
-            pool.submit(predict_module._extract_in_worker, "text", name)
-            for name in ("a.pdf", "b.pdf")
-        ]
+        futures = [pool.submit(extract_in_worker, "text", name) for name in ("a.pdf", "b.pdf")]
         llm.started.wait()
         llm.stop.set()
 
