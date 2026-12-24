@@ -46,6 +46,11 @@ from kibad_llm.llms.request import (
     USER_MESSAGE_KEY,
     SimpleChatMessage,
 )
+from kibad_llm.schema.metadata import (
+    find_anchor_match_spans,
+    is_metadata_wrapper,
+    strip_metadata,
+)
 from kibad_llm.schema.utils import (
     WRAPPED_CONTENT_KEY,
     wrap_terminals_with_metadata,
@@ -167,65 +172,6 @@ def check_utf8_encodable(data: Any) -> None:
             check_utf8_encodable(value)
 
 
-def _is_wrapper_dict(d: Mapping[str, Any], content_key: str) -> bool:
-    """Heuristic to detect whether a dict is a metadata wrapper around content.
-
-    Args:
-        d: Dict to determine whether it is a metadata wrapper.
-        content_key: String to check for whether its a key d.
-
-    Returns:
-        Whether d is a metadata wrapper.
-    """
-    return content_key in d and len(d) >= 2
-
-
-def strip_metadata(data: Any, *, content_key: str) -> Any:
-    """Strip metadata wrappers from a JSON-parsed result produced by `wrap_terminals_with_metadata`.
-
-    The wrapped output encodes terminal values as objects like:
-        `{"<content_key>": <value>, "evidence_anchor": "...", ...}`
-
-    This function walks the parsed JSON (dict/list/scalars) and removes such wrappers by
-    replacing the wrapper dict with its `<content_key>` value.
-
-    Args:
-        data: Parsed JSON with metadata wrappers.
-        content_key: Key whose metadata wrappers to remove. - must be passed by keyword
-
-    Returns:
-        Parsed JSON without metadata wrappers around content_key.
-
-    Wrapper detection (heuristic):
-      - a dict is treated as a wrapper if it has `content_key` AND at least one additional key.
-        (We avoid unwrapping objects that only have `{"<content_key>": ...}`.)
-
-    Notes:
-      - This function does not validate that "other keys" are truly metadata. If your original
-        extraction schema contains real objects that also have a `content_key` field and other
-        fields, they may be unwrapped unintentionally. If that’s a concern, use a more unique
-        `content_key` (e.g. "__content") in the schema wrapping step.
-      - The input is not mutated; a transformed copy is returned.
-    """
-
-    def _strip(node: Any) -> Any:
-        if isinstance(node, list):
-            return [_strip(x) for x in node]
-
-        if isinstance(node, Mapping):
-            # If this dict is a wrapper, discard metadata and recurse into the content.
-            if _is_wrapper_dict(d=node, content_key=content_key):
-                return _strip(node.get(content_key))
-
-            # Otherwise recurse into all values.
-            return {k: _strip(v) for k, v in node.items()}
-
-        # scalars (str/int/float/bool/None)
-        return node
-
-    return _strip(data)
-
-
 def _snippet_for_span(
     start: int,
     end: int,
@@ -277,76 +223,6 @@ def _snippet_for_span(
     return text[snippet_start:snippet_end]
 
 
-def _strip_wrapping_quotes(s: str) -> str:
-    """Strip common wrapping quotes from the beginning and end of a string.
-
-    Args:
-        s: Text to strip wrapping quotes of.
-
-    Returns:
-        Text with the quotes stripped.
-    """
-    # Common quote pairs: ASCII, German/typographic, and apostrophe-like quotes
-    quote_pairs = [
-        ('"', '"'),
-        ("'", "'"),
-        ("`", "`"),
-        ("“", "”"),
-        ("„", "“"),
-        ("„", "”"),
-        ("‘", "’"),
-        ("‚", "‘"),
-        ("«", "»"),
-        ("‹", "›"),
-    ]
-
-    s2 = s.strip()
-    for left, right in quote_pairs:
-        if len(s2) >= 2 and s2.startswith(left) and s2.endswith(right):
-            return s2[1:-1].strip()
-    return s2
-
-
-def _find_anchor_match_spans(text: str, anchor: str) -> list[tuple[int, int]]:
-    """Find all character spans in `text` that match the given `anchor` string.
-    The matching is whitespace-insensitive, meaning that any whitespace in the anchor
-    can match any whitespace in the text (including different kinds of whitespace).
-
-    Args:
-        text: The original text to search within.
-        anchor: The anchor string to search for.
-
-    Returns:
-        A list of (start_offset_in_text, end_offset_in_text) tuples for each match of the anchor.
-    """
-
-    # Preprocess anchor: strip wrapping quotes
-    anchor = _strip_wrapping_quotes(anchor)
-
-    # Guard: only search for non-empty string anchors.
-    if not anchor:
-        return []
-
-    # Split the anchor on any whitespace. This lets us treat " " vs "\n" (or multiple spaces/tabs)
-    # as equivalent when searching in the original text.
-    # Example: "foo bar\nbaz" -> ["foo", "bar", "baz"]
-    parts = re.split(r"\s+", anchor.strip())
-
-    # If the anchor was only whitespace (or otherwise produced no meaningful parts), give up.
-    if not parts or not any(parts):
-        return []
-
-    # Build a regex that matches the non-whitespace chunks in order, allowing *any* whitespace
-    # between them in the text. We escape each chunk to avoid regex metacharacters being treated
-    # specially (e.g., "." in the anchor should match a literal dot).
-    # Example parts ["foo","bar"] -> pattern "foo\\s+bar"
-    pattern = r"\s+".join(re.escape(p) for p in parts if p)
-
-    # Find all non-overlapping matches of that pattern in the text and return their character spans.
-    # Each span is (start_offset_in_text, end_offset_in_text).
-    return [(m.start(), m.end()) for m in re.finditer(pattern, text)]
-
-
 def augment_metadata_node_with_evidence(
     node: Mapping[str, Any],
     text: str,
@@ -365,7 +241,7 @@ def augment_metadata_node_with_evidence(
     Given a wrapper object like:
         {"content": ..., "evidence_anchor": "...", ...}
 
-    this function searches `text` for the anchor (via `_find_anchor_match_spans`). If at least
+    this function searches `text` for the anchor (via `find_anchor_match_spans`). If at least
     one match is found, it adds:
       - `num_matches_key`: number of matches
       - `start_key` / `end_key`: character offsets of the first match
@@ -403,7 +279,7 @@ def augment_metadata_node_with_evidence(
     # do we have a non-empty evidence anchor?
     anchor = node.get(anchor_key)
     if isinstance(anchor, str) and anchor:
-        anchor_matches = _find_anchor_match_spans(text=text, anchor=anchor)
+        anchor_matches = find_anchor_match_spans(text=text, anchor=anchor)
         out[num_matches_key] = len(anchor_matches)
         if len(anchor_matches) > 0:
             # just take the first match
@@ -435,7 +311,7 @@ def augment_metadata(
 
     Traversal:
       - walks `data` through nested dicts/lists
-      - detects wrapper dicts via `_is_wrapper_dict(..., content_key=...)`
+      - detects wrapper dicts via `is_metadata_wrapper(..., content_key=...)`
       - for each wrapper dict, calls metadata node augmentation methods
 
     Args:
@@ -481,7 +357,7 @@ def augment_metadata(
             # Recurse first (pure functional style)
             out: dict[str, Any] = {k: _augment(v) for k, v in node.items()}
 
-            if _is_wrapper_dict(d=node, content_key=content_key):
+            if is_metadata_wrapper(d=node, content_key=content_key):
                 out = augment_metadata_node_with_evidence(
                     node=out,
                     text=text,
