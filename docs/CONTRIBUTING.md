@@ -152,6 +152,8 @@ Approved PRs should be squash merged to keep the tree clean.
 
 ### PR description
 
+Describe the PR as it stands relative to its target branch. Write for a reviewer seeing the PR for the first time. Keep the description up to date as the PR evolves. Omit references to earlier drafts, superseded approaches, intermediate changes, and the review process.
+
 For a **breaking change**, start the description with a GitHub alert before **Why**. Say who is affected, what breaks, and where to find migration instructions.
 
 ```markdown
