@@ -203,11 +203,13 @@ Set the maximum number of worker processes for concurrent requests to a model se
 
 Runs can share cached Markdown. Each run extracts fresh predictions for every selected PDF.
 
-The run writes one JSON record per PDF in sorted filename order, including when workers finish out of order. It publishes `<output_dir>/<timestamp>/<output_file_name>` only after checking that every selected PDF has exactly one record. Set `output_file_name=predictions.jsonl.gz` for gzip compression.
+During extraction, `predict` writes and flushes one JSON record per PDF to `<output_dir>/<timestamp>/<output_file_name>.partial`. Records appear in sorted filename order even when workers finish out of order. The `.partial` file always contains uncompressed UTF-8 JSONL.
+
+After checking that every selected PDF has exactly one record, `predict` publishes `<output_file_name>` atomically in the same directory. Set `output_file_name=predictions.jsonl.gz` to compress the final file with gzip.
 
 If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Requests already sent to a model server may still finish and incur charges.
 
-If the run stops early, look for `<output_file_name>.partial` in the same directory. It contains plain UTF-8 JSONL even when compression was requested. You can recover complete lines from it. A new run starts from the first PDF.
+If the run stops early, you can recover complete lines from the `.partial` file. A new run starts from the first PDF.
 
 #### Text store
 
