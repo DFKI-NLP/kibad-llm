@@ -550,7 +550,7 @@ uv run -m kibad_llm.data_integration.validate_jsonl \
   predictions.jsonl
 ```
 
-- `--model` specifies the model’s import path. For reference files, see the [Faktencheck reference schemas](reference/kibad_llm/schema/reference.md).
+- `--model` specifies the model’s import path. For reference files, see the [Faktencheck reference schemas](reference/kibad_llm/schema/reference.md). Both require all annotation keys and accept `null` or a list for multi-valued fields.
 - `--data-path` selects a nested value to validate. Omit it to validate the entire record.
 - `--id-path` adds the record ID to error messages and checks for duplicate IDs within each file.
 

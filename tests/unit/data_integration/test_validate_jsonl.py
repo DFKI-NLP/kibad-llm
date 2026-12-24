@@ -61,7 +61,7 @@ def test_reports_all_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         ("[]", "<root>"),
         (json.dumps({**CORE, "zotitem_ptr_id": " "}), "zotitem_ptr_id"),
         (json.dumps({k: v for k, v in CORE.items() if k != "habitat"}), "habitat"),
-        (json.dumps({**CORE, "biodiversity_level": None}), "biodiversity_level"),
+        (json.dumps({**CORE, "biodiversity_level": "Artenvielfalt"}), "biodiversity_level"),
         (json.dumps({**CORE, "habtiat": []}), "habtiat"),
         (json.dumps({**CORE, "ecosystem_type": [{"term": None}]}), "ecosystem_type[0].category"),
         (
