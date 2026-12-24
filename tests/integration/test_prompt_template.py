@@ -11,7 +11,7 @@ def test_study_task_override() -> None:
         overrides=[
             "extractor/prompt_template=faktencheck_v1_with_chunking",
             "extractor/prompt_template/study_task="
-            "analyse_study_scope_and_identify_biodiversity_findings_per_schema",
+            "analyse_study_scope_and_identify_biodiversity_findings_per_following_schema",
         ]
     )
     core = cfg_global(overrides=["extractor/prompt_template=faktencheck_core_v1_with_chunking"])
