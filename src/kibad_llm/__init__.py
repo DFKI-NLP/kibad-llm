@@ -6,6 +6,7 @@ global constants and load environment variables.
 Modules:
     config: Package-wide constants and environment variable loading.
     predict: Entrypoint for running LLM inference on preprocessed documents.
+    extraction_worker: Per-process extractor and shared cancellation checks.
     evaluate: Entrypoint for evaluating predictions against reference datasets.
     preprocessing: PDF-to-markdown conversion utilities.
     metric: Base class defining the metric interface.

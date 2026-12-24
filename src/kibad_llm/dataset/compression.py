@@ -1,3 +1,5 @@
+"""Publish completed JSONL files and open compressed datasets for reading."""
+
 import bz2
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
@@ -6,11 +8,20 @@ import importlib
 import io
 import lzma
 from pathlib import Path
+import shutil
 import tarfile
+from tempfile import TemporaryDirectory
 from typing import Literal
 import zipfile
 
 Compression = Literal["infer", "gzip", "bz2", "xz", "zip", "tar", "zst", None]
+
+_TAR_MODES: dict[str, Literal["w", "w:gz", "w:bz2", "w:xz"]] = {
+    ".tar": "w",
+    ".gz": "w:gz",
+    ".bz2": "w:bz2",
+    ".xz": "w:xz",
+}
 
 
 def _infer_compression(path: str | Path) -> Compression:
@@ -22,13 +33,47 @@ def _infer_compression(path: str | Path) -> Compression:
         return "gzip"
     if p.endswith(".bz2"):
         return "bz2"
-    if p.endswith(".xz"):
+    if p.endswith((".xz", ".lzma")):
         return "xz"
     if p.endswith(".zip"):
         return "zip"
     if p.endswith(".zst"):
         return "zst"
     return None
+
+
+def publish_jsonl(partial: Path, output: Path) -> None:
+    """Atomically publish completed predictions, keeping the plain JSONL if compression fails.
+
+    Args:
+        partial: Closed, uncompressed JSONL file in the output directory.
+        output: Final path whose suffix selects the compression format.
+    """
+    method = _infer_compression(output)
+    if method is None:
+        partial.replace(output)
+        return
+
+    # Keep the original filename for archive metadata and stage on the same filesystem.
+    with TemporaryDirectory(dir=output.parent) as directory:
+        staged = Path(directory) / output.name
+        if method == "zip":
+            with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.write(partial, arcname=output.stem)
+        elif method == "tar":
+            suffix = output.suffix.lower()
+            member = output.stem if suffix == ".tar" else Path(output.stem).stem
+            with tarfile.open(staged, _TAR_MODES[suffix]) as tf:
+                tf.add(partial, arcname=member)
+        else:
+            if method == "zst":
+                opener = importlib.import_module("zstandard").open
+            else:
+                opener = {"gzip": gzip.open, "bz2": bz2.open, "xz": lzma.open}[method]
+            with partial.open("rb") as source, opener(staged, "wb") as target:
+                shutil.copyfileobj(source, target)
+        staged.replace(output)
+    partial.unlink()
 
 
 @contextmanager
@@ -45,7 +90,7 @@ def open_text(
     Open a file in text mode with optional decompression.
 
     Supported when compression="infer" (by suffix, mirroring pandas):
-      - .gz, .bz2, .xz, .zip, .tar/.tar.gz/.tar.bz2/.tar.xz, .zst
+      - .gz, .bz2, .xz, .lzma, .zip, .tar/.tar.gz/.tar.bz2/.tar.xz, .zst
 
     Notes / limitations:
       - For .zip and .tar* archives: if archive_member is None, the archive must contain

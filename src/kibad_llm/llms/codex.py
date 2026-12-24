@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
 
+from kibad_llm.extraction_worker import raise_if_cancelled
 from kibad_llm.llms.base import (
     LLM,
     SCHEMA_DESCRIPTION_KWARGS_KEY,
@@ -90,6 +91,7 @@ def _stage_saved_auth(source: Path, staged: Path) -> Iterator[None]:
     source = source.resolve()
     with source.with_name(".kibad-llm-auth.lock").open("ab") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        raise_if_cancelled()
         original = source.read_bytes()
         staged.touch(mode=0o600)
         staged.write_bytes(original)
@@ -139,7 +141,7 @@ class Codex(LLM):
 
     @cached_property
     def run_metadata(self) -> dict[str, str]:
-        """Cache the CLI version on the backend so it also enters the extraction cache key."""
+        """Record the CLI version once per prediction run."""
         try:
             with TemporaryDirectory(prefix="codex-version-") as home:
                 result = subprocess.run(  # nosec B603
@@ -298,6 +300,7 @@ class Codex(LLM):
             **request_kwargs (Any): Extra request parameters must be omitted.
 
         Raises:
+            CancelledError: The worker was asked to stop before starting Codex inference.
             ValueError: Guided decoding, additional request parameters, or unsupported
                 input filenames were supplied, or CLI execution failed.
         """
@@ -451,7 +454,8 @@ class Codex(LLM):
                 events.open("w", encoding="utf-8") as stdout,
                 (artifact / "stderr.log").open("w", encoding="utf-8") as stderr,
             ):
-                # Pass options as arguments and the extraction prompt through stdin.
+                # The worker may have been cancelled during the sandbox probe.
+                raise_if_cancelled()
                 result = subprocess.run(  # nosec B603
                     [
                         executable,

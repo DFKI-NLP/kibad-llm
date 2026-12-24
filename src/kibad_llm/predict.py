@@ -11,9 +11,15 @@ Functions:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Iterator
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime
+from itertools import islice
+import json
 import logging
+from multiprocessing import get_context
 import os
 from pathlib import Path
 import time
@@ -28,8 +34,12 @@ from hydra.utils import instantiate
 from llama_index.core import set_global_handler
 from omegaconf import DictConfig, OmegaConf
 from omegaconf.errors import OmegaConfBaseException
+from tqdm import tqdm
 
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
+from kibad_llm.dataset.compression import publish_jsonl
+from kibad_llm.dataset.prediction import build_prediction_record
+from kibad_llm.extraction_worker import Extractor, extract_in_worker, initialize_worker
 from kibad_llm.preprocessing import PREPROCESSING_VERSION
 from kibad_llm.text_store import compute_text_hash, write_texts
 from kibad_llm.utils.datasets import wrap_map_func
@@ -158,14 +168,66 @@ def convert_pdfs_to_markdown(
     )
 
 
+_DocumentPrediction = tuple[dict[str, str], dict[str, Any]]
+
+
+def _ordered_predictions(
+    dataset: Dataset, pool: ProcessPoolExecutor, max_pending: int
+) -> Iterator[_DocumentPrediction]:
+    """Limit the Markdown and results held in memory even if an early document is slow."""
+    tasks = (
+        (doc, pool.submit(extract_in_worker, doc["text"], doc["file_name"])) for doc in dataset
+    )
+    pending = deque(islice(tasks, max_pending))
+    while pending:
+        document, future = pending.popleft()
+        yield document, future.result()
+        pending.extend(islice(tasks, 1))
+
+
+@contextmanager
+def _extract_from_documents(
+    dataset: Dataset, extractor: Extractor, num_proc: int | None
+) -> Iterator[Iterator[_DocumentPrediction]]:
+    """Manage extraction workers for the lifetime of the prediction stream.
+
+    Args:
+        dataset: Preprocessed documents with `text` and `file_name` columns.
+        extractor: Callable that extracts information from one document.
+        num_proc: Maximum worker count. Use the calling process for one worker or document.
+
+    Yields:
+        An iterator of documents and their JSON-serializable predictions in input order.
+    """
+    if num_proc is not None and num_proc < 1:
+        raise ValueError("extractor_num_proc must be positive or null")
+    if num_proc is None or num_proc == 1 or len(dataset) <= 1:
+        yield ((doc, extractor(doc["text"], doc["file_name"])) for doc in dataset)
+        return
+
+    workers = min(num_proc, len(dataset))
+    context = get_context()
+    stop = context.Event()
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=context,
+        initializer=initialize_worker,
+        initargs=(extractor, stop),
+    ) as pool:
+        try:
+            yield _ordered_predictions(dataset, pool, max_pending=2 * workers)
+        finally:
+            # Signal workers before the executor waits for submitted tasks on exit.
+            stop.set()
+
+
 def predict(cfg: DictConfig) -> dict[str, Any]:
     """Run classification-based information extraction on PDF files.
 
     Reads all PDF files from cfg.pdf_directory, converts them to markdown,
     extracts structured information using an LLM model and a prompt template,
-    and writes the results to cfg.output_file in JSON lines format. Caches
-    intermediate results by using map from the datasets library. If
-    cfg.text_store_dir is set, the markdown texts are also saved there by their
+    and writes the results as JSON lines. Only PDF conversion uses the datasets cache.
+    If cfg.text_store_dir is set, the markdown texts are also saved there by their
     hash (see `kibad_llm.text_store`).
 
     Args:
@@ -208,6 +270,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
             f"fast_dev_run is set: only processing the first PDF file ({dataset[0]['file_name']}) but show extended logging ..."
         )
         dataset = dataset.take(1)
+        file_names = file_names[:1]
         set_global_handler("simple")
 
     logger.info("Converting PDF to markdown ...")
@@ -235,34 +298,39 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
-    # The extractor gets the text and file_name as input
-    # and should return a json serializable dictionary with the extracted information.
-    extractor: Callable[[str, str], dict[str, Any]] = instantiate(cfg.extractor, _convert_="all")
+    extractor: Extractor = instantiate(cfg.extractor, _convert_="all")
     backend_metadata = get_backend_run_metadata(extractor)
 
-    logger.info("Extract information from markdown ...")
+    output_dir = Path(cfg.output_dir) / formatted_time
+    output_file = output_dir / cfg.output_file_name
+    if output_file.parent != output_dir:
+        raise ValueError("output_file_name must be a file name within the run directory")
+    output_dir.mkdir(parents=True)
+    partial_predictions_file = output_dir / f"{output_file.name}.partial"
+    store_text = cfg.get("store_text_in_predictions", True)
+    logger.info(f"Writing predictions to {partial_predictions_file} ...")
     t_start_extraction = time.perf_counter()
-    dataset = dataset.map(
-        function=extractor,
-        input_columns=["text", "file_name"],
-        load_from_cache_file=cfg.get("extraction_caching", False),
-        # prevent hashing based on the extractor code/content if caching is disabled
-        new_fingerprint="dummy" if not cfg.get("extraction_caching", False) else None,
-        num_proc=cfg.extractor_num_proc,
-    )
+    with (
+        _extract_from_documents(dataset, extractor, cfg.extractor_num_proc) as predictions,
+        partial_predictions_file.open("x", encoding="utf-8") as stream,
+    ):
+        # The sorted PDF names are unique. Check both identity and count before publishing.
+        rows = zip(file_names, text_hashes, predictions, strict=True)
+        for expected, text_hash, (doc, prediction) in tqdm(rows, total=len(file_names)):
+            row = build_prediction_record(
+                doc, prediction, text_hash=text_hash, store_text=store_text
+            )
+            if row["file_name"] != expected:
+                raise ValueError(f"Expected prediction for {expected}, got {row['file_name']}")
+            stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
+            stream.flush()
     t_delta_extraction = time.perf_counter() - t_start_extraction
 
-    # delete the extractor (may free up GPU memory if the extractor contains a vllm in-process LLM)
+    # Release any in-process model before compressing the output.
     del extractor
+    publish_jsonl(partial_predictions_file, output_file)
+    logger.info(f"Wrote predictions to {output_file}")
 
-    dataset = dataset.add_column("text_hash", text_hashes)
-    if not cfg.get("store_text_in_predictions", True):
-        dataset = dataset.remove_columns("text")
-
-    # use output dir with timestamp to avoid overwriting previous results
-    output_file = os.path.join(cfg.output_dir, formatted_time, cfg.output_file_name)
-    logger.info(f"Writing results to {output_file} ...")
-    dataset.to_json(output_file, force_ascii=False)
     result = {
         RESULT_FORMAT_VERSION_KEY: PREDICT_VERSION,
         "output_file": os.path.relpath(output_file, start=os.getcwd()),

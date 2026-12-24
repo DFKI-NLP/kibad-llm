@@ -274,6 +274,8 @@ def test_extract_from_text_rejects_invalid_confidence(prediction: dict) -> None:
         (None, False, False, "MissingResponseContentError"),
         ("", False, False, "EmptyResponseMessageError"),
         ("invalid json", False, False, "JSONDecodeError"),
+        ('{"score": NaN}', False, False, "ValueError"),
+        ('{"score": 1e309}', False, False, "ValueError"),
         ("{}", False, True, "ValidationError"),
         ("{}", True, False, "NotImplementedError"),
     ],
@@ -305,6 +307,7 @@ def test_backend_metadata_survives_postprocessing_errors(
     )
 
     assert result.backend_metadata == {"usage": usage}
+    json.dumps(result, allow_nan=False)
     if expected_error is None:
         assert result.errors == []
     else:

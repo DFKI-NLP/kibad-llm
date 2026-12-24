@@ -1,12 +1,28 @@
+"""Tests for building and loading prediction records."""
+
+import pytest
+
 from kibad_llm.dataset.prediction import (
     DictWithMetadata,
+    build_prediction_record,
     load_with_metadata,
 )
 from kibad_llm.utils.path import strip_filename_extension
 from tests import FIXTURE_DATA_ROOT
 
 
+@pytest.mark.parametrize("store_text", [False, True])
+@pytest.mark.parametrize("key", ["text", "text_hash"])
+@pytest.mark.parametrize("value", ["extractor output", None])
+def test_build_prediction_record_rejects_reserved_keys(store_text, key, value):
+    """Only the writer may set top-level text and text_hash in either storage mode."""
+    document = {"file_name": "paper.pdf", "text": "Markdown"}
+    with pytest.raises(ValueError, match=rf"paper\.pdf.*'{key}'.*'structured\.{key}'"):
+        build_prediction_record(document, {key: value}, text_hash="digest", store_text=store_text)
+
+
 def test_load_with_metadata():
+    """Loading by log or file yields the same predictions, with metadata only for logs."""
     log = FIXTURE_DATA_ROOT / "dataset" / "load_with_metadata" / "logs" / "2025-12-16_17-14-35"
     # based on configs/dataset/predictions/extraction_result.yaml
     result = load_with_metadata(

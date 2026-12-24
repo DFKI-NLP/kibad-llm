@@ -7,7 +7,7 @@ Classes:
 Functions:
     extract_from_text: Extract structured output from text using an LLM.
     extract_from_text_lenient: Wrapper around [`extract_from_text`][.extract_from_text]
-        that catches and records all exceptions instead of raising.
+        that records document errors and propagates cancellation.
     get_backend_run_metadata: Read run metadata from the extractor's configured backend.
     strip_metadata: Strip metadata wrappers from a JSON-parsed result.
     augment_metadata: Recursively augment metadata wrapper dicts.
@@ -28,11 +28,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping
+from concurrent.futures import CancelledError
 import dataclasses
 from dataclasses import field
 from functools import partial
 import json
 import logging
+import math
 import re
 import traceback
 from typing import Any
@@ -40,6 +42,7 @@ from typing import Any
 from jsonschema.validators import validator_for
 from llama_index.core.base.llms.types import ChatResponse
 
+from kibad_llm.extraction_worker import raise_if_cancelled
 from kibad_llm.llms.base import LLM, prepare_request
 from kibad_llm.llms.request import (
     SYSTEM_MESSAGE_KEY,
@@ -136,11 +139,9 @@ def check_utf8_encodable(data: Any) -> None:
     """Recursively check that every string in `data` can be encoded to UTF-8.
 
     Walks nested dicts/lists/tuples and encodes every string leaf. A lone (unpaired)
-    surrogate is valid in a Python `str` but cannot be encoded to UTF-8, which is
-    the reason `datasets`/`pyarrow` crash with an unhandled `UnicodeEncodeError`
-    when writing out a batch that contains one. Encoding here, right when the
-    offending string is produced, lets us attribute the failure to a single
-    document instead of losing an entire batch's results.
+    surrogate is valid in a Python `str` but cannot be encoded to UTF-8.
+    Catching it during extraction lets us record an error for that document
+    before the JSONL writer tries to encode it.
 
     Args:
         data: Arbitrary nested data (e.g. a `SingleExtractionResult`) to check.
@@ -547,6 +548,14 @@ def add_reasoning_content_callback(
     out.reasoning_content = llm.get_reasoning_from_chat_response(response=response)
 
 
+def _parse_finite_float(token: str) -> float:
+    """Report non-finite numbers on the document before they can break JSONL export."""
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"Non-finite number in model response: {token}")
+    return value
+
+
 def add_structured_callback(
     out: SingleExtractionResult,
     response: ChatResponse,
@@ -567,7 +576,11 @@ def add_structured_callback(
     """
     # no-op if response content is None
     if out.response_content is not None:
-        parsed = json.loads(out.response_content)
+        parsed = json.loads(
+            out.response_content,
+            parse_float=_parse_finite_float,
+            parse_constant=_parse_finite_float,
+        )
         if validate_with_schema and schema is not None:
             validator_cls = validator_for(schema)
             validator = validator_cls(schema)
@@ -680,8 +693,6 @@ def extract_from_text(
         schema: Optional JSON schema for structured output.
         use_guided_decoding: Whether to use guided decoding.
         validate_with_schema: Whether to validate the output against the provided schema.
-            IMPORTANT: Disabling validation may lead to invalid structured outputs and, thus,
-            may break result serialization (since we use .map() and .to_json() from datasets).
         llm: The LLM model to use. Must be a chat model (i.e. is_chat_model=True) and support extra_body
             parameters for guided decoding if schema is provided. If None, no LLM call is made.
         request_parameters: Additional parameters to pass to the LLM chat call.
@@ -722,6 +733,7 @@ def extract_from_text(
         UserWarning: When there is no LLM provided, the call to it is skipped.
 
     Raises:
+        CancelledError: The worker was asked to stop before the model request.
         TextOffsetValueError: If character_start and/or character_end are set erroneously.
         ValueError: If guided decoding, evidence wrapping, or confidence is enabled without a schema.
     """
@@ -862,6 +874,7 @@ def extract_from_text(
         request_kwargs = dict(request_parameters or {})
         if request.input_artifacts:
             request_kwargs["input_artifacts"] = request.input_artifacts
+        raise_if_cancelled()
         resp = llm.call_llm_chat_with_guided_decoding(
             messages=request.messages,
             json_schema=schema if use_guided_decoding else None,
@@ -896,7 +909,7 @@ def extract_from_text_lenient(
     character_end: int | None = None,
     **kwargs,
 ) -> SingleExtractionResult:
-    """Wrapper around extract_from_text that catches all exceptions.
+    """Record document errors from extract_from_text and propagate cancellation.
 
     This is useful when processing multiple documents and we want to
     continue processing even if one document fails.
@@ -914,6 +927,9 @@ def extract_from_text_lenient(
 
     Returns:
         A SingleExtractionResult object with the extraction result or error message.
+
+    Raises:
+        CancelledError: The worker was asked to stop processing the document.
     """
 
     try:
@@ -924,6 +940,8 @@ def extract_from_text_lenient(
             character_end=character_end,
             **kwargs,
         )
+    except CancelledError:
+        raise
     except Exception as e:
         error_msg_short, error_msg_long = exception2error_msg(e)
         logger.error(f"Error processing document {text_id}: {error_msg_short}")
