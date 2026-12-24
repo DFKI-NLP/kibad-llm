@@ -6,6 +6,7 @@
 
 - [Setup](#setup)
 - [Datasets](#datasets)
+    - [Validate JSONL files](#validate-jsonl-files)
 - [PDF Download Based on Zotero Groups](#pdf-download-based-on-zotero-groups)
     - [Prerequisites](#prerequisites-pdf-download)
     - [Downloading Papers](#downloading-papers)
@@ -59,6 +60,32 @@ cp .env.example .env
 ## Datasets
 
 See [data/readme.md](/data/readme.md) for an in-depth documentation of the various datasets and ground truth reference files available, as well as other potentially relevant data sources.
+
+### Validate JSONL files
+
+Run `validate_jsonl` with the import path of a Pydantic model and one or more plain or compressed JSONL files. The command checks each complete record by default. It accepts stored field names as well as model aliases.
+
+For example, check the `structured` object in each Faktencheck Core prediction and use the PDF filename to identify the record.
+
+```bash
+uv run -m kibad_llm.data_integration.validate_jsonl \
+  --model kibad_llm.schema.types.EcosystemStudyFeaturesCoreFields \
+  --data-path structured --id-path file_name \
+  predictions.jsonl
+```
+
+Both optional paths start at the record root and follow dot-separated object keys such as `metadata.document.id`.
+
+- `--data-path` selects the value to validate. A missing path is an error. The model decides whether to accept an explicit `null`.
+- `--id-path` requires a nonblank string or integer ID and checks for duplicates within each file. The ID stays in the record. Omit this option to skip ID checks.
+
+The command leaves files unchanged, reports errors on standard error and exits with status 1 if any file fails. For example, an invalid habitat in the first list position produces a message like this.
+
+```text
+predictions.jsonl:42 [25ABQZIH.pdf] structured.habitat[0]: 'Forest' is outside the fixed vocabulary
+```
+
+In Python, pass the model class and a `Path` to [`iter_validation_errors(path, model, *, data_path=None, id_path=None)`](/src/kibad_llm/data_integration/validate_jsonl.py) to iterate over the errors in one file.
 
 ## PDF Download Based on Zotero Groups
 
@@ -119,25 +146,28 @@ Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options
 
 ### Validate Faktencheck references
 
-Check the corrected `dev-set-100` labels before evaluating saved predictions or replacing the file.
+Use [the JSONL validator](#validate-jsonl-files) to check the corrected `dev-set-100` labels before evaluating saved predictions or replacing the file.
 
 ```bash
-uv run -m kibad_llm.data_integration.validate_gold data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl
+uv run -m kibad_llm.data_integration.validate_jsonl \
+  --model kibad_llm.schema.reference.FaktencheckCoreReference \
+  --id-path zotitem_ptr_id \
+  data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl
 ```
 
 Each paper needs a nonblank `zotitem_ptr_id` and four lists. Use `[]` when no labels apply and a one-item list such as `["Wald"]` for a single habitat. Each taxon records only its species group. Ecosystem entries need a category and a term, which can be `null`. Each category and term pair must be unique within the paper.
 
-Use `--schema all` for database exports, including files with normalized scientific names.
+Use `FaktencheckReference` for database exports, including files with normalized scientific names.
 
 ```bash
-uv run -m kibad_llm.data_integration.validate_gold --schema all \
+uv run -m kibad_llm.data_integration.validate_jsonl \
+  --model kibad_llm.schema.reference.FaktencheckReference \
+  --id-path zotitem_ptr_id \
   data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
   data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl
 ```
 
 The converter writes all columns, using `null` for missing lists and a single value or `null` for `transformation_potential`. The [questionnaire](https://docs.google.com/spreadsheets/d/1MyEZTLOm85ZNxuTSHxwJLxaAXiCGLt-mMozUkBlGzJE/edit?gid=0#gid=0) allows additional soil names and restricts soil depth to a fixed vocabulary. Optional GBIF metadata can contain any selection of response fields.
-
-The command leaves files unchanged. It reports duplicate IDs within each file and invalid records with their line number, paper ID, field and value where available. It exits with status 1 if any file fails.
 
 For one JSONL record, call `FaktencheckCoreReference.model_validate_json(line)` or `FaktencheckReference.model_validate_json(line)` from [the reference module](/src/kibad_llm/schema/reference.py). Both models expose the stored field names through `model_json_schema()`.
 
