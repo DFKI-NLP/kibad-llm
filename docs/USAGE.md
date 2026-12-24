@@ -208,7 +208,7 @@ During extraction, `predict` writes and flushes one JSON record per PDF to `<out
 
 After checking that every selected PDF has exactly one record, `predict` publishes `<output_file_name>` atomically in the same directory. The `.partial` file is removed on success. Set `output_file_name=predictions.jsonl.gz` to compress the final file with gzip.
 
-If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Built-in extractors check the signal before each backend call, so they skip remaining repetitions, chunks and passes in the current document. Calls already in progress may still finish or retry and incur charges.
+If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Built-in extractors check the signal before each backend call, so they skip remaining repetitions, chunks and passes in the current document. Backend calls already in progress may still finish or retry HTTP requests, delaying shutdown and potentially incurring charges.
 
 A Codex worker blocked on a shared login checks the stop signal as soon as it acquires the lock. If cancelled, it skips the sandbox probe and inference. With either a saved login or an API key, workers also check immediately before launching `codex exec`.
 
