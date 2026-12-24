@@ -1,0 +1,42 @@
+name: Validate Faktencheck references
+
+on:
+  pull_request:
+    branches: [main, "release/*"]
+    paths:
+      - data/interim/faktencheck-db/*.jsonl
+      - src/kibad_llm/schema/types.py
+      - src/kibad_llm/schema/reference.py
+      - src/kibad_llm/data_integration/validate_jsonl.py
+      - .github/workflows/validate-faktencheck-references.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Faktencheck reference validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Python and uv
+        id: setup
+        uses: ./.github/actions/init-env
+        with:
+          os: ubuntu-latest
+          python: "3.12"
+      - name: Validate corrected core references
+        run: |
+          uv run --locked -m kibad_llm.data_integration.validate_jsonl \
+            --model kibad_llm.schema.reference.FaktencheckCoreReference \
+            --id-path zotitem_ptr_id \
+            data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl
+      - name: Validate both database exports
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          uv run --locked -m kibad_llm.data_integration.validate_jsonl \
+            --model kibad_llm.schema.reference.FaktencheckReference \
+            --id-path zotitem_ptr_id \
+            data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
+            data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl

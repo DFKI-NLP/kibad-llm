@@ -8,11 +8,9 @@ from pathlib import Path
 from pydantic import BaseModel, RootModel
 import pytest
 
-from kibad_llm.config import INTERIM_DATA_DIR
 from kibad_llm.data_integration.validate_jsonl import iter_validation_errors, main
 from kibad_llm.schema.reference import FaktencheckCoreReference
 
-REFERENCE_DIR = INTERIM_DATA_DIR / "faktencheck-db"
 CORE_MODEL = "kibad_llm.schema.reference.FaktencheckCoreReference"
 CORE = {
     "zotitem_ptr_id": "A",
@@ -29,15 +27,13 @@ class Observation(BaseModel, strict=True, extra="forbid"):
     dates: list[date]
 
 
-def test_reference_files() -> None:
-    """Check all stored records, allowing IDs to recur across separate files."""
-    core = REFERENCE_DIR / "faktenscheck_core_corrected.jsonl"
-    export = REFERENCE_DIR / "faktencheck-db-converted_2025-11-05.jsonl"
-    normalized = export.with_stem(f"{export.stem}_scientific_name_normalized")
-    args = ["--id-path", "zotitem_ptr_id", "--model"]
-    assert main([*args, CORE_MODEL, str(core)]) == 0
-    model = "kibad_llm.schema.reference.FaktencheckReference"
-    assert main([*args, model, str(export), str(normalized)]) == 0
+def test_same_id_in_different_files(tmp_path: Path) -> None:
+    """IDs need to be unique only within each file."""
+    first, second = tmp_path / "first.jsonl", tmp_path / "second.jsonl"
+    for path in (first, second):
+        path.write_text(json.dumps(CORE), encoding="utf-8")
+    args = ["--model", CORE_MODEL, "--id-path", "zotitem_ptr_id"]
+    assert main([*args, str(first), str(second)]) == 0
 
 
 def test_reports_all_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
