@@ -1,13 +1,12 @@
 # @package extractor.prompt_template
 
 answer_rules: |-
-  Wenn die Studie zum Beispiel ein Überblicks-, Positions- oder Reviewpapier ist, und daher manche der
-  abgefragten Informationen fehlen, lasse die entsprechenden Felder in deiner Antwort leer.
+  In einem Überblicks-, Positions- oder Reviewpapier können zum Beispiel einige der abgefragten
+  Informationen fehlen.
 
   Der Text ist als Markdown formatiert.
   Gib die Antworten auf Deutsch, auch wenn der Text auf Englisch ist.
   Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, verwende nur diese.
-  Extrahiere dabei nur, was auch im Text steht, konzentriere dich daher auf die Informationen, die du sicher
-  identifizieren und auch belegen kannst. Für nicht im Text vorhandene Informationen lasse die entsprechenden Antwortfelder leer.
-  Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen, wiederhole sie also nicht mehrfach.
-  Beachte jedoch auch die Angaben zur Kardinalität jedes Feldes.
+  Extrahiere nur Informationen, die du im Text sicher identifizieren und belegen kannst.
+  Lass Antwortfelder für fehlende Informationen leer und beachte die Kardinalität jedes Feldes.
+  Wenn eine Antwortmöglichkeit zutrifft, genügt es, sie einmal zu nennen.

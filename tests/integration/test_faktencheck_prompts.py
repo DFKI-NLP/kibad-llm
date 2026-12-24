@@ -11,7 +11,7 @@ from tests.conftest import cfg_global
 
 INLINE_CHOICE_RULE = (
     "Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, "
-    "wähle nur aus den durch Semikolon getrennten Antwortmöglichkeiten."
+    "wähle nur aus den durch Semikolon getrennten\nAntwortmöglichkeiten."
 )
 CODEX_CHOICE_RULE = (
     "Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, "  # codespell:ignore feld
@@ -67,19 +67,36 @@ def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
     core_system, core_user = core.current_messages
     start = core_system.content.index("Analysiere dafür")
     end = core_system.content.index("Sammle diese", start)
-    assert core_system.content[start:end].count("?") == 3
+    questions = core_system.content[start:end]
+    assert questions.count("?") == 3
+    assert "Studie oder des Berichts. Um welche" in questions  # codespell:ignore oder
+    assert "Ökosystemtypen geht es?\nWelche Arten" in questions
+    assert "Biodiversitätsebene, z. B. Artenvielfalt, genetische Diversität\noder" in questions
     assert core_system.content[:start] + core_system.content[end:] == system.content
     assert core_user == user
     assert core.input_artifacts == full.input_artifacts
 
-    assert ("Spezialist" in system.content) == (suffix not in ("", "_with_evidence"))
-    assert ("ein Teil davon" in system.content) == ("chunking" in suffix)
-    assert ("evidence_anchor" in system.content) == bool(suffix)
-    assert ('"confidence"' in system.content) == ("confidence" in suffix)
+    wording = system.content.replace("\n", " ")
+    assert ("Spezialist" in wording) == (suffix not in ("", "_with_evidence"))
+    if "chunking" in suffix:
+        assert "ein Teil davon. Die Studie oder der Bericht" in wording  # codespell:ignore oder
+    else:
+        assert "ein Teil davon" not in wording
+        assert "Biodiversität und bezieht sich" in wording
+    assert "entsprechend dem Schema." in wording
+    assert "Überblicks-, Positions- oder Reviewpapier" in wording  # codespell:ignore oder
+    assert "Extrahiere nur Informationen, die du im Text sicher identifizieren" in wording
+    assert "gültiges JSON gemäß dem vorgegebenen Schema zurück." in wording
+    assert "keine zusätzlichen Felder und keine Erklärungen." in wording
+    assert wording.count("evidence_anchor") == (1 if suffix else 0)
+    if suffix:
+        assert "Trage für jeden extrahierten Wert die Antwort" in wording
+    assert ('"confidence"' in wording) == ("confidence" in suffix)
     if codex:
         assert system.content.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in system.content
-        assert "input.md" in user.content and "schema.json" in system.content
+        assert "input.md" in user.content
+        assert "Lies das Schema aus der JSON-Datei `schema.json`." in system.content
         assert full.input_artifacts["input.md"] == document
         assert json.loads(full.input_artifacts["schema.json"]) == schema
     else:

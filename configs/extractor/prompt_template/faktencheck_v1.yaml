@@ -5,13 +5,16 @@ defaults:
   - document_context: germany_focused_biodiversity_study
   - study_task: identify_biodiversity_findings_per_schema
   - answer_rules: semicolon_separated_list_of_choices_with_missing_info_examples
-  - json_instructions: return_only_schema_compliant_json
+  - json_instructions: return_only_json_for_provided_schema
   - user_message: inline_markdown_document
 
 system_message: |
   {introduction}
 
-  {document_context} {study_task} {answer_rules}
+  {document_context}
+  {study_task}
+
+  {answer_rules}
 
   {json_instructions}
 
