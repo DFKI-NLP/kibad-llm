@@ -69,7 +69,7 @@ For vLLM, follow [models/README.md § Quickstart](/models/README.md#quickstart) 
 uv run -m kibad_llm.predict pdf_directory=path/to/pdf/files
 ```
 
-This converts every PDF in `pdf_directory` to Markdown, runs the configured `extractor` and writes a JSONL predictions file. In [configs/predict.yaml](/configs/predict.yaml), `pdf_reader_num_proc` controls parallel PDF conversion and `extractor_num_proc` controls concurrent requests to a model server. Keep extraction serial for in-process vLLM.
+This converts every PDF in `pdf_directory` to Markdown, runs the configured `extractor` and writes a JSONL predictions file. In [configs/predict.yaml](/configs/predict.yaml), `pdf_reader_num_proc` controls parallel PDF conversion and `extractor_num_proc` controls concurrent requests to a model server. Keep extraction serial for in-process vLLM. Keep worker counts low on personal machines, shared machines and login nodes.
 
 For reproducible runs, use a named config such as the organism-trends experiment.
 
