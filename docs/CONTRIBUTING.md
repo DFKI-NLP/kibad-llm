@@ -152,14 +152,32 @@ Approved PRs should be squash merged to keep the tree clean.
 
 ### PR description
 
-A PR description needs to document:
+Describe the PR as it stands relative to its target branch. Write for a reviewer seeing the PR for the first time. Keep the description up to date as the PR evolves. Omit references to earlier drafts, superseded approaches, intermediate changes, and the review process.
 
-- the reason and goal of the PR.
-- the changes made, and possibly why they were made.
-- the issues they work towards closing.
-- the PRs they depend on.
-- migration instructions, if needed.
-- simple testing instructions for reviewers.
+For a **breaking change**, start the description with a GitHub alert before **Why**. Say who is affected, what breaks, and where to find migration instructions.
+
+```markdown
+> [!IMPORTANT]
+> **Breaking change**
+>
+> Passing positional arguments to `OpenAI` or `Codex` in Python now raises `TypeError`. See **Migration** below.
+```
+
+If a change affects **experiment reproducibility**, flag it in an opening alert even if existing code still runs. For example, when a prompt, extraction schema, or evaluation metric changes, identify the affected experiments and explain which revision to use or which runs to repeat for a valid comparison.
+
+Use the following headings in order. Always include **Why**, **How**, and **Changes**. Omit sections that do not apply.
+
+| Heading                      | What to include                                                                                                                                                          | Example                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `## Why`                     | Explain the problem and the intended outcome. Link the issues the PR addresses.                                                                                          | We want to prevent silent errors when a backend changes the order of its parameters.             |
+| `## How`                     | Describe the approach and explain key design decisions. Link any PRs this one depends on.                                                                                | Require keyword arguments so Python matches each value to an option by name.                     |
+| `## Migration` (when needed) | Show how to update existing code, configurations, or data. Include before-and-after examples when helpful.                                                               | Name each argument. For example, replace `OpenAI("gpt-5")` with `OpenAI(model="gpt-5")`.         |
+| `## Changes`                 | Map each part of **How** to the relevant edits in the diff and explain why each change is needed.                                                                        | Remove `*args` from `OpenAI.__init__` and move `*` before `model` in `Codex.__init__`.           |
+| `## Verification` (optional) | Describe relevant checks you performed and their results. Where helpful, explain how reviewers can reproduce these checks or independently verify the expected behavior. | Both constructors raised `TypeError` before setup. Try `OpenAI("gpt-5")` to reproduce the error. |
+
+In **Changes**, name the relevant files or symbols and link to the diff where useful. In this example, reviewers can check that the edits to [`OpenAI.__init__`](https://github.com/DFKI-NLP/kibad-llm/pull/713/files#diff-44b2fc30b26e4b9f7149fcc1c89cf4e4a7c2eb4d53fd2807c442e2f28713d5fe) and [`Codex.__init__`](https://github.com/DFKI-NLP/kibad-llm/pull/713/files#diff-dfd1f2b1aaae7a57e727ef84fb90f31fd53a77b506a9f5fba9a1cee4c636829b) each prevent callers from passing positional arguments.
+
+In **Verification**, focus on results that add context beyond what GitHub CI already reports, such as manual checks, experiments, or comparisons with an earlier revision.
 
 ### CI/CD
 
