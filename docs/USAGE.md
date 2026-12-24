@@ -28,7 +28,6 @@
     - [Token usage in prediction results](#token-usage-in-prediction-results)
     - [Evaluation](#evaluation)
         - [Faktencheck value classes](#faktencheck-value-classes)
-        - [Corrected dev-set-100](#corrected-dev-set-100)
         - [Prediction usage](#prediction-usage)
     - [Multirun](#multirun)
     - [A/B Testing with Multiple Seeds](#ab-testing-with-multiple-seeds)
@@ -482,7 +481,7 @@ uv run -m kibad_llm.evaluate hydra.mode=RUN \
   dataset.predictions.file=path/to/predictions.jsonl
 ```
 
-To score a subset against the original export, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document. For the [corrected dev-set-100](#corrected-dev-set-100), override the reference file and scored fields.
+For a subset such as `dev-set-100`, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
 
 Earlier versions of these presets scored different fields. To compare runs, re-evaluate saved predictions with the same preset and reference file.
 
@@ -509,18 +508,6 @@ Both presets exclude the free-text subfields `description` and `details` because
 For example, `NSG Sonnenberg` and `Naturschutzgebiet Sonnenberg` can name the same area, but exact matching treats the abbreviation and the full name as different strings. If both entries report `ja` for `success`, only the flat preset gives credit for that value.
 
 Both presets exclude `management_measure` and `impulse_measure` entirely. Without `description`, the remaining `success` value cannot identify the measure. Scoring it alone could give full credit for outcomes assigned to the wrong measures.
-
-#### Corrected dev-set-100
-
-The [corrected core reference](/data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl) records species groups but omits German and scientific taxon names. Use the existing [flat core preset](/configs/experiment/evaluate/faktencheck_core_f1_micro_flat.yaml) with the five annotated fields to score all 100 papers.
-
-```bash
-uv run -m kibad_llm.evaluate hydra.mode=RUN \
-  experiment/evaluate=faktencheck_core_f1_micro_flat \
-  dataset.references.file=data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl \
-  'metric.fields=[habitat,biodiversity_level,ecosystem_type.term,ecosystem_type.category,taxa.species_group]' \
-  dataset.predictions.file=path/to/predictions.jsonl
-```
 
 #### Prediction usage
 
