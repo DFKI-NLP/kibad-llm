@@ -10,4 +10,4 @@
 defaults:
   - override /extractor: chunking
   - override /extractor/schema: faktencheck_all
-  - override /extractor/prompt_template: faktencheck_core_v1_with_chunking
+  - override /extractor/prompt_template: faktencheck_v1_with_chunking

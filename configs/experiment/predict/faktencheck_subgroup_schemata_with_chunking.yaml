@@ -17,4 +17,4 @@ defaults:
   - /extractor/schema@extractor.overrides.setup_drivers.schema: faktencheck_drivers
   - /extractor/schema@extractor.overrides.setup_measures.schema: faktencheck_measures
   - override /extractor: multi_pass
-  - override /extractor/prompt_template: faktencheck_core_v1_with_chunking
+  - override /extractor/prompt_template: faktencheck_v1_with_chunking
