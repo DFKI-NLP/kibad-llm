@@ -20,6 +20,7 @@ defaults:
   - pdf_reader: pymupdf4llm
   # The extractor gets the 'text' and 'file_name' as positional parameters
   # and needs to return a dictionary with the extracted data.
+  # Reserve the top-level 'text' key for input Markdown. Extracted text can go in 'structured'.
   - extractor: simple
   # Experiment configs allow to define specific inference setups. This is useful for complex setups to simplify
   # commands, but especially recommended when some parameters depend on each other.

@@ -339,13 +339,16 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
         # The sorted PDF names are unique. Check both identity and count before publishing.
         rows = zip(file_names, text_hashes, predictions, strict=True)
         for expected, text_hash, (doc, prediction) in tqdm(rows, total=len(file_names)):
+            if "text" in prediction:
+                raise ValueError(
+                    f"Extractor result for {doc['file_name']} contains 'text' at the top level. "
+                    "This key is reserved for the input Markdown."
+                )
             row = {"file_name": doc["file_name"], **prediction, "text_hash": text_hash}
             if row["file_name"] != expected:
                 raise ValueError(f"Expected prediction for {expected}, got {row['file_name']}")
             if store_text:
                 row["text"] = doc["text"]
-            else:
-                row.pop("text", None)
             stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
             stream.flush()
     t_delta_extraction = time.perf_counter() - t_start_extraction

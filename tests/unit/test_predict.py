@@ -64,7 +64,7 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
         Mock(
             side_effect=[
                 lambda _file_name, base_path: markdown,
-                lambda text, _file_name: {"text": "extractor output", "characters": len(text)},
+                lambda text, _file_name: {"structured": {"text": "extractor output"}},
             ]
         ),
     )
@@ -73,6 +73,7 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
     prediction = json.loads(Path(result["output_file_absolute"]).read_text(encoding="utf-8"))
 
     assert prediction["text_hash"] == sha256(markdown.encode("utf-8")).hexdigest()
+    assert prediction["structured"]["text"] == "extractor output"
     if store_text:
         assert prediction["text"] == markdown
     else:
@@ -124,6 +125,29 @@ def prediction_cache(tmp_path, cfg_predict, monkeypatch):
     cfg_predict.pdf_directory = str(tmp_path)
     cfg_predict.output_dir = str(tmp_path)
     return datasets_config.HF_DATASETS_CACHE
+
+
+@pytest.mark.parametrize("store_text", [False, True])
+@pytest.mark.parametrize("extractor_text", ["extractor output", None])
+def test_predict_rejects_top_level_text(
+    tmp_path, cfg_predict, prediction_cache, monkeypatch, store_text, extractor_text
+):
+    """Only the writer may set the top-level text field, even when storage is disabled."""
+    cfg_predict.store_text_in_predictions = store_text
+    monkeypatch.setattr(
+        predict_module,
+        "instantiate",
+        Mock(
+            side_effect=[
+                lambda name, base_path: "Markdown",
+                lambda text, name: {"text": extractor_text},
+            ]
+        ),
+    )
+
+    with pytest.raises(ValueError, match=r"paper\.pdf.*'text'"):
+        predict_module.predict(cfg_predict)
+    assert not list(tmp_path.glob("*/predictions.jsonl"))
 
 
 def test_predict_isolates_overlapping_extractions(
