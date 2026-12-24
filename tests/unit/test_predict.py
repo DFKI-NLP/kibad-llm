@@ -59,6 +59,7 @@ def test_convert_pdfs_to_markdown_ignores_cache_of_previous_reader(tmp_path, mon
 def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text):
     """The prediction row hashes the exact input Markdown in either text storage mode."""
     markdown = "  Café\r\n\n"
+    structured = {"text": "extractor output", "text_hash": "extractor hash"}
     (tmp_path / "paper.pdf").touch()
     cfg_predict.pdf_directory = str(tmp_path)
     cfg_predict.output_dir = str(tmp_path)
@@ -69,7 +70,7 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
         Mock(
             side_effect=[
                 lambda _file_name, base_path: markdown,
-                lambda text, _file_name: {"structured": {"text": "extractor output"}},
+                lambda text, _file_name: {"structured": structured},
             ]
         ),
     )
@@ -78,7 +79,7 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
     prediction = json.loads(Path(result["output_file_absolute"]).read_text(encoding="utf-8"))
 
     assert prediction["text_hash"] == sha256(markdown.encode("utf-8")).hexdigest()
-    assert prediction["structured"]["text"] == "extractor output"
+    assert prediction["structured"] == structured
     if store_text:
         assert prediction["text"] == markdown
     else:
@@ -133,11 +134,12 @@ def prediction_cache(tmp_path, cfg_predict, monkeypatch):
 
 
 @pytest.mark.parametrize("store_text", [False, True])
-@pytest.mark.parametrize("extractor_text", ["extractor output", None])
-def test_predict_rejects_top_level_text(
-    tmp_path, cfg_predict, prediction_cache, monkeypatch, store_text, extractor_text
+@pytest.mark.parametrize("key", ["text", "text_hash"])
+@pytest.mark.parametrize("value", ["extractor output", None])
+def test_predict_rejects_reserved_keys(
+    tmp_path, cfg_predict, prediction_cache, monkeypatch, store_text, key, value
 ):
-    """Only the writer may set the top-level text field, even when storage is disabled."""
+    """Only the writer may set top-level text and text_hash in either storage mode."""
     cfg_predict.store_text_in_predictions = store_text
     monkeypatch.setattr(
         predict_module,
@@ -145,12 +147,12 @@ def test_predict_rejects_top_level_text(
         Mock(
             side_effect=[
                 lambda name, base_path: "Markdown",
-                lambda text, name: {"text": extractor_text},
+                lambda text, name: {key: value},
             ]
         ),
     )
 
-    with pytest.raises(ValueError, match=r"paper\.pdf.*'text'"):
+    with pytest.raises(ValueError, match=rf"paper\.pdf.*'{key}'"):
         predict_module.predict(cfg_predict)
     assert not list(tmp_path.glob("*/predictions.jsonl"))
 
