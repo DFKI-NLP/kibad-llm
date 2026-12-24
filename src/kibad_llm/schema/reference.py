@@ -1,13 +1,8 @@
-"""Validate stored Faktencheck annotations using the extraction vocabularies.
-
-Call `model_validate_json(line)` on the model for the file being checked.
-Both models use the stored field names in `model_json_schema()`.
+"""Pydantic models for Faktencheck reference data.
 
 Classes:
-    FaktencheckCoreReference: Corrected development labels with four required lists.
-        An empty list means no labels apply.
-    FaktencheckReference: Complete database export with all columns present.
-        Missing lists are stored as `null`.
+    FaktencheckCoreReference: Annotations for biodiversity level, ecosystem type, habitat, and taxa.
+    FaktencheckReference: Complete annotations exported from the Faktencheck database.
 """
 
 from typing import Literal
@@ -28,7 +23,7 @@ class ReferencePaper(_ReferenceModel):
 
 
 class TaxonGroup(_ReferenceModel):
-    """The corrected core set identifies taxa only by their species group."""
+    """Core annotations identify taxa by species group."""
 
     species_group: types.SpeciesGroupEnum
 
@@ -41,7 +36,7 @@ class CoreEcosystem(_ReferenceModel):
 
 
 class FaktencheckCoreReference(ReferencePaper):
-    """Corrected development labels. An empty list means no labels apply."""
+    """Core annotations for one paper. An empty list means no labels apply."""
 
     biodiversity_level: list[types.BiodiversityLevelEnum]
     ecosystem_type: list[CoreEcosystem] = Field(json_schema_extra={"uniqueItems": True})
