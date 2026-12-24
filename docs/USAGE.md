@@ -205,7 +205,7 @@ Runs can share cached Markdown. Each run extracts fresh predictions for every se
 
 During extraction, `predict` writes and flushes one JSON record per PDF to `<output_dir>/<timestamp>/<output_file_name>.partial`. Records appear in sorted filename order even when workers finish out of order. The `.partial` file always contains uncompressed UTF-8 JSONL.
 
-After checking that every selected PDF has exactly one record, `predict` publishes `<output_file_name>` atomically in the same directory. Set `output_file_name=predictions.jsonl.gz` to compress the final file with gzip.
+After checking that every selected PDF has exactly one record, `predict` publishes `<output_file_name>` atomically in the same directory. The `.partial` file is removed on success. Set `output_file_name=predictions.jsonl.gz` to compress the final file with gzip.
 
 If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Requests already sent to a model server may still finish and incur charges.
 
