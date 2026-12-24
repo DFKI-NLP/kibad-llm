@@ -79,7 +79,11 @@ def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
     if codex:
         assert system.content.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in system.content
-        assert "input.md" in user.content and "schema.json" in system.content
+        wording = " ".join(system.content.split())
+        assert "entsprechend dem Schema." in wording
+        assert "gültiges JSON gemäß dem vorgegebenen Schema zurück." in wording
+        assert "Lies das Schema aus der JSON-Datei `schema.json`." in wording
+        assert "input.md" in user.content
         assert full.input_artifacts["input.md"] == document
         assert json.loads(full.input_artifacts["schema.json"]) == schema
     else:
