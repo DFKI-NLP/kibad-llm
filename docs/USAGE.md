@@ -452,7 +452,7 @@ uv run -m kibad_llm.evaluate hydra.mode=RUN \
   dataset.predictions.file=path/to/predictions.jsonl
 ```
 
-For [the corrected dev-set-100](#corrected-dev-set-100), use its dedicated preset. To score a subset against the original export, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
+To score a subset against the original export, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document. For the [corrected dev-set-100](#corrected-dev-set-100), override the reference file and scored fields.
 
 Earlier versions of these presets scored different fields. To compare runs, re-evaluate saved predictions with the same preset and reference file.
 
@@ -482,15 +482,15 @@ Both presets exclude `management_measure` and `impulse_measure` entirely. Withou
 
 #### Corrected dev-set-100
 
-Use [the development set preset](/configs/experiment/evaluate/faktencheck_dev_set_100_f1_micro_flat.yaml) to score predictions for all 100 papers against the [corrected core reference](/data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl).
+The [corrected core reference](/data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl) records species groups but omits German and scientific taxon names. Use the existing [flat core preset](/configs/experiment/evaluate/faktencheck_core_f1_micro_flat.yaml) with the five annotated fields to score all 100 papers.
 
 ```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
-  experiment/evaluate=faktencheck_dev_set_100_f1_micro_flat \
+  experiment/evaluate=faktencheck_core_f1_micro_flat \
+  dataset.references.file=data/interim/faktencheck-db/faktenscheck_core_corrected.jsonl \
+  'metric.fields=[habitat,biodiversity_level,ecosystem_type.term,ecosystem_type.category,taxa.species_group]' \
   dataset.predictions.file=path/to/predictions.jsonl
 ```
-
-The preset scores `habitat`, `biodiversity_level`, `ecosystem_type.category`, `ecosystem_type.term` and `taxa.species_group` independently. It skips German and scientific taxon names because this file has no annotations for them. The existing core preset continues to score all seven fields against the original database export.
 
 #### Prediction usage
 

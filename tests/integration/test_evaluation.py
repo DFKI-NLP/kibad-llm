@@ -128,36 +128,6 @@ def test_faktencheck_f1_field_selection(faktencheck_f1_presets) -> None:
     assert set(flat.fields) == expected_flat
 
 
-def test_faktencheck_dev_set_100_f1() -> None:
-    """Reproducing the corrected labels scores perfectly even with extra taxon names."""
-    cfg = cfg_global(
-        config_name="evaluate.yaml",
-        overrides=["experiment/evaluate=faktencheck_dev_set_100_f1_micro_flat"],
-    )
-    assert Path(cfg.dataset.references.file).name == "faktenscheck_core_corrected.jsonl"
-    references = instantiate(cfg.dataset.references, _convert_="all")
-    metric = instantiate(cfg.metric, _convert_="all")
-    for paper_id, reference in references.items():
-        taxa = [
-            {**taxon, "german_name": "Luchs", "scientific_name": "Lynx lynx"}
-            for taxon in reference["taxa"]
-        ]
-        prediction = {**reference, "taxa": taxa}
-        metric.update(prediction=prediction, reference=reference, record_id=paper_id)
-
-    scores = metric.compute()
-    assert set(scores) == {
-        "habitat",
-        "biodiversity_level",
-        "ecosystem_type.category",
-        "ecosystem_type.term",
-        "taxa.species_group",
-        "AVG",
-        "ALL",
-    }
-    assert scores["AVG"]["f1"] == scores["ALL"]["f1"] == 1
-
-
 def test_faktencheck_f1_matching(faktencheck_f1_presets) -> None:
     """Check partial matches and omitted details."""
     compound, flat = faktencheck_f1_presets
