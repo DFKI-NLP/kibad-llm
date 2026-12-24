@@ -19,14 +19,19 @@ CODEX_CHOICE_RULE = (
 )
 
 
-def test_faktencheck_answer_rules() -> None:
-    """Keep the inline and Codex rules identical apart from how choices are presented."""
-    inline = cfg_global(overrides=["extractor/prompt_template=faktencheck_v1_with_evidence"])
-    codex = cfg_global(overrides=["extractor/prompt_template=faktencheck_v1_with_evidence_codex"])
-    expected = inline.extractor.prompt_template.answer_rules.replace(
-        INLINE_CHOICE_RULE, CODEX_CHOICE_RULE
-    )
-    assert codex.extractor.prompt_template.answer_rules == expected
+@pytest.mark.parametrize("family", ["faktencheck_v1", "faktencheck_core_v1"])
+def test_faktencheck_shared_instructions(family: str) -> None:
+    """Keep the study task and output rules aligned across inline and file-based schemas."""
+    inline = cfg_global(
+        overrides=[f"extractor/prompt_template={family}_with_evidence_and_persona"]
+    ).extractor.prompt_template
+    codex = cfg_global(
+        overrides=[f"extractor/prompt_template={family}_with_evidence_codex"]
+    ).extractor.prompt_template
+    assert codex.study_task == inline.study_task
+    assert codex.json_instructions == inline.json_instructions
+    assert codex.evidence_instructions == inline.evidence_instructions
+    assert codex.answer_rules == inline.answer_rules.replace(INLINE_CHOICE_RULE, CODEX_CHOICE_RULE)
 
 
 @pytest.mark.parametrize(
