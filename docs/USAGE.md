@@ -201,7 +201,7 @@ Set the maximum number of worker processes for concurrent requests to a model se
 
 #### Prediction output
 
-Runs can share cached Markdown. Each run extracts fresh predictions for every selected PDF. Remove the obsolete `extraction_caching` override from existing commands and configs.
+Runs can share cached Markdown. Each run extracts fresh predictions for every selected PDF.
 
 The run writes one JSON record per PDF in sorted filename order, including when workers finish out of order. It publishes `<output_dir>/<timestamp>/<output_file_name>` only after checking that every selected PDF has exactly one record. Set `output_file_name=predictions.jsonl.gz` for gzip compression.
 
