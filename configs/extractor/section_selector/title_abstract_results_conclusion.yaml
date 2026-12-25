@@ -1,0 +1,17 @@
+# Process the title page, abstract, results and conclusion of each paper instead of its beginning.
+#
+# Sections are detected by common English and German headings. Not every paper has them: if no results section is
+# found, the document is processed unchanged, i.e. from its start and limited by extractor.max_chunks.
+# The predictions list the sections used in `selected_sections`, which is empty for these documents.
+
+_target_: kibad_llm.extractors.SectionSelector
+# available: front (text before the first heading), abstract, introduction, methods, results,
+# results_and_discussion (combined section), discussion, conclusion, references, back_matter
+sections: [front, abstract, results, results_and_discussion, conclusion]
+# at least one of these has to be found ...
+required: [results, results_and_discussion]
+# ... with this many characters in total
+min_required_chars: 1000
+# If the selected text is longer than a chunk, shorten the results at their end to keep the conclusion.
+max_chars: ${extractor.max_char_buffer}
+trim: [results, results_and_discussion]

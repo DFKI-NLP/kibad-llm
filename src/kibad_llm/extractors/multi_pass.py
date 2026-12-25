@@ -10,8 +10,9 @@ from typing import Any
 
 from .aggregation_utils import Aggregator
 from .base import extract_from_text_lenient
-from .chunking import _document_chunk_iterator
+from .chunking import _describe_selection, _document_chunk_iterator, _select_sections
 from .chunking_utils import tokenizers as tokenizer_lib
+from .section_selection import SectionSelector
 
 
 class MultiPassExtractorWithChunking:
@@ -33,6 +34,8 @@ class MultiPassExtractorWithChunking:
         tokenizer: Tokenizer to use for chunking.
         max_char_buffer: Max chunk size in characters.
         max_chunks: Process only this many chunks from the start of the document (None: all chunks).
+        section_selector: Selects the sections of the document to process before chunking. Documents
+            for which it returns None are processed unchanged (default: None, i.e. no selection).
         default_kwargs: Additional keyword arguments passed to the base extraction function.
 
     Warning:
@@ -53,6 +56,7 @@ class MultiPassExtractorWithChunking:
         tokenizer: tokenizer_lib.Tokenizer | None = None,
         max_char_buffer: int = 20000,
         max_chunks: int | None = None,
+        section_selector: SectionSelector | None = None,
         **kwargs,
     ):
         """Assign args to attributes with safety checks and conversions
@@ -67,6 +71,8 @@ class MultiPassExtractorWithChunking:
             tokenizer: Tokenizer to use for chunking.
             max_char_buffer: Max chunk size in characters.
             max_chunks: Process only this many chunks from the start of the document (None: all chunks).
+            section_selector: Selects the sections of the document to process before chunking.
+                Documents for which it returns None are processed unchanged.
 
         Keyword Args:
             **kwargs (Any): Default keyword arguments forwarded to the base extraction function.
@@ -86,6 +92,7 @@ class MultiPassExtractorWithChunking:
         self.tokenizer = tokenizer
         self.max_char_buffer = max_char_buffer
         self.max_chunks = max_chunks
+        self.section_selector = section_selector
 
     def __call__(self, *args, **kwargs) -> dict[str, Any]:
         """Process singular text in chunks with multiple passes.
@@ -101,6 +108,8 @@ class MultiPassExtractorWithChunking:
             This flattens the per-call layout of
             [`UnionExtractor`][kibad_llm.extractors.union.UnionExtractor] on the outside and
             [`ChunkingExtractor`][kibad_llm.extractors.chunking.ChunkingExtractor] on the inside.
+            With a section selector, `selected_sections` lists the sections used (empty if the
+            document was processed unchanged). All character offsets refer to the complete document.
 
         Keyword Args:
             text (str): Input document to process.
@@ -119,6 +128,7 @@ class MultiPassExtractorWithChunking:
             text_id = args[-1]
 
         combined_kwargs = {**self.default_kwargs, **kwargs}
+        text, selection = _select_sections(text, self.section_selector)
 
         # chunk the input text first so that we don't have to do it for every pass
         chunks = _document_chunk_iterator(
@@ -149,6 +159,8 @@ class MultiPassExtractorWithChunking:
                     character_end=chunk.char_interval.end_pos,
                 )
 
+                if selection is not None:
+                    selection.convert_result_offsets(current_chunk_result)
                 current_pass_results.append(current_chunk_result)
 
             all_results.extend(current_pass_results)
@@ -167,4 +179,6 @@ class MultiPassExtractorWithChunking:
         }
         for field in self.return_as_list:
             result[f"{field}_list"] = [v.get(field, None) for v in all_results]
+        if self.section_selector is not None:
+            result["selected_sections"] = _describe_selection(selection)
         return result

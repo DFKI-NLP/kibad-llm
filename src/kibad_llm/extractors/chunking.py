@@ -5,6 +5,7 @@ Classes:
     ChunkingExtractor: Splits a document into chunks and aggregates per-chunk extraction results.
 """
 
+import dataclasses
 from itertools import islice
 import logging
 from typing import Any
@@ -15,6 +16,7 @@ from .aggregation_utils import Aggregator
 from .base import extract_from_text_lenient
 from .chunking_utils import core
 from .chunking_utils import tokenizers as tokenizer_lib
+from .section_selection import SectionSelector, TextSelection
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +51,35 @@ def _document_chunk_iterator(
     return tuple(islice(chunks, max_chunks))
 
 
+def _select_sections(
+    text: str, section_selector: SectionSelector | None
+) -> tuple[str, TextSelection | None]:
+    """Apply an optional section selector to a document.
+
+    Args:
+        text: Complete document.
+        section_selector: Selector to apply, if any.
+
+    Returns:
+        Tuple of the text to process and the selection. The selection is None if the text is the
+        unchanged document.
+    """
+    selection = section_selector(text) if section_selector is not None else None
+    return (text if selection is None else selection.text), selection
+
+
+def _describe_selection(selection: TextSelection | None) -> list[dict[str, Any]]:
+    """Describe the selected sections for the prediction output.
+
+    Args:
+        selection: Selection to describe.
+
+    Returns:
+        Name, start and end of each section, or an empty list if the document was used unchanged.
+    """
+    return [] if selection is None else [dataclasses.asdict(s) for s in selection.sections]
+
+
 class ChunkingExtractor:
     """Extractor that chunks extraction and aggregates results per key.
     This extractor calls the base extraction function multiple times
@@ -63,6 +94,8 @@ class ChunkingExtractor:
         tokenizer: tokenizer to use for chunking
         max_char_buffer: Max chunk size in characters
         max_chunks: Process only this many chunks from the start of the document (None: all chunks)
+        section_selector: Selects the sections of the document to process before chunking. Documents
+            for which it returns None are processed unchanged (default: None, i.e. no selection).
         verbose: Adds verbose logging
         default_kwargs: Additional keyword arguments passed to the base extraction function.
 
@@ -79,6 +112,7 @@ class ChunkingExtractor:
         max_char_buffer: int = 20000,
         verbose: bool = False,
         max_chunks: int | None = None,
+        section_selector: SectionSelector | None = None,
         **kwargs,
     ):
         self.aggregator = aggregator
@@ -88,6 +122,7 @@ class ChunkingExtractor:
         self.max_char_buffer = max_char_buffer
         self.verbose = verbose
         self.max_chunks = max_chunks
+        self.section_selector = section_selector
 
     def __call__(self, *args, **kwargs) -> dict[str, Any]:
         """Processes a text in chunks.
@@ -102,7 +137,9 @@ class ChunkingExtractor:
 
         Returns:
             Dict with the key `structured` that holds the aggregated structured outputs.
-            Additionally, there can be lists for fields at the keys `"{field}_list"`.
+            Additionally, there can be lists for fields at the keys `"{field}_list"`. With a
+            section selector, `selected_sections` lists the sections used (empty if the document
+            was processed unchanged). All character offsets refer to the complete document.
         """
         text = kwargs.pop("text", None)
         if text is None:
@@ -113,6 +150,7 @@ class ChunkingExtractor:
             text_id = args[-1]
 
         combined_kwargs = {**self.default_kwargs, **kwargs}
+        text, selection = _select_sections(text, self.section_selector)
 
         chunks = _document_chunk_iterator(
             document=text,
@@ -139,6 +177,8 @@ class ChunkingExtractor:
                 character_start=chunk.char_interval.start_pos or 0,
                 character_end=chunk.char_interval.end_pos,
             )
+            if selection is not None:
+                selection.convert_result_offsets(current_result)
             results.append(current_result)
 
         structured_outputs = [v.get("structured", None) for v in results]
@@ -149,4 +189,6 @@ class ChunkingExtractor:
         }
         for field in self.return_as_list:
             result[f"{field}_list"] = [v.get(field, None) for v in results]
+        if self.section_selector is not None:
+            result["selected_sections"] = _describe_selection(selection)
         return result

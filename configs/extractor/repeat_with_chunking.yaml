@@ -5,6 +5,8 @@ defaults:
   - schema: default
   - aggregator@aggregator: majority_vote
   - aggregator@chunking_aggregator: single_majority_vote_multi_union
+  # optional selection of the sections to process, e.g. title_abstract_results_conclusion
+  - section_selector: null
   - llm: gpt_oss_20b
   - prompt_template: default
   - request_parameters: default

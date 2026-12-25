@@ -20,6 +20,7 @@
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
         - [Codex file inputs](#codex-file-inputs)
     - [Limiting chunks and voting over repetitions](#limiting-chunks-and-voting-over-repetitions)
+        - [Selecting sections](#selecting-sections)
     - [Prediction confidence](#prediction-confidence)
     - [CPU smoke test with a micro LLM](#cpu-smoke-test-with-a-micro-llm)
     - [Token usage in prediction results](#token-usage-in-prediction-results)
@@ -343,6 +344,14 @@ uv run -m kibad_llm.predict \
   extractor.max_chunks=1,2 \
   --multirun
 ```
+
+#### Selecting sections
+
+The start of a paper mostly contains its introduction and methods. The chunking, multi-pass and `repeat_with_chunking` extractors can instead process selected sections. [`extractor/section_selector=title_abstract_results_conclusion`](/configs/extractor/section_selector/title_abstract_results_conclusion.yaml) keeps the title page, abstract, results and conclusion, and shortens the results if the text exceeds `extractor.max_char_buffer`.
+
+Sections are detected by common English and German headings, which not every paper has. If no results section is found, the document is processed as without a selector. Each prediction lists the sections used in `selected_sections`, which is empty for these documents. Character offsets always refer to the complete document.
+
+The presets [`organism_trends_with_sections_and_voting`](/configs/experiment/predict/organism_trends_with_sections_and_voting.yaml) and [`ecosystemservice_trends_with_sections_and_voting`](/configs/experiment/predict/ecosystemservice_trends_with_sections_and_voting.yaml) add this selection to the voting presets above.
 
 ### Prediction confidence
 

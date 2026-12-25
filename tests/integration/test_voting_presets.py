@@ -42,6 +42,20 @@ CASES = [
 ]
 
 
+SECTION_PRESETS = [
+    pytest.param(
+        "organism_trends_with_chunking_and_voting",
+        "organism_trends_with_sections_and_voting",
+        id="organism_trends",
+    ),
+    pytest.param(
+        "ecosystemservice_trends_with_voting",
+        "ecosystemservice_trends_with_sections_and_voting",
+        id="ecosystem_service_trends",
+    ),
+]
+
+
 def _wrap(value: Any) -> Any:
     """Wrap terminal values as requested by the evidence schema."""
     if isinstance(value, dict):
@@ -93,3 +107,37 @@ def test_preset_keeps_prompt_and_schema(tmp_path, base, preset, field, versions,
 
     assert cfg.extractor.prompt_template == base_cfg.extractor.prompt_template
     assert cfg.extractor.schema == base_cfg.extractor.schema
+
+
+@pytest.mark.parametrize(("base", "preset"), SECTION_PRESETS)
+def test_section_presets_only_add_the_selector(tmp_path, base, preset) -> None:
+    """Allow a direct comparison with the presets that read the start of each document."""
+    base_cfg, cfg = (
+        cfg_global(out_dir=tmp_path, overrides=[f"experiment/predict={name}"]).extractor
+        for name in (base, preset)
+    )
+
+    assert "section_selector" not in base_cfg
+    assert {k: v for k, v in cfg.items() if k != "section_selector"} == dict(base_cfg.items())
+
+
+@pytest.mark.parametrize(("base", "preset"), SECTION_PRESETS)
+def test_section_presets_select_the_results(tmp_path, base, preset) -> None:
+    """Skip introduction and methods, and keep the conclusion if the results are too long."""
+    cfg = cfg_global(out_dir=tmp_path, overrides=[f"experiment/predict={preset}"])
+    extractor = instantiate(cfg.extractor, _convert_="all", llm=None)
+    lengths = {"Abstract": 2, "Introduction": 5, "Methods": 20, "Results": 30, "Conclusions": 1}
+    text = "\n\n".join(
+        f"## {name}\n\n{'Forest birds declined. ' * 45 * n}" for name, n in lengths.items()
+    )
+
+    result = extractor(text_id="test", text=text)
+
+    assert [s["name"] for s in result["selected_sections"]] == [
+        "abstract",
+        "results",
+        "conclusion",
+    ]
+    assert len(result["character_start_list"]) == 3  # one chunk per repetition
+    selected_chars = sum(s["end"] - s["start"] for s in result["selected_sections"])
+    assert 17000 < selected_chars <= cfg.extractor.max_char_buffer

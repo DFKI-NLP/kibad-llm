@@ -1,0 +1,12 @@
+# @package _global_
+
+# Like ecosystemservice_trends_with_voting, but processes the title page, abstract, results and conclusion of each paper
+# instead of its first max_char_buffer characters. Papers without a detectable results section are processed as in
+# ecosystemservice_trends_with_voting. The prompt, the schema and the maximum input length are unchanged.
+
+# To execute this experiment run:
+# uv run -m kibad_llm.predict experiment/predict=ecosystemservice_trends_with_sections_and_voting pdf_directory=path/to/pdf/files
+
+defaults:
+  - ecosystemservice_trends_with_voting
+  - override /extractor/section_selector: title_abstract_results_conclusion

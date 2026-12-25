@@ -15,6 +15,8 @@ Modules:
         repeated extraction with majority-vote aggregation, and
         [`RepeatingExtractorWithChunking`][kibad_llm.extractors.repeat.RepeatingExtractorWithChunking]
         for the same on document chunks.
+    section_selection: [`SectionSelector`][kibad_llm.extractors.section_selection.SectionSelector]
+        for selecting the sections of a paper that are processed by the chunking extractors.
     union: [`UnionExtractor`][kibad_llm.extractors.union.UnionExtractor] for multi-pass
         extraction with per-pass parameter overrides.
     multi_pass: [`MultiPassExtractorWithChunking`][kibad_llm.extractors.multi_pass.MultiPassExtractorWithChunking]
@@ -26,4 +28,5 @@ from .chunking import ChunkingExtractor
 from .conditional import ConditionalUnionExtractor
 from .multi_pass import MultiPassExtractorWithChunking
 from .repeat import RepeatingExtractor, RepeatingExtractorWithChunking
+from .section_selection import SectionSelector
 from .union import UnionExtractor
