@@ -16,14 +16,14 @@ SCHEMA = {
     "type": "object",
     "properties": {"Trend": {"type": "string", "enum": ["Zunahme", "Abnahme"]}},
 }
-# Rendered with SCHEMA at 7a8ef74, with the space before '?' removed from the base preset.
+# Pin the complete inline prompts rendered with SCHEMA, including whitespace.
 INLINE_SYSTEM_SHA256 = {
-    "": "503d32a410101ce08f7e140bfe60a46248745b491fa772b76795ce637e805148",
-    "_with_evidence": "cfd76f582ff9144e31ea95000cfff3747b0307c7f11722c54eb3bef28c4f27e4",
-    "_with_evidence_and_persona": "f75bdf94d95e8fb89f8e39fb0cfcb221a61d053027732c900a1feceb304dbda9",
-    "_with_chunking": "23b03887bd3c67401b559d94780a298fb0aeec5a3c23f5d0851ecf7d1539aec0",
-    "_with_chunking_AuO": "9f725b629670ebd9ef2cf0299f1b1650c1bed81583e514645d129c85f62031c6",
-    "_with_chunking_and_evidence": "ea15b918213805d16abba7ea220025c517ff088af1be6d2fb6281df7e9d6dae1",
+    "": "a5199071ebaab2c5b52f1fe0990733cd2ca3c525ce8df9d28e20f3d2f80d8b35",
+    "_with_evidence": "fb7ff48cc6332b382684939bcdb3bff5b4513c7c5af5c541f0afcdb87644ae4e",
+    "_with_evidence_and_persona": "5a86ac1de2ecd4493a3a86aa57c9d744923c2a65719cea41493d14e398bf4d57",
+    "_with_chunking": "f36161a063e061bd766c46c97703451bc1b11b24d9f4fb3bcf3ca195681df35b",
+    "_with_chunking_AuO": "98c410c87b8e6cd0daed2f8bfadad8d51f8b6f0d85be273c1f3cb5a17ec7aa37",
+    "_with_chunking_and_evidence": "466b9dcd7f002889a669e1afbde3e739fee340f69a23d3a3322a85f15633f26a",
 }
 INLINE_CHOICE_RULE = (
     "Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, "
@@ -68,19 +68,25 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
 
     habitat = "Agrar- und Offenland" if suffix.endswith("_AuO") else "Wald"
     assert prompt.count(f"Lebensraum '{habitat}'") == 2
-    assert f"Lebensraum '{habitat}'," in prompt
-    assert f"Studie / des Berichts: Geht es\num den Lebensraum '{habitat}'? Welche Arten" in prompt
+    assert f"Lebensraum '{habitat}'," not in prompt
+    question = f"Geht es um den Lebensraum '{habitat}'?"
+    assert f"Studie oder des Berichts. {question}\nWelche Arten" in prompt  # codespell:ignore oder
+    assert "Biodiversitätsebene, z. B. Artenvielfalt, genetische Diversität\noder" in prompt
+    assert "die optionale\nUntergruppe Rote Liste" in prompt
+    assert "Extrahiere nur Informationen, die du im Text sicher identifizieren" in prompt
+    assert "leere Liste" not in prompt
     assert ("Spezialist" in prompt) == (suffix not in ("", "_with_evidence"))
     assert ("ein Teil davon" in prompt) == ("chunking" in suffix)
     assert ("evidence_anchor" in prompt) == bool(suffix)
+    if suffix:
+        assert prompt.count("Trage für jeden extrahierten Wert die Antwort") == 1
     assert ('"confidence"' in prompt) == (
         suffix in ("_with_chunking_and_evidence", "_with_evidence_and_confidence_codex")
     )
     if suffix.endswith("_codex"):
         assert prompt.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in prompt
-        assert "leere Liste" not in prompt
-        assert "`schema.json` zurück.\nAllerdings besteht" in prompt
+        assert "`schema.json` zurück.\nTrage für jeden extrahierten Wert" in prompt
         assert user.content == "Lies das Markdown-Dokument aus der Datei `input.md`.\n"
         assert request.input_artifacts == {
             "input.md": DOCUMENT,
@@ -98,9 +104,8 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
 
 @pytest.mark.parametrize("suffix", CODEX_SUFFIXES)
 def test_codex_matches_inline_study_and_trend_instructions(tmp_path, suffix: str) -> None:
-    """Keep the persona and study criteria, accounting for the separate schema file."""
+    """Keep the entire study task identical up to the format-specific answer rules."""
     inline = _render(tmp_path, "_with_evidence_and_persona").current_messages[0].content
     codex = _render(tmp_path, suffix).current_messages[0].content
     answer_start = "Der Text ist als Markdown formatiert."  # codespell:ignore ist,als
-    expected = inline[: inline.index(answer_start)].replace("nachfolgenden Schema", "Schema")
-    assert codex[: codex.index(answer_start)] == expected
+    assert codex[: codex.index(answer_start)] == inline[: inline.index(answer_start)]
