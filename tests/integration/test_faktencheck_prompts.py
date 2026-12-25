@@ -11,7 +11,7 @@ from tests.conftest import cfg_global
 
 INLINE_CHOICE_RULE = (
     "Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, "
-    "wähle nur aus den durch Semikolon getrennten Antwortmöglichkeiten."
+    "wähle nur aus den durch Semikolon getrennten\nAntwortmöglichkeiten."
 )
 CODEX_CHOICE_RULE = (
     "Wenn das Schema für ein Feld feste Antwortmöglichkeiten vorgibt, "  # codespell:ignore feld
@@ -19,14 +19,19 @@ CODEX_CHOICE_RULE = (
 )
 
 
-def test_faktencheck_answer_rules() -> None:
-    """Keep the inline and Codex rules identical apart from how choices are presented."""
-    inline = cfg_global(overrides=["extractor/prompt_template=faktencheck_v1_with_evidence"])
-    codex = cfg_global(overrides=["extractor/prompt_template=faktencheck_v1_with_evidence_codex"])
-    expected = inline.extractor.prompt_template.answer_rules.replace(
-        INLINE_CHOICE_RULE, CODEX_CHOICE_RULE
-    )
-    assert codex.extractor.prompt_template.answer_rules == expected
+@pytest.mark.parametrize("family", ["faktencheck_v1", "faktencheck_core_v1"])
+def test_faktencheck_shared_instructions(family: str) -> None:
+    """Keep the study task and output rules aligned across inline and file-based schemas."""
+    inline = cfg_global(
+        overrides=[f"extractor/prompt_template={family}_with_evidence_and_persona"]
+    ).extractor.prompt_template
+    codex = cfg_global(
+        overrides=[f"extractor/prompt_template={family}_with_evidence_codex"]
+    ).extractor.prompt_template
+    assert codex.study_task == inline.study_task
+    assert codex.json_instructions == inline.json_instructions
+    assert codex.evidence_instructions == inline.evidence_instructions
+    assert codex.answer_rules == inline.answer_rules.replace(INLINE_CHOICE_RULE, CODEX_CHOICE_RULE)
 
 
 @pytest.mark.parametrize(
@@ -67,29 +72,40 @@ def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
     core_system, core_user = core.current_messages
     start = core_system.content.index("Analysiere dafür")
     end = core_system.content.index("Sammle diese", start)
-    assert core_system.content[start:end].count("?") == 3
+    questions = core_system.content[start:end]
+    assert questions.count("?") == 3
+    assert "Studie oder des Berichts. Um welche" in questions  # codespell:ignore oder
+    assert "Ökosystemtypen geht es?\nWelche Arten" in questions
+    assert "Biodiversitätsebene, z. B. Artenvielfalt, genetische Diversität\noder" in questions
     assert core_system.content[:start] + core_system.content[end:] == system.content
     assert core_user == user
     assert core.input_artifacts == full.input_artifacts
 
-    assert ("Spezialist" in system.content) == (suffix not in ("", "_with_evidence"))
-    assert ("ein Teil davon" in system.content) == ("chunking" in suffix)
-    assert ("evidence_anchor" in system.content) == bool(suffix)
-    assert ('"confidence"' in system.content) == ("confidence" in suffix)
-    wording = " ".join(system.content.split())
+    wording = system.content.replace("\n", " ")
+    assert ("Spezialist" in wording) == (suffix not in ("", "_with_evidence"))
+    if "chunking" in suffix:
+        assert "ein Teil davon. Die Studie oder der Bericht" in wording  # codespell:ignore oder
+    else:
+        assert "ein Teil davon" not in wording
+        assert "Biodiversität und bezieht sich" in wording
+    assert "entsprechend dem Schema." in wording
+    assert "Überblicks-, Positions- oder Reviewpapier" in wording  # codespell:ignore oder
+    assert "Extrahiere nur Informationen, die du im Text sicher identifizieren" in wording
+    assert "gültiges JSON gemäß dem vorgegebenen Schema zurück." in wording
+    assert "keine zusätzlichen Felder und keine Erklärungen." in wording
+    assert wording.count("evidence_anchor") == (1 if suffix else 0)
+    if suffix:
+        assert "Trage für jeden extrahierten Wert die Antwort" in wording
+    assert ('"confidence"' in wording) == ("confidence" in suffix)
     if codex:
         assert system.content.count(CODEX_CHOICE_RULE) == 1
         assert "Semikolon" not in system.content
-        assert "entsprechend dem Schema." in wording
-        assert "gültiges JSON gemäß dem vorgegebenen Schema zurück." in wording
-        assert "Lies das Schema aus der JSON-Datei `schema.json`." in wording
         assert "input.md" in user.content
+        assert "Lies das Schema aus der JSON-Datei `schema.json`." in system.content
         assert full.input_artifacts["input.md"] == document
         assert json.loads(full.input_artifacts["schema.json"]) == schema
     else:
         assert system.content.count(INLINE_CHOICE_RULE) == 1
-        assert "entsprechend dem nachfolgenden Schema." in wording
-        assert "gültiges JSON nach dem folgendem Schema zurück." in wording
         assert "Wald; Wiese" in system.content
         assert document in user.content
         assert build_schema_description(schema) in system.content

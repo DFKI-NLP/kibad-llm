@@ -8,9 +8,13 @@ defaults:
 system_message: |
   {introduction}
 
-  {document_context} {study_task} {answer_rules}
+  {document_context}
+  {study_task}
 
-  {json_instructions} {evidence_instructions}
+  {answer_rules}
+
+  {json_instructions}
+  {evidence_instructions}
 
   {confidence_instructions}
 
