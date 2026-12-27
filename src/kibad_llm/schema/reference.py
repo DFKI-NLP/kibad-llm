@@ -70,7 +70,7 @@ class FaktencheckCoreReference(ReferencePaper):
     taxa: list[TaxonGroup] | None
 
 
-class ExportTaxon(TaxonGroup):
+class Taxon(TaxonGroup):
     """Database taxon with optional metadata from scientific-name normalization."""
 
     collective_term: bool
@@ -79,14 +79,14 @@ class ExportTaxon(TaxonGroup):
     gbif_normalized: dict[str, object] | None = None
 
 
-class ExportSoil(_ReferenceModel):
+class Soil(_ReferenceModel):
     """The questionnaire permits new soil names and fixes the depth vocabulary."""
 
     name: str
     depth: SoilDepthEnum
 
 
-class ExportLocation(_ReferenceModel):
+class Location(_ReferenceModel):
     """A missing federal state is exported as null."""
 
     country: str
@@ -123,7 +123,7 @@ class IndirectDriver(_ReferenceModel):
     details: str | None
 
 
-class ExportEcosystem(_ReferenceModel):
+class Ecosystem(_ReferenceModel):
     """The database joins each ecosystem to a specific term."""
 
     category: EcosystemTypeCategoryEnum
@@ -166,16 +166,16 @@ class FaktencheckReference(ReferencePaper):
     conservation_area: list[ConservationArea] | None
     direct_driver: list[DirectDriver] | None
     ecosystem_service: list[EcosystemService] | None
-    ecosystem_type: list[ExportEcosystem] | None
+    ecosystem_type: list[Ecosystem] | None
     habitat: list[HabitatEnum] | None
     impulse_measure: list[Measure] | None
     indirect_driver: list[IndirectDriver] | None
     landuse: list[LanduseEnum] | None
-    location: list[ExportLocation] | None
+    location: list[Location] | None
     management_measure: list[Measure] | None
     measure: list[Literal["Impulsmaßnahme", "Managementmaßnahme", "Schutzgebietsmaßnahme"]] | None
     method: list[MethodEnum] | None
     natural_region: list[NaturalRegionEnum] | None
-    soil: list[ExportSoil] | None
+    soil: list[Soil] | None
     study_type: list[StudyTypeEnum] | None
-    taxa: list[ExportTaxon] | None
+    taxa: list[Taxon] | None
