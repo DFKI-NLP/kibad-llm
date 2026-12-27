@@ -162,39 +162,61 @@ def test_default_prompt_accepts_json_schema_override(override: str) -> None:
     assert document in messages["user"]
 
 
+class _UsageLLM(LLM):
+    """Return different usage for each call to detect dropped or combined records."""
+
+    def __init__(self) -> None:
+        """Collect expected metadata in the order of backend calls."""
+        self.metadata: list[dict[str, Any]] = []
+
+    @property
+    def run_metadata(self) -> dict[str, str]:
+        """Identify the backend independently of per-call usage."""
+        return {"backend_version": "test"}
+
+    def call_llm_chat_with_guided_decoding(self, messages, **kwargs) -> ChatResponse:
+        """Return valid empty content and monotonically increasing usage counts."""
+        count = len(self.metadata) + 1
+        usage = {"prompt_tokens": count, "completion_tokens": 1, "total_tokens": count + 1}
+        self.metadata.append({"usage": usage})
+        return ChatResponse(message=ChatMessage(content="{}"), raw=SimpleNamespace(usage=usage))
+
+
+def test_dry_run_for_one_pass() -> None:
+    """Skip the backend for the first pass and record usage for the second."""
+    cfg = cfg_global(
+        overrides=[
+            "extractor=multi_pass",
+            "+extractor/schema@extractor.overrides.first.schema=faktencheck_simple",
+            "+extractor/schema@extractor.overrides.second.schema=faktencheck_compounds_simple",
+            "+extractor/llm@extractor.overrides.first.llm=dry-run",
+        ]
+    )
+    backend = _UsageLLM()
+    extractor = instantiate(cfg.extractor, _convert_="all", llm=backend)
+    result = extractor(
+        "Oak stands.",
+        "fixture",
+        include_evidence=False,
+        validate_with_schema=False,
+        return_reasoning=False,
+    )
+    assert result["errors_list"] == [[], []]
+    assert len(backend.metadata) == 1
+    assert result["backend_metadata_list"] == [None, backend.metadata[0]]
+
+
 def test_extractor_preserves_backend_metadata_in_jsonl(
     tmp_path, cfg_predict_extractor, extractor_name
 ) -> None:
     """Keep each call's usage through the configured workflow and prediction serialization."""
-
-    class TestLLM(LLM):
-        """Return different usage for each call to detect dropped or combined records."""
-
-        def __init__(self) -> None:
-            """Collect expected metadata in the order of backend calls."""
-            self.metadata: list[dict[str, Any]] = []
-
-        @property
-        def run_metadata(self) -> dict[str, str]:
-            """Identify the backend independently of per-call usage."""
-            return {"backend_version": "test"}
-
-        def call_llm_chat_with_guided_decoding(self, messages, **kwargs) -> ChatResponse:
-            """Return valid empty content and monotonically increasing usage counts."""
-            count = len(self.metadata) + 1
-            usage = {"prompt_tokens": count, "completion_tokens": 1, "total_tokens": count + 1}
-            self.metadata.append({"usage": usage})
-            return ChatResponse(
-                message=ChatMessage(content="{}"), raw=SimpleNamespace(usage=usage)
-            )
-
     if "max_char_buffer" in cfg_predict_extractor.extractor:
         cfg_predict_extractor.extractor.max_char_buffer = 16
     HydraConfig().set_config(cfg_predict_extractor)
-    configured = TestLLM()
+    configured = _UsageLLM()
     extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all", llm=configured)
     assert extractor.backend_run_metadata == {"backend_version": "test"}
-    backend = TestLLM()
+    backend = _UsageLLM()
     result = extractor(
         text_id="test",
         text="First sentence. Second sentence.",
