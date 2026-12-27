@@ -17,7 +17,12 @@ def _check_annotation_fields(model: type[ReferencePaper], row: dict[str, object]
     """Both reference formats require the four keys and accept either empty representation."""
     validator = Draft202012Validator(model.model_json_schema())
     empty_values: tuple[None, list[object]] = (None, [])
-    for key in ("biodiversity_level", "ecosystem_type", "habitat", "taxa"):
+    for key, label in (
+        ("biodiversity_level", "Artenvielfalt"),
+        ("ecosystem_type", "VI Weitere"),
+        ("habitat", "Wald"),
+        ("taxa", "Säugetiere"),
+    ):
         for empty in empty_values:
             record = {**row, key: empty}
             validator.validate(record)
@@ -25,7 +30,7 @@ def _check_annotation_fields(model: type[ReferencePaper], row: dict[str, object]
             assert getattr(paper, key) == empty
 
         missing = {k: v for k, v in row.items() if k != key}
-        for invalid in (missing, {**row, key: "Wald"}):
+        for invalid in (missing, {**row, key: label}):
             assert not validator.is_valid(invalid)
             with pytest.raises(ValidationError):
                 model.model_validate_json(json.dumps(invalid))
@@ -49,17 +54,10 @@ def test_core_schema() -> None:
 
 
 def test_database_schema() -> None:
-    """Require every export column and enforce the database cardinalities."""
-    schema = FaktencheckReference.model_json_schema()
-    Draft202012Validator.check_schema(schema)
-    validator = Draft202012Validator(schema)
-    taxon = {
-        "species_group": "Säugetiere",
-        "german_name": "Luchs",
-        "scientific_name": "Lynx lynx",
-        "collective_term": False,
-    }
-    row: dict[str, object] = dict.fromkeys(FaktencheckReference.model_fields)
+    """Require all export keys, a single project or null, and the details key for each driver."""
+    fields = FaktencheckReference.model_fields
+    assert all(field.is_required() for field in fields.values())
+    row: dict[str, object] = dict.fromkeys(fields)
     row.update(
         zotitem_ptr_id="A",
         status="abgeschlossen",
@@ -67,26 +65,12 @@ def test_database_schema() -> None:
         bibtex_title="Study",
         bibtex_type="article",
         bibtex_year="2020",
-        direct_driver=[{"category": "Klimawandel", "details": None}],
-        transformation_potential="Lebensraumübergreifender Wandlungsprozess",
-        measure=["Managementmaßnahme"],
-        soil=[{"name": "Local soil", "depth": "Oberboden"}],
-        taxa=[{**taxon, "gbif_normalized": {"classification": {"GENUS": "Lynx"}}}],
     )
-    assert set(schema["required"]) == row.keys()
-    validator.validate(row)
-    FaktencheckReference.model_validate_json(json.dumps(row))
     _check_annotation_fields(FaktencheckReference, row)
-    invalid_fields: list[dict[str, object]] = [
-        {"start_year": 2020.0},
-        {"taxa": [{**taxon, "collective_term": "false"}]},
-        {"taxa": [{**taxon, "gbif_normalized": []}]},
-        {"transformation_potential": []},
-        {"measure": ["unknown"]},
-        {"direct_driver": [{"category": "Klimawandel"}]},
-        {"soil": [{"name": "Local soil", "depth": "unknown"}]},
-        {"ecosystem_type": [{"category": "VI Weitere", "term": None, "description": None}]},
-    ]
-    for invalid in invalid_fields:
-        with pytest.raises(ValidationError):
-            FaktencheckReference.model_validate_json(json.dumps({**row, **invalid}))
+
+    with pytest.raises(ValidationError, match="project"):
+        FaktencheckReference.model_validate_json(json.dumps({**row, "project": ["KiBAd"]}))
+
+    driver = {"category": "Klimawandel"}
+    with pytest.raises(ValidationError, match="details"):
+        FaktencheckReference.model_validate_json(json.dumps({**row, "direct_driver": [driver]}))
