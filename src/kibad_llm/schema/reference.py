@@ -103,7 +103,7 @@ class ConservationArea(_ReferenceModel):
     success: SuccessEnum
 
 
-class Measure(_ReferenceModel):
+class MeasureDetails(_ReferenceModel):
     """Management and impulse measures share the same database columns."""
 
     description: str
@@ -169,11 +169,11 @@ class FaktencheckReference(ReferencePaper):
     ecosystem_service: list[EcosystemService] | None
     ecosystem_type: list[EcosystemType] | None
     habitat: list[HabitatEnum] | None
-    impulse_measure: list[Measure] | None
+    impulse_measure: list[MeasureDetails] | None
     indirect_driver: list[IndirectDriver] | None
     landuse: list[LanduseEnum] | None
     location: list[Location] | None
-    management_measure: list[Measure] | None
+    management_measure: list[MeasureDetails] | None
     measure: list[Literal["Impulsmaßnahme", "Managementmaßnahme", "Schutzgebietsmaßnahme"]] | None
     method: list[MethodEnum] | None
     natural_region: list[NaturalRegionEnum] | None
