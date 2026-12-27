@@ -3,6 +3,7 @@
 Classes:
     Extractor: Define the document interface and share extraction settings and backend metadata.
     CompositeExtractor: Aggregate the results of multiple extractions.
+    ExtractionResult: Document prediction shared by all extractors.
     SingleExtractionResult: Result container for a single extraction call.
     TextOffsetValueError: Raised when character offset arguments are invalid.
 
@@ -69,8 +70,25 @@ class TextOffsetValueError(ValueError):
     pass
 
 
+class ExtractionResult(dict[str, Any]):
+    """A document prediction with structured output and extractor-specific fields.
+
+    Composite extractors add the requested `{field}_list` entries in call order.
+    The dictionary can be serialized directly to JSON.
+    """
+
+    def __init__(self, *, structured: dict[str, Any] | list[Any] | None) -> None:
+        """Store the structured output, which can be absent on errors or dry runs."""
+        super().__init__(structured=structured)
+
+    @property
+    def structured(self) -> dict[str, Any] | list[Any] | None:
+        """Return the same output as `result["structured"]`."""
+        return self["structured"]
+
+
 @dataclasses.dataclass
-class SingleExtractionResult(FieldDict):
+class SingleExtractionResult(FieldDict, ExtractionResult):
     """Stores one extraction result
 
     Attributes:
@@ -120,7 +138,7 @@ class Extractor(ABC):
         return self.llm.run_metadata if self.llm is not None else {}
 
     @abstractmethod
-    def __call__(self, text: str, text_id: str, **kwargs: Any) -> dict[str, Any]:
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
         """Return the document prediction, applying overrides only to this call."""
 
     def _extract_once(
@@ -159,14 +177,14 @@ class CompositeExtractor(Extractor):
 
     def _aggregate(
         self, results: list[SingleExtractionResult], *, structured_outputs: InputType | None = None
-    ) -> dict[str, Any]:
+    ) -> ExtractionResult:
         """Aggregate structured outputs and retain the requested fields from each call.
 
         Chunked passes supply one structured output per pass while retaining every chunk's fields.
         """
         if structured_outputs is None:
             structured_outputs = [result["structured"] for result in results]
-        output: dict[str, Any] = {"structured": self.aggregator(structured_outputs)}
+        output = ExtractionResult(structured=self.aggregator(structured_outputs))
         for name in self.return_as_list:
             output[f"{name}_list"] = [result.get(name) for result in results]
         return output

@@ -12,13 +12,14 @@ from llama_index.core.base.llms.types import MessageRole
 
 from kibad_llm.llms.request import SYSTEM_MESSAGE_KEY, SimpleChatMessage
 
+from .base import ExtractionResult
 from .union import UnionExtractor
 
 
 class ConditionalUnionExtractor(UnionExtractor):
     """Run the union passes in order, carrying chat history between passes of one document."""
 
-    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> dict[str, Any]:
+    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> ExtractionResult:
         """Keep the full messages for history and send the system message only once."""
         results = []
         history: list[SimpleChatMessage] = []

@@ -9,7 +9,7 @@ Classes:
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor
+from .base import CompositeExtractor, ExtractionResult
 from .chunking import _document_chunk_iterator
 from .chunking_utils import tokenizers as tokenizer_lib
 
@@ -71,7 +71,7 @@ class MultiPassExtractorWithChunking(CompositeExtractor):
         self.tokenizer = tokenizer
         self.max_char_buffer = max_char_buffer
 
-    def __call__(self, text: str, text_id: str, **kwargs: Any) -> dict[str, Any]:
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
         """Aggregate chunks within each pass, then combine the pass outputs.
 
         Args:

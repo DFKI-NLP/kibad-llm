@@ -11,7 +11,7 @@ from typing import Any
 from tqdm import tqdm
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor
+from .base import CompositeExtractor, ExtractionResult
 from .chunking_utils import core
 from .chunking_utils import tokenizers as tokenizer_lib
 
@@ -72,7 +72,7 @@ class ChunkingExtractor(CompositeExtractor):
         self.max_char_buffer = max_char_buffer
         self.verbose = verbose
 
-    def __call__(self, text: str, text_id: str, **kwargs: Any) -> dict[str, Any]:
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
         """Extract each chunk using its character offsets in the original document."""
         chunks = _document_chunk_iterator(
             document=text,

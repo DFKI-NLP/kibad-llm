@@ -7,7 +7,7 @@ Classes:
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor
+from .base import CompositeExtractor, ExtractionResult
 
 
 class RepeatingExtractor(CompositeExtractor):
@@ -30,7 +30,7 @@ class RepeatingExtractor(CompositeExtractor):
         super().__init__(aggregator, return_as_list, **kwargs)
         self.n = n
 
-    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> dict[str, Any]:
+    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> ExtractionResult:
         """Aggregate independent repetitions with the same document and call settings."""
         results = []
         for _ in range(self.n):

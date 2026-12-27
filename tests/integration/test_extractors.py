@@ -12,7 +12,7 @@ from omegaconf import DictConfig
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
-from kibad_llm.extractors import Extractor, SimpleExtractor
+from kibad_llm.extractors import ExtractionResult, Extractor, SimpleExtractor
 from kibad_llm.llms.base import LLM
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
@@ -72,6 +72,8 @@ def test_extractor(tmp_path, cfg_predict_extractor, extractor_name):
 
     extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all")
     result = extractor(text_id=file_name, text=text)
+    assert isinstance(result, ExtractionResult)
+    assert result.structured is result["structured"]
 
     expected_result_path = (
         PROJ_ROOT / "tests" / "fixtures" / "extractor" / f"{extractor_name}.{file_name}.json"

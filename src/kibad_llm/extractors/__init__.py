@@ -1,7 +1,8 @@
 """Extractors for structured information extraction from text using LLMs.
 
 Modules:
-    base: The [`Extractor`][kibad_llm.extractors.base.Extractor] interface
+    base: The [`Extractor`][kibad_llm.extractors.base.Extractor] interface,
+        [`ExtractionResult`][kibad_llm.extractors.base.ExtractionResult] for document predictions
         and [`CompositeExtractor`][kibad_llm.extractors.base.CompositeExtractor] for aggregation.
     simple: [`SimpleExtractor`][kibad_llm.extractors.simple.SimpleExtractor] for a single call.
     aggregation_utils: Aggregation functions for combining structured outputs across
@@ -22,6 +23,7 @@ Modules:
 
 from .base import (
     CompositeExtractor,
+    ExtractionResult,
     Extractor,
     extract_from_text,
     extract_from_text_lenient,

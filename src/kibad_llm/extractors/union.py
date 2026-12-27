@@ -8,7 +8,7 @@ Classes:
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor
+from .base import CompositeExtractor, ExtractionResult
 
 
 class UnionExtractor(CompositeExtractor):
@@ -29,7 +29,7 @@ class UnionExtractor(CompositeExtractor):
         super().__init__(aggregator, return_as_list, **kwargs)
         self.overrides = self._normalize_overrides(overrides)
 
-    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> dict[str, Any]:
+    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> ExtractionResult:
         """Run each pass with its overrides taking precedence over the call settings."""
         results = []
         for override_params in self.overrides.values():
