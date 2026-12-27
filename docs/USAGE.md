@@ -17,6 +17,7 @@
 - [Information Extraction from PDFs](#information-extraction-from-pdfs)
     - [Prerequisite: choose an LLM backend](#prerequisite-choose-an-llm-backend)
     - [Inference](#inference)
+        - [Prediction output](#prediction-output)
         - [Text store](#text-store)
         - [Codex extraction backend](#codex-extraction-backend)
     - [Prompt templates and schema descriptions](#prompt-templates-and-schema-descriptions)
@@ -195,9 +196,23 @@ This is important for execution on personal machines or Pegasus login nodes!<br>
 On compute nodes it is recommended to set a large value, like 200. It may be larger than the number of available CPU cores or documents to process.
 
 **`extractor_num_proc: <integer greater 0>`:**<br>
-Use this to send more than one simultaneous request to vLLM.
+Set the maximum number of worker processes for concurrent requests to a model server. Use `null` (the default) or `1` for serial extraction, including when running vLLM in process.
 
 </details>
+
+#### Prediction output
+
+Runs can share cached Markdown. Each run extracts fresh predictions for every selected PDF.
+
+During extraction, `predict` writes and flushes one JSON record per PDF to `<output_dir>/<timestamp>/<output_file_name>.partial`. Records appear in sorted filename order even when workers finish out of order. The `.partial` file always contains uncompressed UTF-8 JSONL.
+
+After checking that every selected PDF has exactly one record, `predict` publishes `<output_file_name>` atomically in the same directory. The `.partial` file is removed on success. Set `output_file_name=predictions.jsonl.gz` to compress the final file with gzip.
+
+If you interrupt parallel extraction with Ctrl+C, workers skip queued documents once they receive the stop signal. Built-in extractors check the signal before each backend call, so they skip remaining repetitions, chunks and passes in the current document. Backend calls already in progress may still finish or retry HTTP requests, delaying shutdown and potentially incurring charges.
+
+A Codex worker blocked on a shared login checks the stop signal as soon as it acquires the lock. If cancelled, it skips the sandbox probe and inference. With either a saved login or an API key, workers also check immediately before launching `codex exec`.
+
+If the run stops early, you can recover complete lines from the `.partial` file. A new run starts from the first PDF.
 
 #### Text store
 
