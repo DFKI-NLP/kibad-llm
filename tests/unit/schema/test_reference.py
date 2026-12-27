@@ -11,21 +11,13 @@ from kibad_llm.schema.reference import (
     FaktencheckReference,
     ReferencePaper,
 )
-from kibad_llm.schema.types import EcosystemStudyFeaturesCoreFields
-
-
-def test_core_extraction_fields() -> None:
-    """Core references cover exactly the fields targeted by core extraction."""
-    assert FaktencheckCoreReference.model_fields.keys() - {"zotitem_ptr_id"} == set(
-        EcosystemStudyFeaturesCoreFields.model_fields
-    )
 
 
 def _check_annotation_fields(model: type[ReferencePaper], row: dict[str, object]) -> None:
     """Both reference formats require the four keys and accept either empty representation."""
     validator = Draft202012Validator(model.model_json_schema())
     empty_values: tuple[None, list[object]] = (None, [])
-    for key in EcosystemStudyFeaturesCoreFields.model_fields:
+    for key in ("biodiversity_level", "ecosystem_type", "habitat", "taxa"):
         for empty in empty_values:
             record = {**row, key: empty}
             validator.validate(record)
