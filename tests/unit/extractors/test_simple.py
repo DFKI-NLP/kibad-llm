@@ -10,7 +10,13 @@ def test_simple_extractor_applies_overrides_to_one_call() -> None:
         return_messages_formatted=True,
         use_guided_decoding=False,
     )
-    result = extractor("An oak.", "first", 3, 6, prompt_template={"user_message": "{document}"})
+    result = extractor(
+        "An oak.",
+        "first",
+        character_start=3,
+        character_end=6,
+        prompt_template={"user_message": "{document}"},
+    )
     assert result.messages_formatted == {"user": "oak"}
     assert extractor("A fir.", "second", character_start=-1).errors
     result = extractor(text="A pine.", text_id="third")

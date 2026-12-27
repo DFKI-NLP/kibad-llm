@@ -141,13 +141,10 @@ class Extractor(ABC):
     def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
         """Return the document prediction, applying overrides only to this call."""
 
-    def _extract_once(
-        self, text: str, text_id: str, *offsets: Any, **overrides: Any
-    ) -> SingleExtractionResult:
+    def _extract_once(self, text: str, text_id: str, **overrides: Any) -> SingleExtractionResult:
         """Apply overrides to the configured defaults for a single extraction."""
         settings = {**self.settings, "llm": self.llm, **overrides}
-        # Chunkers pass bounds positionally so Python rejects conflicting offset keywords.
-        return extract_from_text_lenient(text, text_id, *offsets, **settings)
+        return extract_from_text_lenient(text, text_id, **settings)
 
 
 class CompositeExtractor(Extractor):

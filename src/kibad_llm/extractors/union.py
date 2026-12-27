@@ -29,11 +29,11 @@ class UnionExtractor(CompositeExtractor):
         super().__init__(aggregator, return_as_list, **kwargs)
         self.overrides = self._normalize_overrides(overrides)
 
-    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> ExtractionResult:
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
         """Run each pass with its overrides taking precedence over the call settings."""
         results = []
         for override_params in self.overrides.values():
             current_kwargs = {**kwargs, **override_params}
-            current_result = self._extract_once(text, text_id, *offsets, **current_kwargs)
+            current_result = self._extract_once(text, text_id, **current_kwargs)
             results.append(current_result)
         return self._aggregate(results)

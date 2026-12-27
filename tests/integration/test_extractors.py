@@ -104,6 +104,13 @@ def test_extractor(tmp_path, cfg_predict_extractor, extractor_name):
     assert set(result["structured"]) == set(expected_result["structured"])
 
 
+def test_extractor_rejects_positional_offsets(cfg_predict_extractor) -> None:
+    """Only the document and its ID can be passed positionally."""
+    extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all", llm=None)
+    with pytest.raises(TypeError, match="positional argument"):
+        extractor("An oak.", "fixture", 3)
+
+
 @pytest.mark.parametrize("override", ["extractor/llm=dry-run", "extractor.llm=null"])
 def test_dry_run_extractor(override: str) -> None:
     """Render the prompt without a backend, per-call usage or run metadata."""

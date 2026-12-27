@@ -30,10 +30,10 @@ class RepeatingExtractor(CompositeExtractor):
         super().__init__(aggregator, return_as_list, **kwargs)
         self.n = n
 
-    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> ExtractionResult:
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
         """Aggregate independent repetitions with the same document and call settings."""
         results = []
         for _ in range(self.n):
-            current_result = self._extract_once(text, text_id, *offsets, **kwargs)
+            current_result = self._extract_once(text, text_id, **kwargs)
             results.append(current_result)
         return self._aggregate(results)

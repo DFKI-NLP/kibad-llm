@@ -56,12 +56,24 @@ FIXTURE_DATA = FIXTURE_DATA_ROOT / "chunking"
 def test_chunking_reserves_character_offsets() -> None:
     """Reject configured and call-time offsets that conflict with chunk boundaries."""
     extractor = ChunkingExtractor(aggregator=aggregate_majority_vote, character_start=0)
-    with pytest.raises(TypeError, match="character_start"):
+    with pytest.raises(TypeError, match="character_start is controlled by the chunker"):
         extractor("Text.", "fixture")
 
     extractor = ChunkingExtractor(aggregator=aggregate_majority_vote)
     with pytest.raises(TypeError, match="character_end"):
         extractor("Text.", "fixture", character_end=4)
+
+
+def test_multi_pass_reserves_configured_chunk_offsets() -> None:
+    """Even a null default must not override a chunk boundary."""
+    extractor = MultiPassExtractorWithChunking(
+        overrides=[{}],
+        aggregator=aggregate_majority_vote,
+        chunking_aggregator=aggregate_majority_vote,
+        character_end=None,
+    )
+    with pytest.raises(TypeError, match="character_end is controlled by the chunker"):
+        extractor("Text.", "fixture")
 
 
 def test_pass_cannot_override_chunk_offsets() -> None:

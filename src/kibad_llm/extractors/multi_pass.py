@@ -10,7 +10,7 @@ from typing import Any
 
 from .aggregation_utils import Aggregator
 from .base import CompositeExtractor, ExtractionResult
-from .chunking import _document_chunk_iterator
+from .chunking import _document_chunk_iterator, _validate_chunk_settings
 from .chunking_utils import tokenizers as tokenizer_lib
 
 
@@ -86,7 +86,12 @@ class MultiPassExtractorWithChunking(CompositeExtractor):
             The aggregated `structured` output and the requested `{field}_list` entries.
             Each list contains all chunks of the first pass, then all chunks of the second,
             and so on.
+
+        Raises:
+            TypeError: If defaults, call arguments or pass overrides specify `character_start`
+                or `character_end`.
         """
+        _validate_chunk_settings(self.settings)
         chunks = _document_chunk_iterator(
             document=text,
             max_char_buffer=self.max_char_buffer,
@@ -103,8 +108,8 @@ class MultiPassExtractorWithChunking(CompositeExtractor):
                 current_chunk_result = self._extract_once(
                     text,
                     f"{text_id}_{override_name}_chunk_{i}",
-                    chunk.char_interval.start_pos or 0,
-                    chunk.char_interval.end_pos,
+                    character_start=chunk.char_interval.start_pos or 0,
+                    character_end=chunk.char_interval.end_pos,
                     **current_pass_kwargs,
                 )
                 current_pass_results.append(current_chunk_result)

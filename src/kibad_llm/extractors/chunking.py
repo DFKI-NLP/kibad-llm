@@ -18,6 +18,13 @@ from .chunking_utils import tokenizers as tokenizer_lib
 logger = logging.getLogger(__name__)
 
 
+def _validate_chunk_settings(settings: dict[str, Any]) -> None:
+    """Reject configured offsets before the chunk boundaries override them."""
+    for key in ("character_start", "character_end"):
+        if key in settings:
+            raise TypeError(f"{key} is controlled by the chunker")
+
+
 def _document_chunk_iterator(
     document: str,
     max_char_buffer: int,
@@ -73,7 +80,12 @@ class ChunkingExtractor(CompositeExtractor):
         self.verbose = verbose
 
     def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
-        """Extract each chunk using its character offsets in the original document."""
+        """Extract each chunk using its character offsets in the original document.
+
+        Raises:
+            TypeError: If defaults or call arguments specify `character_start` or `character_end`.
+        """
+        _validate_chunk_settings(self.settings)
         chunks = _document_chunk_iterator(
             document=text,
             max_char_buffer=self.max_char_buffer,
@@ -91,8 +103,8 @@ class ChunkingExtractor(CompositeExtractor):
             current_result = self._extract_once(
                 text,
                 f"{text_id}_chunk_{i}",
-                chunk.char_interval.start_pos or 0,
-                chunk.char_interval.end_pos,
+                character_start=chunk.char_interval.start_pos or 0,
+                character_end=chunk.char_interval.end_pos,
                 **kwargs,
             )
             results.append(current_result)
