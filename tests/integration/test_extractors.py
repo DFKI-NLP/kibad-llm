@@ -99,6 +99,18 @@ def test_extractor(tmp_path, cfg_predict_extractor, extractor_name):
     assert set(result["structured"]) == set(expected_result["structured"])
 
 
+@pytest.mark.parametrize("override", ["extractor/llm=dry-run", "extractor.llm=null"])
+def test_dry_run_extractor(override: str) -> None:
+    """Render the prompt without a backend or per-call usage."""
+    cfg = cfg_global(overrides=[override])
+    extractor = instantiate(cfg.extractor, _convert_="all")
+    result = extractor("Oak stands.", "fixture", return_messages_formatted=True)
+    assert result.errors == []
+    assert result.messages_formatted is not None
+    assert "Oak stands." in result.messages_formatted["user"]
+    assert result.backend_metadata is None
+
+
 @pytest.mark.parametrize(
     "override",
     [
