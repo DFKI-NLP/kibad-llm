@@ -148,6 +148,15 @@ class CompositeExtractor(Extractor):
         self.aggregator = aggregator
         self.return_as_list = return_as_list or []
 
+    @staticmethod
+    def _normalize_overrides(overrides: list[dict] | dict[str, dict]) -> dict[str, dict]:
+        """Keep pass names or use the position of each unnamed pass."""
+        if not overrides:
+            raise ValueError("overrides must contain at least one set of parameters")
+        if isinstance(overrides, list):
+            return {str(i): override for i, override in enumerate(overrides)}
+        return overrides
+
     def _aggregate(
         self, results: list[SingleExtractionResult], *, structured_outputs: InputType | None = None
     ) -> dict[str, Any]:

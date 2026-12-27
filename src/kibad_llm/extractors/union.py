@@ -11,15 +11,6 @@ from .aggregation_utils import Aggregator
 from .base import CompositeExtractor
 
 
-def _normalize_overrides(overrides: list[dict] | dict[str, dict]) -> dict[str, dict]:
-    """Keep pass names or use the position of each unnamed pass."""
-    if not overrides:
-        raise ValueError("overrides must contain at least one set of parameters")
-    if isinstance(overrides, list):
-        return {str(i): override for i, override in enumerate(overrides)}
-    return overrides
-
-
 class UnionExtractor(CompositeExtractor):
     """Run one extraction per override set and aggregate the structured outputs.
 
@@ -36,7 +27,7 @@ class UnionExtractor(CompositeExtractor):
     ):
         """Configure extraction defaults and normalize pass names."""
         super().__init__(aggregator, return_as_list, **kwargs)
-        self.overrides = _normalize_overrides(overrides)
+        self.overrides = self._normalize_overrides(overrides)
 
     def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> dict[str, Any]:
         """Run each pass with its overrides taking precedence over the call settings."""
