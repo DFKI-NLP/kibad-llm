@@ -174,7 +174,16 @@ _DocumentPrediction = tuple[dict[str, str], dict[str, Any]]
 def _ordered_predictions(
     dataset: Dataset, pool: ProcessPoolExecutor, max_pending: int
 ) -> Iterator[_DocumentPrediction]:
-    """Limit the Markdown and results held in memory even if an early document is slow."""
+    """Keep predictions in input order while limiting memory use behind a slow document.
+
+    Args:
+        dataset: Documents with `text` and `file_name` columns in the desired output order.
+        pool: Process pool with an extractor installed in each worker.
+        max_pending: Maximum number of submitted tasks whose results have yet to be yielded.
+
+    Yields:
+        Each document paired with its extractor result.
+    """
     tasks = (
         (doc, pool.submit(extract_in_worker, doc["text"], doc["file_name"])) for doc in dataset
     )
@@ -198,6 +207,9 @@ def _extract_from_documents(
 
     Yields:
         An iterator of documents and their JSON-serializable predictions in input order.
+
+    Raises:
+        ValueError: `num_proc` is set to a value below one.
     """
     if num_proc is not None and num_proc < 1:
         raise ValueError("extractor_num_proc must be positive or null")
@@ -235,6 +247,11 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     Returns:
         Metadata about the prediction process, but no prediction results.
+
+    Raises:
+        ValueError: The output path's parent is not the run directory, `extractor_num_proc`
+            is below one, or an extractor returns `text` or `text_hash` at the top level.
+            Also raised if the names or number of predictions differ from the selected PDFs.
 
     Warns:
         UserWarning: If the git repo has uncommitted changes.

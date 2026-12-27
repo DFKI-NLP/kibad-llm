@@ -25,7 +25,15 @@ _TAR_MODES: dict[str, Literal["w", "w:gz", "w:bz2", "w:xz"]] = {
 
 
 def _infer_compression(path: str | Path) -> Compression:
-    """Infer compression from filename suffixes."""
+    """Choose the same compression method for reading and writing a given path.
+
+    Args:
+        path: Filename or path to inspect.
+
+    Returns:
+        The method for the suffix, or `None` for an unrecognized suffix.
+        Both `.xz` and `.lzma` select `xz`.
+    """
     p = str(path).lower()
     if p.endswith((".tar.gz", ".tar.bz2", ".tar.xz", ".tar")):
         return "tar"
@@ -48,6 +56,9 @@ def publish_jsonl(partial: Path, output: Path) -> None:
     Args:
         partial: Closed, uncompressed JSONL file in the output directory.
         output: Final path whose suffix selects the compression format.
+
+    Raises:
+        ModuleNotFoundError: Writing a `.zst` file requires the `zstandard` package.
     """
     method = _infer_compression(output)
     if method is None:
@@ -86,18 +97,26 @@ def open_text(
     errors: str = "strict",
     newline: str | None = None,
 ) -> Iterator[io.TextIOBase]:
-    """
-    Open a file in text mode with optional decompression.
+    """Open a file in text mode with optional decompression.
 
-    Supported when compression="infer" (by suffix, mirroring pandas):
-      - .gz, .bz2, .xz, .lzma, .zip, .tar/.tar.gz/.tar.bz2/.tar.xz, .zst
+    Args:
+        path: Path to the file to read.
+        encoding: Character encoding of the text.
+        compression: Set to `None` for plain text or specify a compression method.
+            The default `"infer"` recognizes `.gz`, `.bz2`, `.xz`, `.lzma`, `.zip`, `.tar`,
+            `.tar.gz`, `.tar.bz2`, `.tar.xz` and `.zst`.
+        archive_member: File to read from a ZIP or TAR archive. Omit for single-file archives.
+        errors: How to handle decoding errors.
+        newline: How to translate line endings when reading.
 
-    Notes / limitations:
-      - For .zip and .tar* archives: if archive_member is None, the archive must contain
-        exactly ONE regular file, otherwise ValueError is raised.
-      - For .zst: tries stdlib compression.zstd (Python 3.14+, optional module) first;
-        otherwise falls back to third-party 'zstandard' if installed.
-      - Only path-like inputs are supported (not already-open file objects).
+    Yields:
+        A text stream that closes on leaving the context.
+
+    Raises:
+        ValueError: The method is unsupported, the archive has no unique default file,
+            or the selected TAR member cannot be extracted.
+        ModuleNotFoundError: Reading a `.zst` file requires `compression.zstd` or its
+            fallback, the `zstandard` package.
     """
     method: Compression = _infer_compression(path) if compression == "infer" else compression
 

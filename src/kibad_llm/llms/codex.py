@@ -85,7 +85,18 @@ def _save_refreshed_auth(source: Path, staged: Path, original: bytes) -> None:
 
 @contextmanager
 def _stage_saved_auth(source: Path, staged: Path) -> Iterator[None]:
-    """Serialize calls sharing a login and retain refreshes even if inference fails."""
+    """Serialize calls sharing a login and retain refreshes even if inference fails.
+
+    Args:
+        source: Saved login shared by the workers.
+        staged: Path for the private copy used by this call.
+
+    Yields:
+        Control to the caller while the login lock is held and the copy is available.
+
+    Raises:
+        CancelledError: The run was cancelled before the worker acquired the lock.
+    """
     import fcntl
 
     source = source.resolve()
@@ -141,7 +152,14 @@ class Codex(LLM):
 
     @cached_property
     def run_metadata(self) -> dict[str, str]:
-        """Record the CLI version once per prediction run."""
+        """Cache the CLI version for the prediction run.
+
+        Returns:
+            Run metadata with `codex_version` set to the version string or `"unknown"`.
+
+        Warns:
+            UserWarning: The CLI version could not be determined.
+        """
         try:
             with TemporaryDirectory(prefix="codex-version-") as home:
                 result = subprocess.run(  # nosec B603
@@ -382,7 +400,23 @@ class Codex(LLM):
         artifact: Path,
         events: Path,
     ) -> str:
-        """Stage private runtime state, verify isolation, and execute Codex for one document."""
+        """Stage private runtime state, verify isolation, and execute Codex for one document.
+
+        Args:
+            input_artifacts: Filenames and contents to place in the document workspace.
+            prompt: Rendered messages to send to the CLI.
+            artifact: Directory for the final response and diagnostics.
+            events: Path for the CLI's JSONL event stream.
+
+        Returns:
+            The final response text.
+
+        Raises:
+            CancelledError: The worker observed cancellation after acquiring the login
+                lock or immediately before starting inference.
+            ValueError: Credentials are missing, the isolation probe or CLI failed,
+                or the CLI produced no final response.
+        """
         executable = self._executable_path
         auth_source = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json"
         with (

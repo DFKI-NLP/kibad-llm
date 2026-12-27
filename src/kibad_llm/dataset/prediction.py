@@ -15,7 +15,17 @@ logger = logging.getLogger(__name__)
 def build_prediction_record(
     document: dict[str, str], prediction: dict[str, Any], *, text_hash: str, store_text: bool
 ) -> dict[str, Any]:
-    """Combine the extractor result with the input PDF's name, Markdown hash and optional text.
+    """Build one JSONL record for the prediction writer.
+
+    Args:
+        document: Input row containing the PDF's `file_name` and Markdown `text`.
+        prediction: Extractor output for this document.
+        text_hash: Digest of the Markdown passed to the extractor.
+        store_text: Whether to include the Markdown in the record.
+
+    Returns:
+        A new dictionary with the prediction fields, filename, hash and optional text.
+        The writer checks any extractor-supplied `file_name` against the expected PDF.
 
     Raises:
         ValueError: The extractor supplied a top-level field reserved for the input Markdown.

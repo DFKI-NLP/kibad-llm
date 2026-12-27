@@ -12,7 +12,12 @@ _stop: Event | None = None
 
 
 def initialize_worker(extractor: Extractor, stop: Event) -> None:
-    """Install the process's extractor and the run's shared stop signal."""
+    """Set up a worker before it receives its first document.
+
+    Args:
+        extractor: Callable that processes each document assigned to this worker.
+        stop: Event shared by the parent and all workers to signal cancellation.
+    """
     global _extractor, _stop
     _extractor = extractor
     _stop = stop
@@ -29,7 +34,20 @@ def raise_if_cancelled() -> None:
 
 
 def extract_in_worker(text: str, file_name: str) -> dict[str, Any]:
-    """Extract one document and signal the other workers if interrupted."""
+    """Extract one document and signal the other workers if interrupted.
+
+    Args:
+        text: Markdown converted from the input PDF.
+        file_name: Name of the PDF passed to the extractor as the document identifier.
+
+    Returns:
+        The extractor's prediction for this document.
+
+    Raises:
+        RuntimeError: The worker has not been initialized.
+        CancelledError: The run was cancelled before the document or a model request started.
+        KeyboardInterrupt: The worker signals the other workers to stop and re-raises the interrupt.
+    """
     if _extractor is None or _stop is None:
         raise RuntimeError("Extraction worker has not been initialized")
     raise_if_cancelled()

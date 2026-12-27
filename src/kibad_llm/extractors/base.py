@@ -549,7 +549,17 @@ def add_reasoning_content_callback(
 
 
 def _parse_finite_float(token: str) -> float:
-    """Report non-finite numbers on the document before they can break JSONL export."""
+    """Reject non-finite numbers while parsing the document's response for JSONL export.
+
+    Args:
+        token: Floating-point literal or numeric constant from the JSON decoder.
+
+    Returns:
+        The finite value of the token.
+
+    Raises:
+        ValueError: The token represents NaN or infinity, including overflow to infinity.
+    """
     value = float(token)
     if not math.isfinite(value):
         raise ValueError(f"Non-finite number in model response: {token}")
@@ -573,6 +583,9 @@ def add_structured_callback(
         response: Raw ChatResponse from the LLM call. - This exists for compatibility reasons and is not used here.
         schema: Schema to validate the response against. - must be passed by keyword
         validate_with_schema: Whether to validate response against schema. - must be passed by keyword
+
+    Raises:
+        ValueError: The response contains invalid JSON or a non-finite number.
     """
     # no-op if response content is None
     if out.response_content is not None:
@@ -922,11 +935,11 @@ def extract_from_text_lenient(
         character_end: Optional character offsets to specify a substring of `text` to process.
             If None (default), processes until the end of the text.
 
-    Keyword Args:
-        **kwargs (Any): Keyword arguments for [`extract_from_text`][..extract_from_text].
-
     Returns:
         A SingleExtractionResult object with the extraction result or error message.
+
+    Keyword Args:
+        **kwargs (Any): Keyword arguments for [`extract_from_text`][..extract_from_text].
 
     Raises:
         CancelledError: The worker was asked to stop processing the document.
