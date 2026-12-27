@@ -96,7 +96,7 @@ class Location(_ReferenceModel):
 
 
 class ConservationArea(_ReferenceModel):
-    """A named conservation area with an optional description."""
+    """A named conservation area with a required, nullable description column."""
 
     name: str
     description: str | None
