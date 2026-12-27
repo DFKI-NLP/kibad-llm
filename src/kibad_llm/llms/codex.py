@@ -15,7 +15,6 @@ from uuid import uuid4
 
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
 
-from kibad_llm.extraction_worker import raise_if_cancelled
 from kibad_llm.llms.base import (
     LLM,
     SCHEMA_DESCRIPTION_KWARGS_KEY,
@@ -30,6 +29,7 @@ from kibad_llm.llms.request import (
     prepare_template_request,
 )
 from kibad_llm.schema.description import build_schema_description
+from kibad_llm.utils.cancellation import raise_if_cancelled
 from kibad_llm.utils.log import warn_once
 
 _DOCUMENT_FILENAME_PLACEHOLDER = "document_filename"

@@ -42,7 +42,6 @@ from typing import Any
 from jsonschema.validators import validator_for
 from llama_index.core.base.llms.types import ChatResponse
 
-from kibad_llm.extraction_worker import raise_if_cancelled
 from kibad_llm.llms.base import LLM, prepare_request
 from kibad_llm.llms.request import (
     SYSTEM_MESSAGE_KEY,
@@ -53,6 +52,7 @@ from kibad_llm.schema.utils import (
     WRAPPED_CONTENT_KEY,
     wrap_terminals_with_metadata,
 )
+from kibad_llm.utils.cancellation import raise_if_cancelled
 from kibad_llm.utils.dictionary import FieldDict
 from kibad_llm.utils.log import warn_once
 

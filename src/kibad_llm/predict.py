@@ -1,5 +1,9 @@
 """Package entrypoint for prediction runs.
 
+Attributes:
+    Extractor: Callable that takes Markdown and a PDF filename as positional arguments
+        and returns a JSON-serializable dictionary for that document.
+
 Functions:
     get_git_info: Get current git commit hash, branch name, and dirty status.
     get_run_log_dir: Get the Hydra run log directory from the HydraConfig.
@@ -20,6 +24,7 @@ from itertools import islice
 import json
 import logging
 from multiprocessing import get_context
+from multiprocessing.synchronize import Event
 import os
 from pathlib import Path
 import time
@@ -39,9 +44,13 @@ from tqdm import tqdm
 from kibad_llm.config import PROJ_ROOT, RESULT_FORMAT_VERSION_KEY
 from kibad_llm.dataset.compression import publish_jsonl
 from kibad_llm.dataset.prediction import build_prediction_record
-from kibad_llm.extraction_worker import Extractor, extract_in_worker, initialize_worker
 from kibad_llm.preprocessing import PREPROCESSING_VERSION
 from kibad_llm.text_store import compute_text_hash, write_texts
+from kibad_llm.utils.cancellation import (
+    raise_if_cancelled,
+    request_cancellation,
+    set_cancellation_event,
+)
 from kibad_llm.utils.datasets import wrap_map_func
 
 # This needs to be incremented when the format of the prediction results changes in a non-backwards-compatible
@@ -168,7 +177,47 @@ def convert_pdfs_to_markdown(
     )
 
 
+Extractor = Callable[[str, str], dict[str, Any]]
 _DocumentPrediction = tuple[dict[str, str], dict[str, Any]]
+_worker_extractor: Extractor | None = None
+
+
+def _initialize_worker(extractor: Extractor, stop: Event) -> None:
+    """Set up a worker before it receives its first document.
+
+    Args:
+        extractor: Callable that processes each document assigned to this worker.
+        stop: Event shared by the parent and all workers to signal cancellation.
+    """
+    global _worker_extractor
+    set_cancellation_event(stop)
+    _worker_extractor = extractor
+
+
+def _extract_in_worker(text: str, file_name: str) -> dict[str, Any]:
+    """Extract one document and signal the other workers if interrupted.
+
+    Args:
+        text: Markdown converted from the input PDF.
+        file_name: Name of the PDF passed to the extractor as the document identifier.
+
+    Returns:
+        The extractor's prediction for this document.
+
+    Raises:
+        RuntimeError: The worker has not been initialized.
+        CancelledError: The run was cancelled before the document or a model request started.
+        KeyboardInterrupt: The worker signals the other workers to stop and re-raises the interrupt.
+    """
+    if _worker_extractor is None:
+        raise RuntimeError("Extraction worker has not been initialized")
+    raise_if_cancelled()
+    try:
+        return _worker_extractor(text, file_name)
+    except KeyboardInterrupt:
+        # The pool can give this worker another document before the parent handles Ctrl+C.
+        request_cancellation()
+        raise
 
 
 def _ordered_predictions(
@@ -185,7 +234,7 @@ def _ordered_predictions(
         Each document paired with its extractor result.
     """
     tasks = (
-        (doc, pool.submit(extract_in_worker, doc["text"], doc["file_name"])) for doc in dataset
+        (doc, pool.submit(_extract_in_worker, doc["text"], doc["file_name"])) for doc in dataset
     )
     pending = deque(islice(tasks, max_pending))
     while pending:
@@ -223,7 +272,7 @@ def _extract_from_documents(
     with ProcessPoolExecutor(
         max_workers=workers,
         mp_context=context,
-        initializer=initialize_worker,
+        initializer=_initialize_worker,
         initargs=(extractor, stop),
     ) as pool:
         try:
