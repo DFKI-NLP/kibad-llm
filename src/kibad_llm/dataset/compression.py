@@ -1,3 +1,5 @@
+"""Publish completed JSONL files and open compressed datasets for reading."""
+
 import bz2
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
@@ -6,15 +8,32 @@ import importlib
 import io
 import lzma
 from pathlib import Path
+import shutil
 import tarfile
+from tempfile import TemporaryDirectory
 from typing import Literal
 import zipfile
 
 Compression = Literal["infer", "gzip", "bz2", "xz", "zip", "tar", "zst", None]
 
+_TAR_MODES: dict[str, Literal["w", "w:gz", "w:bz2", "w:xz"]] = {
+    ".tar": "w",
+    ".gz": "w:gz",
+    ".bz2": "w:bz2",
+    ".xz": "w:xz",
+}
+
 
 def _infer_compression(path: str | Path) -> Compression:
-    """Infer compression from filename suffixes."""
+    """Choose the same compression method for reading and writing a given path.
+
+    Args:
+        path: Filename or path to inspect.
+
+    Returns:
+        The method for the suffix, or `None` for an unrecognized suffix.
+        Both `.xz` and `.lzma` select `xz`.
+    """
     p = str(path).lower()
     if p.endswith((".tar.gz", ".tar.bz2", ".tar.xz", ".tar")):
         return "tar"
@@ -22,13 +41,50 @@ def _infer_compression(path: str | Path) -> Compression:
         return "gzip"
     if p.endswith(".bz2"):
         return "bz2"
-    if p.endswith(".xz"):
+    if p.endswith((".xz", ".lzma")):
         return "xz"
     if p.endswith(".zip"):
         return "zip"
     if p.endswith(".zst"):
         return "zst"
     return None
+
+
+def publish_jsonl(partial: Path, output: Path) -> None:
+    """Atomically publish completed predictions, keeping the plain JSONL if compression fails.
+
+    Args:
+        partial: Closed, uncompressed JSONL file in the output directory.
+        output: Final path whose suffix selects the compression format.
+
+    Raises:
+        ModuleNotFoundError: Writing a `.zst` file requires the `zstandard` package.
+    """
+    method = _infer_compression(output)
+    if method is None:
+        partial.replace(output)
+        return
+
+    # Keep the original filename for archive metadata and stage on the same filesystem.
+    with TemporaryDirectory(dir=output.parent) as directory:
+        staged = Path(directory) / output.name
+        if method == "zip":
+            with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.write(partial, arcname=output.stem)
+        elif method == "tar":
+            suffix = output.suffix.lower()
+            member = output.stem if suffix == ".tar" else Path(output.stem).stem
+            with tarfile.open(staged, _TAR_MODES[suffix]) as tf:
+                tf.add(partial, arcname=member)
+        else:
+            if method == "zst":
+                opener = importlib.import_module("zstandard").open
+            else:
+                opener = {"gzip": gzip.open, "bz2": bz2.open, "xz": lzma.open}[method]
+            with partial.open("rb") as source, opener(staged, "wb") as target:
+                shutil.copyfileobj(source, target)
+        staged.replace(output)
+    partial.unlink()
 
 
 @contextmanager
@@ -41,18 +97,26 @@ def open_text(
     errors: str = "strict",
     newline: str | None = None,
 ) -> Iterator[io.TextIOBase]:
-    """
-    Open a file in text mode with optional decompression.
+    """Open a file in text mode with optional decompression.
 
-    Supported when compression="infer" (by suffix, mirroring pandas):
-      - .gz, .bz2, .xz, .zip, .tar/.tar.gz/.tar.bz2/.tar.xz, .zst
+    Args:
+        path: Path to the file to read.
+        encoding: Character encoding of the text.
+        compression: Set to `None` for plain text or specify a compression method.
+            The default `"infer"` recognizes `.gz`, `.bz2`, `.xz`, `.lzma`, `.zip`, `.tar`,
+            `.tar.gz`, `.tar.bz2`, `.tar.xz` and `.zst`.
+        archive_member: File to read from a ZIP or TAR archive. Omit for single-file archives.
+        errors: How to handle decoding errors.
+        newline: How to translate line endings when reading.
 
-    Notes / limitations:
-      - For .zip and .tar* archives: if archive_member is None, the archive must contain
-        exactly ONE regular file, otherwise ValueError is raised.
-      - For .zst: tries stdlib compression.zstd (Python 3.14+, optional module) first;
-        otherwise falls back to third-party 'zstandard' if installed.
-      - Only path-like inputs are supported (not already-open file objects).
+    Yields:
+        A text stream that closes on leaving the context.
+
+    Raises:
+        ValueError: The method is unsupported, the archive has no unique default file,
+            or the selected TAR member cannot be extracted.
+        ModuleNotFoundError: Reading a `.zst` file requires `compression.zstd` or its
+            fallback, the `zstandard` package.
     """
     method: Compression = _infer_compression(path) if compression == "infer" else compression
 

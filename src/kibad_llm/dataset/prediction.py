@@ -1,12 +1,46 @@
+"""Build prediction records and load saved predictions for evaluation."""
+
 import json
 import logging
 import os
+from typing import Any
 
 import yaml
 
 from kibad_llm.dataset.json import read_and_preprocess
 
 logger = logging.getLogger(__name__)
+
+
+def build_prediction_record(
+    document: dict[str, str], prediction: dict[str, Any], *, text_hash: str, store_text: bool
+) -> dict[str, Any]:
+    """Build one JSONL record for the prediction writer.
+
+    Args:
+        document: Input row containing the PDF's `file_name` and Markdown `text`.
+        prediction: Extractor output for this document.
+        text_hash: Digest of the Markdown passed to the extractor.
+        store_text: Whether to include the Markdown in the record.
+
+    Returns:
+        A new dictionary with the prediction fields, filename, hash and optional text.
+        The writer checks any extractor-supplied `file_name` against the expected PDF.
+
+    Raises:
+        ValueError: The extractor supplied a top-level field reserved for the input Markdown.
+    """
+    file_name = document["file_name"]
+    for key in ("text", "text_hash"):
+        if key in prediction:
+            raise ValueError(
+                f"Extractor result for {file_name} contains '{key}' at the top level. "
+                f"This key is reserved for the input Markdown. Use 'structured.{key}' instead."
+            )
+    record = {"file_name": file_name, **prediction, "text_hash": text_hash}
+    if store_text:
+        record["text"] = document["text"]
+    return record
 
 
 class DictWithMetadata(dict):

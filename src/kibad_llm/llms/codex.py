@@ -29,6 +29,7 @@ from kibad_llm.llms.request import (
     prepare_template_request,
 )
 from kibad_llm.schema.description import build_schema_description
+from kibad_llm.utils.cancellation import raise_if_cancelled
 from kibad_llm.utils.log import warn_once
 
 _DOCUMENT_FILENAME_PLACEHOLDER = "document_filename"
@@ -84,12 +85,24 @@ def _save_refreshed_auth(source: Path, staged: Path, original: bytes) -> None:
 
 @contextmanager
 def _stage_saved_auth(source: Path, staged: Path) -> Iterator[None]:
-    """Serialize calls sharing a login and retain refreshes even if inference fails."""
+    """Serialize calls sharing a login and retain refreshes even if inference fails.
+
+    Args:
+        source: Saved login shared by the workers.
+        staged: Path for the private copy used by this call.
+
+    Yields:
+        Control to the caller while the login lock is held and the copy is available.
+
+    Raises:
+        CancelledError: The run was cancelled before the worker acquired the lock.
+    """
     import fcntl
 
     source = source.resolve()
     with source.with_name(".kibad-llm-auth.lock").open("ab") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        raise_if_cancelled()
         original = source.read_bytes()
         staged.touch(mode=0o600)
         staged.write_bytes(original)
@@ -139,7 +152,14 @@ class Codex(LLM):
 
     @cached_property
     def run_metadata(self) -> dict[str, str]:
-        """Cache the CLI version on the backend so it also enters the extraction cache key."""
+        """Cache the CLI version for the prediction run.
+
+        Returns:
+            Run metadata with `codex_version` set to the version string or `"unknown"`.
+
+        Warns:
+            UserWarning: The CLI version could not be determined.
+        """
         try:
             with TemporaryDirectory(prefix="codex-version-") as home:
                 result = subprocess.run(  # nosec B603
@@ -298,6 +318,7 @@ class Codex(LLM):
             **request_kwargs (Any): Extra request parameters must be omitted.
 
         Raises:
+            CancelledError: The worker was asked to stop before starting Codex inference.
             ValueError: Guided decoding, additional request parameters, or unsupported
                 input filenames were supplied, or CLI execution failed.
         """
@@ -379,7 +400,23 @@ class Codex(LLM):
         artifact: Path,
         events: Path,
     ) -> str:
-        """Stage private runtime state, verify isolation, and execute Codex for one document."""
+        """Stage private runtime state, verify isolation, and execute Codex for one document.
+
+        Args:
+            input_artifacts: Filenames and contents to place in the document workspace.
+            prompt: Rendered messages to send to the CLI.
+            artifact: Directory for the final response and diagnostics.
+            events: Path for the CLI's JSONL event stream.
+
+        Returns:
+            The final response text.
+
+        Raises:
+            CancelledError: The worker observed cancellation after acquiring the login
+                lock or immediately before starting inference.
+            ValueError: Credentials are missing, the isolation probe or CLI failed,
+                or the CLI produced no final response.
+        """
         executable = self._executable_path
         auth_source = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json"
         with (
@@ -451,7 +488,8 @@ class Codex(LLM):
                 events.open("w", encoding="utf-8") as stdout,
                 (artifact / "stderr.log").open("w", encoding="utf-8") as stderr,
             ):
-                # Pass options as arguments and the extraction prompt through stdin.
+                # The worker may have been cancelled during the sandbox probe.
+                raise_if_cancelled()
                 result = subprocess.run(  # nosec B603
                     [
                         executable,
