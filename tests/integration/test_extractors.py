@@ -12,6 +12,7 @@ from omegaconf import DictConfig
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
+from kibad_llm.extractors import Extractor
 from kibad_llm.llms.base import LLM
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
@@ -101,9 +102,11 @@ def test_extractor(tmp_path, cfg_predict_extractor, extractor_name):
 
 @pytest.mark.parametrize("override", ["extractor/llm=dry-run", "extractor.llm=null"])
 def test_dry_run_extractor(override: str) -> None:
-    """Render the prompt without a backend or per-call usage."""
+    """Render the prompt without a backend, per-call usage or run metadata."""
     cfg = cfg_global(overrides=[override])
     extractor = instantiate(cfg.extractor, _convert_="all")
+    assert isinstance(extractor, Extractor)
+    assert extractor.backend_run_metadata == {}
     result = extractor("Oak stands.", "fixture", return_messages_formatted=True)
     assert result.errors == []
     assert result.messages_formatted is not None
@@ -171,6 +174,11 @@ def test_extractor_preserves_backend_metadata_in_jsonl(
             """Collect expected metadata in the order of backend calls."""
             self.metadata: list[dict[str, Any]] = []
 
+        @property
+        def run_metadata(self) -> dict[str, str]:
+            """Identify the backend independently of per-call usage."""
+            return {"backend_version": "test"}
+
         def call_llm_chat_with_guided_decoding(self, messages, **kwargs) -> ChatResponse:
             """Return valid empty content and monotonically increasing usage counts."""
             count = len(self.metadata) + 1
@@ -183,7 +191,9 @@ def test_extractor_preserves_backend_metadata_in_jsonl(
     if "max_char_buffer" in cfg_predict_extractor.extractor:
         cfg_predict_extractor.extractor.max_char_buffer = 16
     HydraConfig().set_config(cfg_predict_extractor)
-    extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all")
+    configured = TestLLM()
+    extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all", llm=configured)
+    assert extractor.backend_run_metadata == {"backend_version": "test"}
     backend = TestLLM()
     result = extractor(
         text_id="test",
@@ -199,6 +209,8 @@ def test_extractor_preserves_backend_metadata_in_jsonl(
     output_file = tmp_path / "predictions.jsonl"
     Dataset.from_list([dict(result)]).to_json(output_file)
     saved_result = json.loads(output_file.read_text())
+    assert "backend_version" not in saved_result
+    assert not configured.metadata
     assert backend.metadata
     if extractor_name == "simple":
         assert saved_result["backend_metadata"] == backend.metadata[0]

@@ -34,6 +34,8 @@ from typing import TypedDict
 
 import pytest
 
+from kibad_llm.extractors import ChunkingExtractor
+from kibad_llm.extractors.aggregation_utils import aggregate_majority_vote
 from kibad_llm.extractors.chunking import (
     _document_chunk_iterator,
 )
@@ -49,6 +51,17 @@ from kibad_llm.extractors.chunking_utils.tokenizers import (
 from tests import FIXTURE_DATA_ROOT
 
 FIXTURE_DATA = FIXTURE_DATA_ROOT / "chunking"
+
+
+def test_chunking_reserves_character_offsets() -> None:
+    """Reject configured and call-time offsets that conflict with chunk boundaries."""
+    extractor = ChunkingExtractor(aggregator=aggregate_majority_vote, character_start=0)
+    with pytest.raises(TypeError, match="character_start"):
+        extractor("Text.", "fixture")
+
+    extractor = ChunkingExtractor(aggregator=aggregate_majority_vote)
+    with pytest.raises(TypeError, match="character_end"):
+        extractor("Text.", "fixture", character_end=4)
 
 
 def test_full_document() -> None:

@@ -1,6 +1,8 @@
 """Core extraction function and supporting types for LLM-based structured extraction.
 
 Classes:
+    Extractor: Run a single extraction with configured defaults.
+    CompositeExtractor: Share a configured extractor and aggregate its results.
     SingleExtractionResult: Result container for a single extraction call.
     TextOffsetValueError: Raised when character offset arguments are invalid.
 
@@ -8,7 +10,6 @@ Functions:
     extract_from_text: Extract structured output from text using an LLM.
     extract_from_text_lenient: Wrapper around [`extract_from_text`][.extract_from_text]
         that records document errors and propagates cancellation.
-    get_backend_run_metadata: Read run metadata from the extractor's configured backend.
     strip_metadata: Strip metadata wrappers from a JSON-parsed result.
     augment_metadata: Recursively augment metadata wrapper dicts.
         Uses just [`augment_metadata_node_with_evidence`][.augment_metadata_node_with_evidence] for now.
@@ -26,6 +27,7 @@ Functions:
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from concurrent.futures import CancelledError
@@ -55,6 +57,8 @@ from kibad_llm.schema.utils import (
 from kibad_llm.utils.cancellation import raise_if_cancelled
 from kibad_llm.utils.dictionary import FieldDict
 from kibad_llm.utils.log import warn_once
+
+from .aggregation_utils import Aggregator, InputType
 
 logger = logging.getLogger(__name__)
 
@@ -97,23 +101,83 @@ class SingleExtractionResult(FieldDict):
     backend_metadata: dict[str, Any] | None = None
 
 
-def get_backend_run_metadata(extractor: Callable[..., Any]) -> dict[str, str]:
-    """Read the run metadata of the extractor's configured LLM.
+class Extractor:
+    """Run one extraction per call, recording document errors and propagating cancellation.
 
-    Args:
-        extractor: A simple extractor with bound keywords or a composite extractor
-            with default keyword arguments.
-
-    Returns:
-        The backend's run metadata, or an empty dictionary if no LLM is configured.
+    Attributes:
+        llm: Backend configured for the run, or None for a dry run.
+        settings: Default keyword arguments for [`extract_from_text`][kibad_llm.extractors.base.extract_from_text].
     """
-    kwargs = (
-        extractor.keywords
-        if isinstance(extractor, partial)
-        else getattr(extractor, "default_kwargs", {})
-    )
-    llm = kwargs.get("llm")
-    return llm.run_metadata if llm is not None else {}
+
+    def __init__(self, *, llm: LLM | None = None, **settings: Any) -> None:
+        """Bind the backend and extraction settings for reuse across documents."""
+        self.llm = llm
+        self.settings = settings
+
+    @property
+    def backend_run_metadata(self) -> dict[str, str]:
+        """Return the configured backend's job metadata, or an empty mapping for a dry run."""
+        return self.llm.run_metadata if self.llm is not None else {}
+
+    def __call__(
+        self, text: str, text_id: str, *offsets: Any, **overrides: Any
+    ) -> SingleExtractionResult:
+        """Extract from a document with any overrides applied only to this call.
+
+        Args:
+            text: Document text.
+            text_id: Document identifier for logging.
+            *offsets: Optional start and end character offsets.
+
+        Keyword Args:
+            **overrides (Any): Settings for [`extract_from_text_lenient`][kibad_llm.extractors.base.extract_from_text_lenient].
+
+        Returns:
+            The extracted values, per-call metadata and any document errors.
+        """
+        settings = {**self.settings, "llm": self.llm, **overrides}
+        return extract_from_text_lenient(text, text_id, *offsets, **settings)
+
+
+class CompositeExtractor(ABC):
+    """Combine results from multiple calls to a single configured extractor.
+
+    Attributes:
+        extractor: Extractor shared across repetitions, chunks or passes.
+        aggregator: Function combining structured outputs.
+        return_as_list: Fields to collect in extraction order.
+    """
+
+    def __init__(
+        self, aggregator: Aggregator, return_as_list: list[str] | None = None, **settings: Any
+    ) -> None:
+        """Configure aggregation and forward all extraction settings to the shared extractor."""
+        self.extractor = Extractor(**settings)
+        self.aggregator = aggregator
+        self.return_as_list = return_as_list or []
+
+    @property
+    def backend_run_metadata(self) -> dict[str, str]:
+        """Return the job metadata of the shared extractor."""
+        return self.extractor.backend_run_metadata
+
+    @abstractmethod
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> dict[str, Any]:
+        """Extract and aggregate the predictions for one document."""
+
+    def _aggregate(
+        self, results: list[SingleExtractionResult], *, structured_outputs: InputType | None = None
+    ) -> dict[str, Any]:
+        """Aggregate structured outputs and retain the requested fields from each call.
+
+        Chunked passes supply one structured output per pass while retaining every chunk's fields.
+        """
+        if structured_outputs is None:
+            structured_outputs = [result["structured"] for result in results]
+        output: dict[str, Any] = {"structured": self.aggregator(structured_outputs)}
+        for name in self.return_as_list:
+            output[f"{name}_list"] = [result.get(name) for result in results]
+        return output
 
 
 def exception2error_msg(e: BaseException) -> tuple[str, str]:

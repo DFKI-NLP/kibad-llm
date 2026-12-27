@@ -1,9 +1,5 @@
 """Package entrypoint for prediction runs.
 
-Attributes:
-    Extractor: Callable that takes Markdown and a PDF filename as positional arguments
-        and returns a JSON-serializable dictionary for that document.
-
 Functions:
     get_git_info: Get current git commit hash, branch name, and dirty status.
     get_run_log_dir: Get the Hydra run log directory from the HydraConfig.
@@ -28,7 +24,7 @@ from multiprocessing.synchronize import Event
 import os
 from pathlib import Path
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from datasets import Dataset
 from datasets.fingerprint import Hasher
@@ -52,6 +48,10 @@ from kibad_llm.utils.cancellation import (
     set_cancellation_event,
 )
 from kibad_llm.utils.datasets import wrap_map_func
+
+if TYPE_CHECKING:
+    # Hydra loads the model libraries only when it instantiates the extractor.
+    from kibad_llm.extractors.base import CompositeExtractor, Extractor
 
 # This needs to be incremented when the format of the prediction results changes in a non-backwards-compatible
 # way, e.g. if we change the structure of the output JSON lines or the expected metadata format. This allows
@@ -177,12 +177,11 @@ def convert_pdfs_to_markdown(
     )
 
 
-Extractor = Callable[[str, str], dict[str, Any]]
 _DocumentPrediction = tuple[dict[str, str], dict[str, Any]]
-_worker_extractor: Extractor | None = None
+_worker_extractor: Extractor | CompositeExtractor | None = None
 
 
-def _initialize_worker(extractor: Extractor, stop: Event) -> None:
+def _initialize_worker(extractor: Extractor | CompositeExtractor, stop: Event) -> None:
     """Set up a worker before it receives its first document.
 
     Args:
@@ -245,7 +244,7 @@ def _ordered_predictions(
 
 @contextmanager
 def _extract_from_documents(
-    dataset: Dataset, extractor: Extractor, num_proc: int | None
+    dataset: Dataset, extractor: Extractor | CompositeExtractor, num_proc: int | None
 ) -> Iterator[Iterator[_DocumentPrediction]]:
     """Manage extraction workers for the lifetime of the prediction stream.
 
@@ -359,13 +358,11 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     else:
         text_hashes = [compute_text_hash(text) for text in texts]
 
-    # Defer loading the model libraries until the extraction step.
-    from kibad_llm.extractors.base import get_backend_run_metadata
-
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
-    extractor: Extractor = instantiate(cfg.extractor, _convert_="all")
-    backend_metadata = get_backend_run_metadata(extractor)
+    extractor: Extractor | CompositeExtractor = instantiate(cfg.extractor, _convert_="all")
+    # Custom Hydra targets can still be plain callables without job metadata.
+    backend_metadata = getattr(extractor, "backend_run_metadata", {})
 
     output_dir = Path(cfg.output_dir) / formatted_time
     output_file = output_dir / cfg.output_file_name

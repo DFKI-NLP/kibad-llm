@@ -7,21 +7,14 @@ Classes:
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import extract_from_text_lenient
+from .base import CompositeExtractor
 
 
-class RepeatingExtractor:
-    """Extractor that repeats extraction multiple times and aggregates results per key.
-
-    This extractor calls the base extraction function multiple times (n times) on the same
-    input text and aggregates the structured outputs.
+class RepeatingExtractor(CompositeExtractor):
+    """Run the same extraction `n` times and aggregate the structured outputs.
 
     Attributes:
-        aggregator: Aggregator function to use for aggregating results
-        n: Number of repetitions (default: 3)
-        return_as_list: List of field names to return as lists of all extracted values
-            (default: None)
-        default_kwargs: Additional keyword arguments passed to the base extraction function.
+        n: Number of repetitions.
     """
 
     def __init__(
@@ -31,39 +24,13 @@ class RepeatingExtractor:
         return_as_list: list[str] | None = None,
         **kwargs,
     ):
+        """Set the number of repetitions and configure the shared extractor."""
         if n < 1:
             raise ValueError("n must be at least 1")
+        super().__init__(aggregator, return_as_list, **kwargs)
         self.n = n
-        self.aggregator = aggregator
-        self.return_as_list = return_as_list or []
-        self.default_kwargs = kwargs
 
-    def __call__(self, *args, **kwargs) -> dict[str, Any]:
-        """Process singular text in multiple passes without chat history.
-
-        Args:
-            *args (Any): Are forwarded unchanged:
-                [`extract_from_text_lenient`][kibad_llm.extractors.base.extract_from_text_lenient]
-
-        Keyword Args:
-            * (Any): Refer to [`extract_from_text_lenient`][kibad_llm.extractors.base.extract_from_text_lenient]
-
-        Returns:
-            Dict with the key `structured` that holds the aggregated structured outputs.
-            Additionally there can be lists for fields at the keys `"{field}_list"`.
-        """
-        combined_kwargs = {**self.default_kwargs, **kwargs}
-        results = []
-        for i in range(self.n):
-            current_result = extract_from_text_lenient(*args, **combined_kwargs)
-            results.append(current_result)
-
-        structured_outputs = [v.get("structured", None) for v in results]
-        aggregated_structured = self.aggregator(structured_outputs)
-        result: dict[str, Any] = {
-            "structured": aggregated_structured,
-        }
-        for field in self.return_as_list:
-            result[f"{field}_list"] = [v.get(field, None) for v in results]
-
-        return result
+    def __call__(self, text: str, text_id: str, *offsets: Any, **kwargs: Any) -> dict[str, Any]:
+        """Aggregate independent repetitions with the same document and call settings."""
+        results = [self.extractor(text, text_id, *offsets, **kwargs) for _ in range(self.n)]
+        return self._aggregate(results)

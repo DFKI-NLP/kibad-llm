@@ -20,6 +20,7 @@ defaults:
   - pdf_reader: pymupdf4llm
   # The extractor gets the 'text' and 'file_name' as positional parameters
   # and needs to return a dictionary with the extracted data.
+  # An optional backend_run_metadata property supplies job fields once before extraction.
   # Reserve top-level 'text' and 'text_hash' for the input Markdown and its hash.
   # Place extractor fields with these names under 'structured'.
   - extractor: simple
