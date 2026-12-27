@@ -4,10 +4,10 @@ name: Init
 description: Set up python environment
 inputs:
   os:
-    type: string
+    description: Runner operating system
     required: true
   python:
-    type: string
+    description: Python version to install
     required: true
 
 runs:

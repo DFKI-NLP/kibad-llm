@@ -187,6 +187,8 @@ PRs need to pass CI/CD. This currently includes:
 - all `"not slow"` Python tests, and
 - the browser-free eval-dashboard JavaScript logic tests run with Node.js.
 
+[Faktencheck reference validation](/.github/workflows/validate-faktencheck-references.yml) checks the corrected core references and both database exports when a PR changes the reference JSONL files, `schema/types.py`, `schema/reference.py`, `validate_jsonl.py` or the workflow itself.
+
 If you state in a PR, review, or commit message that a branch is "CI-ready", "passes local CI", or complies with this document's testing expectations, run the full local CI-equivalent command set from [Local checks and CI commands](#local-checks-and-ci-commands). Running only a changed-area subset of checks is useful for iteration, but is not enough for such a claim.
 
 For more info, check section [Local checks and CI commands](#local-checks-and-ci-commands).
