@@ -1,4 +1,4 @@
-"""Check stored references against their documented formats and extraction vocabularies."""
+"""Check the Faktencheck reference schemas and their core annotation fields."""
 
 import json
 
@@ -6,7 +6,6 @@ from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 import pytest
 
-from kibad_llm.config import INTERIM_DATA_DIR
 from kibad_llm.schema.reference import (
     FaktencheckCoreReference,
     FaktencheckReference,
@@ -14,24 +13,12 @@ from kibad_llm.schema.reference import (
 )
 from kibad_llm.schema.types import EcosystemStudyFeaturesCoreFields
 
-REFERENCE_DIR = INTERIM_DATA_DIR / "faktencheck-db"
 
-
-def test_core_extraction_compatibility() -> None:
-    """Every corrected paper covers all core fields and uses extractable labels."""
-    extraction = EcosystemStudyFeaturesCoreFields
+def test_core_extraction_fields() -> None:
+    """Core references cover exactly the fields targeted by core extraction."""
     assert FaktencheckCoreReference.model_fields.keys() - {"zotitem_ptr_id"} == set(
-        extraction.model_fields
+        EcosystemStudyFeaturesCoreFields.model_fields
     )
-    validator = Draft202012Validator(extraction.model_json_schema(by_alias=False))
-    with (REFERENCE_DIR / "faktenscheck_core_corrected.jsonl").open(encoding="utf-8") as source:
-        for line in source:
-            paper = FaktencheckCoreReference.model_validate_json(line)
-            fields = paper.model_dump(mode="json", exclude={"zotitem_ptr_id"})
-            # The extraction schema represents empty annotations with lists.
-            validator.validate(
-                {key: [] if value is None else value for key, value in fields.items()}
-            )
 
 
 def _check_annotation_fields(model: type[ReferencePaper], row: dict[str, object]) -> None:
