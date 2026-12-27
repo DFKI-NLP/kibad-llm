@@ -48,7 +48,7 @@ class ReferencePaper(_ReferenceModel):
     zotitem_ptr_id: str = Field(pattern=r"\S")
 
 
-class TaxonGroup(_ReferenceModel):
+class CoreTaxon(_ReferenceModel):
     """Core annotations identify taxa by species group."""
 
     species_group: SpeciesGroupEnum
@@ -67,12 +67,13 @@ class FaktencheckCoreReference(ReferencePaper):
     biodiversity_level: list[BiodiversityLevelEnum] | None
     ecosystem_type: list[CoreEcosystem] | None
     habitat: list[HabitatEnum] | None
-    taxa: list[TaxonGroup] | None
+    taxa: list[CoreTaxon] | None
 
 
-class Taxon(TaxonGroup):
+class Taxon(_ReferenceModel):
     """Database taxon with optional metadata from scientific-name normalization."""
 
+    species_group: SpeciesGroupEnum
     collective_term: bool
     german_name: str
     scientific_name: str | None
