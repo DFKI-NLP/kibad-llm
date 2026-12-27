@@ -32,20 +32,18 @@ def _check_annotation_fields(model: type[ReferencePaper], row: dict[str, object]
 
 
 def test_core_schema() -> None:
-    """The core schema requires a paper ID and unique ecosystem entries."""
+    """Core references require the paper ID and all four annotation fields."""
     schema = FaktencheckCoreReference.model_json_schema()
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema)
-    ecosystem = {"category": "VI Weitere", "term": None}
     row: dict[str, object] = {
         "zotitem_ptr_id": "A",
         "habitat": ["Wald"],
         "taxa": [{"species_group": "Säugetiere"}],
         "biodiversity_level": [],
-        "ecosystem_type": [ecosystem],
+        "ecosystem_type": [{"category": "VI Weitere", "term": None}],
     }
     assert validator.is_valid(row)
-    assert not validator.is_valid({**row, "ecosystem_type": [ecosystem, ecosystem]})
     assert set(schema["required"]) == row.keys()
     _check_annotation_fields(FaktencheckCoreReference, row)
 

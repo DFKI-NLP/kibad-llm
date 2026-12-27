@@ -64,10 +64,6 @@ def test_reports_all_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (json.dumps({**CORE, "biodiversity_level": "Artenvielfalt"}), "biodiversity_level"),
         (json.dumps({**CORE, "habtiat": []}), "habtiat"),
         (json.dumps({**CORE, "ecosystem_type": [{"term": None}]}), "ecosystem_type[0].category"),
-        (
-            json.dumps({**CORE, "ecosystem_type": [{"category": "VI Weitere", "term": None}] * 2}),
-            "duplicate ecosystem",
-        ),
     ],
 )
 def test_invalid_file(content: str, message: str, tmp_path: Path) -> None:

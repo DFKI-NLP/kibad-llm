@@ -10,7 +10,7 @@ Classes:
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, NonNegativeInt, field_validator
+from pydantic import BaseModel, Field, NonNegativeInt
 
 from kibad_llm.schema.types import (
     BiodiversityLevelEnum,
@@ -65,30 +65,9 @@ class FaktencheckCoreReference(ReferencePaper):
     """Core annotations for one paper. The corrected dataset uses `[]` for empty fields."""
 
     biodiversity_level: list[BiodiversityLevelEnum] | None
-    ecosystem_type: list[CoreEcosystem] | None = Field(json_schema_extra={"uniqueItems": True})
+    ecosystem_type: list[CoreEcosystem] | None
     habitat: list[HabitatEnum] | None
     taxa: list[TaxonGroup] | None
-
-    @field_validator("ecosystem_type")
-    @classmethod
-    def unique_ecosystems(cls, entries: list[CoreEcosystem] | None) -> list[CoreEcosystem] | None:
-        """Check that each ecosystem category and term pair occurs only once.
-
-        Args:
-            entries: Ecosystems for one paper or `None`. Two entries with a `null` term
-                and the same category also count as duplicates.
-
-        Returns:
-            The original list in its input order or `None`.
-
-        Raises:
-            ValueError: Two entries have the same category and term.
-        """
-        if entries is None:
-            return None
-        if len({(entry.category, entry.term) for entry in entries}) != len(entries):
-            raise ValueError("duplicate ecosystem entry")
-        return entries
 
 
 class ExportTaxon(TaxonGroup):
