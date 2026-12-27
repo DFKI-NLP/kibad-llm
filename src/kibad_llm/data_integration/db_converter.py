@@ -2,7 +2,7 @@ import argparse
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from dotenv import load_dotenv
 import psycopg2
@@ -10,6 +10,8 @@ from tqdm import tqdm
 import yaml
 
 from kibad_llm.config import DATA_DIR
+
+ColumnValue = TypeVar("ColumnValue")
 
 # This list contains only the json keys as single entities that are queried
 # separately from the core query that retrieves results from the table core_zotaddon.
@@ -42,17 +44,20 @@ def query_core(
     return cursor.fetchall()
 
 
-def format_result(result: tuple, column_names: list[str]) -> dict[str, Any]:
-    """
-    Formats a result tuple into a dictionary. If the results contain multiple values, the results
-    are paired with their corresponding column names. Otherwise, the result is returned as is.
+def format_result(
+    result: tuple[ColumnValue, ...], column_names: list[str]
+) -> ColumnValue | dict[str, ColumnValue]:
+    """Format one database row for the JSONL export.
 
     Args:
         result (tuple): the result to be formatted
         column_names (list[str]): the column names to be used as keys
 
     Returns:
-        dict[str, Any]: the formatted result
+        The sole column value or a dictionary mapping column names to values.
+
+    Raises:
+        ValueError: The result has no columns.
     """
     if len(result) < 1:
         raise ValueError("Can not format the result since it is empty.")
