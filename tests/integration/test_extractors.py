@@ -11,8 +11,8 @@ from llama_index.core.base.llms.types import ChatMessage, ChatResponse
 from omegaconf import DictConfig
 import pytest
 
+from kibad_llm import extractors
 from kibad_llm.config import PROJ_ROOT
-from kibad_llm.extractors import SimpleExtractor
 from kibad_llm.extractors.base import ExtractionResult, Extractor
 from kibad_llm.llms.base import LLM
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
@@ -72,6 +72,7 @@ def test_extractor(tmp_path, cfg_predict_extractor, extractor_name):
     text = markdown_data["text"]
 
     extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all")
+    assert type(extractor).__name__ in extractors.__all__
     result = extractor(text_id=file_name, text=text)
     assert isinstance(result, ExtractionResult)
     assert result.structured is result["structured"]
@@ -108,7 +109,7 @@ def test_dry_run_extractor(override: str) -> None:
     """Render the prompt without a backend, per-call usage or run metadata."""
     cfg = cfg_global(overrides=[override])
     extractor = instantiate(cfg.extractor, _convert_="all")
-    assert isinstance(extractor, SimpleExtractor)
+    assert isinstance(extractor, extractors.SimpleExtractor)
     assert extractor.backend_run_metadata == {}
     result = extractor("Oak stands.", "fixture", return_messages_formatted=True)
     assert result.errors == []

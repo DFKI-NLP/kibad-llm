@@ -27,3 +27,12 @@ from .multi_pass import MultiPassExtractorWithChunking
 from .repeat import RepeatingExtractor
 from .simple import SimpleExtractor
 from .union import UnionExtractor
+
+__all__ = [
+    "ChunkingExtractor",
+    "ConditionalUnionExtractor",
+    "MultiPassExtractorWithChunking",
+    "RepeatingExtractor",
+    "SimpleExtractor",
+    "UnionExtractor",
+]
