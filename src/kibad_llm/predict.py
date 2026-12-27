@@ -51,7 +51,7 @@ from kibad_llm.utils.datasets import wrap_map_func
 
 if TYPE_CHECKING:
     # Hydra loads the model libraries only when it instantiates the extractor.
-    from kibad_llm.extractors import Extractor
+    from kibad_llm.extractors.base import Extractor
 
 # This needs to be incremented when the format of the prediction results changes in a non-backwards-compatible
 # way, e.g. if we change the structure of the output JSON lines or the expected metadata format. This allows

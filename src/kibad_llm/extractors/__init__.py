@@ -21,7 +21,6 @@ Modules:
         for multi-pass extraction with per-pass parameter overrides on document chunking.
 """
 
-from .base import CompositeExtractor, ExtractionResult, Extractor, extract_from_text
 from .chunking import ChunkingExtractor
 from .conditional import ConditionalUnionExtractor
 from .multi_pass import MultiPassExtractorWithChunking

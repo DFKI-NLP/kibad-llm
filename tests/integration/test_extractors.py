@@ -12,7 +12,8 @@ from omegaconf import DictConfig
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
-from kibad_llm.extractors import ExtractionResult, Extractor, SimpleExtractor
+from kibad_llm.extractors import SimpleExtractor
+from kibad_llm.extractors.base import ExtractionResult, Extractor
 from kibad_llm.llms.base import LLM
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
