@@ -12,7 +12,7 @@ defaults:
   - introduction: read_full_text
   - document_context: germany_focused_forest_biodiversity_study
   - study_task: detect_forest_and_identify_biodiversity_findings
-  - trend_instructions: biodiversity_trends_schema_follows
+  - trend_instructions: biodiversity_trends
   - answer_rules: semicolon_separated_list_of_choices
   - json_instructions: return_only_json_for_following_schema
   - user_message: inline_markdown_document
@@ -21,7 +21,8 @@ system_message: |
   {introduction}
 
   {document_context}
-  {study_task} {trend_instructions}
+  {study_task}
+  {trend_instructions}
 
   {answer_rules}
 
