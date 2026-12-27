@@ -51,7 +51,7 @@ from kibad_llm.utils.datasets import wrap_map_func
 
 if TYPE_CHECKING:
     # Hydra loads the model libraries only when it instantiates the extractor.
-    from kibad_llm.extractors.base import CompositeExtractor, Extractor
+    from kibad_llm.extractors import Extractor
 
 # This needs to be incremented when the format of the prediction results changes in a non-backwards-compatible
 # way, e.g. if we change the structure of the output JSON lines or the expected metadata format. This allows
@@ -178,10 +178,10 @@ def convert_pdfs_to_markdown(
 
 
 _DocumentPrediction = tuple[dict[str, str], dict[str, Any]]
-_worker_extractor: Extractor | CompositeExtractor | None = None
+_worker_extractor: Extractor | None = None
 
 
-def _initialize_worker(extractor: Extractor | CompositeExtractor, stop: Event) -> None:
+def _initialize_worker(extractor: Extractor, stop: Event) -> None:
     """Set up a worker before it receives its first document.
 
     Args:
@@ -244,7 +244,7 @@ def _ordered_predictions(
 
 @contextmanager
 def _extract_from_documents(
-    dataset: Dataset, extractor: Extractor | CompositeExtractor, num_proc: int | None
+    dataset: Dataset, extractor: Extractor, num_proc: int | None
 ) -> Iterator[Iterator[_DocumentPrediction]]:
     """Manage extraction workers for the lifetime of the prediction stream.
 
@@ -360,7 +360,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
 
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
-    extractor: Extractor | CompositeExtractor = instantiate(cfg.extractor, _convert_="all")
+    extractor: Extractor = instantiate(cfg.extractor, _convert_="all")
     # Custom Hydra targets can still be plain callables without job metadata.
     backend_metadata = getattr(extractor, "backend_run_metadata", {})
 

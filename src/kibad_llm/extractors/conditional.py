@@ -31,12 +31,12 @@ class ConditionalUnionExtractor(UnionExtractor):
             }
             if history:
                 template = current_kwargs.get(
-                    "prompt_template", self.extractor.settings.get("prompt_template")
+                    "prompt_template", self.settings.get("prompt_template")
                 )
                 current_kwargs["prompt_template"] = {**template, SYSTEM_MESSAGE_KEY: None}
                 current_kwargs["history"] = history
 
-            current_result = self.extractor(text, text_id, *offsets, **current_kwargs)
+            current_result = self._extract_once(text, text_id, *offsets, **current_kwargs)
 
             results.append(current_result)
             for role, content in (current_result.messages_formatted or {}).items():

@@ -5,14 +5,13 @@ Classes:
     ChunkingExtractor: Splits a document into chunks and aggregates per-chunk extraction results.
 """
 
-from collections.abc import Iterable
 import logging
 from typing import Any
 
 from tqdm import tqdm
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor, Extractor, SingleExtractionResult
+from .base import CompositeExtractor
 from .chunking_utils import core
 from .chunking_utils import tokenizers as tokenizer_lib
 
@@ -43,29 +42,6 @@ def _document_chunk_iterator(
     )
 
 
-def _extract_chunks(
-    extractor: Extractor,
-    text: str,
-    text_id: str,
-    chunks: Iterable[core.TextChunk],
-    overrides: dict[str, Any],
-) -> list[SingleExtractionResult]:
-    """Run one extraction per chunk, reserving both character offsets for the chunker."""
-    for key in ("character_start", "character_end"):
-        if key in extractor.settings or key in overrides:
-            raise TypeError(f"Chunking sets {key} for each chunk")
-    return [
-        extractor(
-            text,
-            f"{text_id}_chunk_{i}",
-            character_start=chunk.char_interval.start_pos or 0,
-            character_end=chunk.char_interval.end_pos,
-            **overrides,
-        )
-        for i, chunk in enumerate(chunks)
-    ]
-
-
 class ChunkingExtractor(CompositeExtractor):
     """Run an independent extraction for each chunk and aggregate the structured outputs.
 
@@ -90,7 +66,7 @@ class ChunkingExtractor(CompositeExtractor):
         verbose: bool = False,
         **kwargs,
     ):
-        """Configure document chunking and the shared extractor."""
+        """Configure document chunking and extraction defaults."""
         super().__init__(aggregator, return_as_list, **kwargs)
         self.tokenizer = tokenizer
         self.max_char_buffer = max_char_buffer
@@ -104,11 +80,20 @@ class ChunkingExtractor(CompositeExtractor):
             tokenizer=self.tokenizer,
         )
 
+        results = []
         if self.verbose:
             logger.info(f"starting processing for text {text_id}")
             logger.info(f"{text[:100]}[...]{text[100:]}" if len(text) > 200 else text)
             logger.info(f"{len(chunks):4} chunks in document {text_id}")
 
         progress = tqdm(chunks, desc=text_id) if self.verbose else chunks
-        results = _extract_chunks(self.extractor, text, text_id, progress, kwargs)
+        for i, chunk in enumerate(progress):
+            current_result = self._extract_once(
+                text,
+                f"{text_id}_chunk_{i}",
+                chunk.char_interval.start_pos or 0,
+                chunk.char_interval.end_pos,
+                **kwargs,
+            )
+            results.append(current_result)
         return self._aggregate(results)

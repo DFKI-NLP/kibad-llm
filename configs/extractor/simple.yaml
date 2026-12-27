@@ -7,7 +7,7 @@ defaults:
   - request_parameters: default
   - _with_evidence
 
-_target_: kibad_llm.extractors.Extractor
+_target_: kibad_llm.extractors.SimpleExtractor
 
 # return options
 return_reasoning: True

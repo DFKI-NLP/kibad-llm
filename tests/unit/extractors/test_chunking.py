@@ -34,7 +34,7 @@ from typing import TypedDict
 
 import pytest
 
-from kibad_llm.extractors import ChunkingExtractor
+from kibad_llm.extractors import ChunkingExtractor, MultiPassExtractorWithChunking
 from kibad_llm.extractors.aggregation_utils import aggregate_majority_vote
 from kibad_llm.extractors.chunking import (
     _document_chunk_iterator,
@@ -62,6 +62,17 @@ def test_chunking_reserves_character_offsets() -> None:
     extractor = ChunkingExtractor(aggregator=aggregate_majority_vote)
     with pytest.raises(TypeError, match="character_end"):
         extractor("Text.", "fixture", character_end=4)
+
+
+def test_pass_cannot_override_chunk_offsets() -> None:
+    """Keep pass settings from replacing the offsets selected by the chunker."""
+    extractor = MultiPassExtractorWithChunking(
+        overrides=[{"character_start": 1}],
+        aggregator=aggregate_majority_vote,
+        chunking_aggregator=aggregate_majority_vote,
+    )
+    with pytest.raises(TypeError, match="character_start"):
+        extractor("Text.", "fixture")
 
 
 def test_full_document() -> None:

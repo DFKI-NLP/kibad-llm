@@ -1,8 +1,9 @@
 """Core extraction function and supporting types for LLM-based structured extraction.
 
 Classes:
-    Extractor: Run a single extraction with configured defaults.
-    CompositeExtractor: Share a configured extractor and aggregate its results.
+    Extractor: Define the document interface and share extraction settings and backend metadata.
+    SimpleExtractor: Run one extraction per document.
+    CompositeExtractor: Aggregate the results of multiple extractions.
     SingleExtractionResult: Result container for a single extraction call.
     TextOffsetValueError: Raised when character offset arguments are invalid.
 
@@ -101,8 +102,8 @@ class SingleExtractionResult(FieldDict):
     backend_metadata: dict[str, Any] | None = None
 
 
-class Extractor:
-    """Run one extraction per call, recording document errors and propagating cancellation.
+class Extractor(ABC):
+    """Extract a prediction for one document using a configured backend and defaults.
 
     Attributes:
         llm: Backend configured for the run, or None for a dry run.
@@ -119,10 +120,26 @@ class Extractor:
         """Return the configured backend's job metadata, or an empty mapping for a dry run."""
         return self.llm.run_metadata if self.llm is not None else {}
 
+    @abstractmethod
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> dict[str, Any]:
+        """Return the document prediction, applying overrides only to this call."""
+
+    def _extract_once(
+        self, text: str, text_id: str, *offsets: Any, **overrides: Any
+    ) -> SingleExtractionResult:
+        """Apply overrides to the configured defaults for a single extraction."""
+        settings = {**self.settings, "llm": self.llm, **overrides}
+        # Chunkers pass bounds positionally so Python rejects conflicting offset keywords.
+        return extract_from_text_lenient(text, text_id, *offsets, **settings)
+
+
+class SimpleExtractor(Extractor):
+    """Run one extraction per call, recording document errors and propagating cancellation."""
+
     def __call__(
         self, text: str, text_id: str, *offsets: Any, **overrides: Any
     ) -> SingleExtractionResult:
-        """Extract from a document with any overrides applied only to this call.
+        """Extract from a document or a range of characters within it.
 
         Args:
             text: Document text.
@@ -135,15 +152,13 @@ class Extractor:
         Returns:
             The extracted values, per-call metadata and any document errors.
         """
-        settings = {**self.settings, "llm": self.llm, **overrides}
-        return extract_from_text_lenient(text, text_id, *offsets, **settings)
+        return self._extract_once(text, text_id, *offsets, **overrides)
 
 
-class CompositeExtractor(ABC):
-    """Combine results from multiple calls to a single configured extractor.
+class CompositeExtractor(Extractor):
+    """Combine results from multiple extractions of the same document.
 
     Attributes:
-        extractor: Extractor shared across repetitions, chunks or passes.
         aggregator: Function combining structured outputs.
         return_as_list: Fields to collect in extraction order.
     """
@@ -151,19 +166,10 @@ class CompositeExtractor(ABC):
     def __init__(
         self, aggregator: Aggregator, return_as_list: list[str] | None = None, **settings: Any
     ) -> None:
-        """Configure aggregation and forward all extraction settings to the shared extractor."""
-        self.extractor = Extractor(**settings)
+        """Configure the extraction defaults and how to aggregate results."""
+        super().__init__(**settings)
         self.aggregator = aggregator
         self.return_as_list = return_as_list or []
-
-    @property
-    def backend_run_metadata(self) -> dict[str, str]:
-        """Return the job metadata of the shared extractor."""
-        return self.extractor.backend_run_metadata
-
-    @abstractmethod
-    def __call__(self, text: str, text_id: str, **kwargs: Any) -> dict[str, Any]:
-        """Extract and aggregate the predictions for one document."""
 
     def _aggregate(
         self, results: list[SingleExtractionResult], *, structured_outputs: InputType | None = None

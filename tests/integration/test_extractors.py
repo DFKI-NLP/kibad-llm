@@ -12,7 +12,7 @@ from omegaconf import DictConfig
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
-from kibad_llm.extractors import Extractor
+from kibad_llm.extractors import Extractor, SimpleExtractor
 from kibad_llm.llms.base import LLM
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
@@ -105,7 +105,7 @@ def test_dry_run_extractor(override: str) -> None:
     """Render the prompt without a backend, per-call usage or run metadata."""
     cfg = cfg_global(overrides=[override])
     extractor = instantiate(cfg.extractor, _convert_="all")
-    assert isinstance(extractor, Extractor)
+    assert isinstance(extractor, SimpleExtractor)
     assert extractor.backend_run_metadata == {}
     result = extractor("Oak stands.", "fixture", return_messages_formatted=True)
     assert result.errors == []
@@ -215,6 +215,7 @@ def test_extractor_preserves_backend_metadata_in_jsonl(
     HydraConfig().set_config(cfg_predict_extractor)
     configured = _UsageLLM()
     extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all", llm=configured)
+    assert isinstance(extractor, Extractor)
     assert extractor.backend_run_metadata == {"backend_version": "test"}
     backend = _UsageLLM()
     result = extractor(
