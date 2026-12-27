@@ -26,7 +26,7 @@ pytest:
 
 # run dashboard js tests
 node-test:
-    node --test tests/unit/eval_dashboard/js/*.test.mjs
+    node --test tests/unit/eval_dashboard/js/*.test.mjs tests/unit/prediction_dashboard/js/*.test.mjs
 
 # Use if you know what you're doing. For most cases it is recommended to use `just prek` instead.
 # ###
