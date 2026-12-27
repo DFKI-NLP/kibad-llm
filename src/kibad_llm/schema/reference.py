@@ -12,7 +12,30 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator
 
-from kibad_llm.schema import types
+from kibad_llm.schema.types import (
+    BiodiversityLevelEnum,
+    ClimateEnum,
+    DirectDriverEnum,
+    EcosystemServiceCategoryEnum,
+    EcosystemServiceTermEnum,
+    EcosystemTypeCategoryEnum,
+    EcosystemTypeTermEnum,
+    HabitatEnum,
+    IndirectDriverEnum,
+    LanduseEnum,
+    LocationFederalStateEnum,
+    MethodEnum,
+    NaturalRegionEnum,
+    SoilDepthEnum,
+    SpatialExtentEnum,
+    SpatialResolutionEnum,
+    SpeciesGroupEnum,
+    StudyTypeEnum,
+    SuccessEnum,
+    TemporalExtentUnit,
+    TemporalResolutionEnum,
+    TransformationPotentialEnum,
+)
 
 
 class _ReferenceModel(BaseModel, extra="forbid", strict=True):
@@ -28,22 +51,22 @@ class ReferencePaper(_ReferenceModel):
 class TaxonGroup(_ReferenceModel):
     """Core annotations identify taxa by species group."""
 
-    species_group: types.SpeciesGroupEnum
+    species_group: SpeciesGroupEnum
 
 
 class CoreEcosystem(_ReferenceModel):
     """A core ecosystem always has a category and can lack a specific term."""
 
-    category: types.EcosystemTypeCategoryEnum
-    term: types.EcosystemTypeTermEnum | None
+    category: EcosystemTypeCategoryEnum
+    term: EcosystemTypeTermEnum | None
 
 
 class FaktencheckCoreReference(ReferencePaper):
     """Core annotations for one paper. The corrected dataset uses `[]` for empty fields."""
 
-    biodiversity_level: list[types.BiodiversityLevelEnum] | None
+    biodiversity_level: list[BiodiversityLevelEnum] | None
     ecosystem_type: list[CoreEcosystem] | None = Field(json_schema_extra={"uniqueItems": True})
-    habitat: list[types.HabitatEnum] | None
+    habitat: list[HabitatEnum] | None
     taxa: list[TaxonGroup] | None
 
     @field_validator("ecosystem_type")
@@ -81,14 +104,14 @@ class ExportSoil(_ReferenceModel):
     """The questionnaire permits new soil names and fixes the depth vocabulary."""
 
     name: str
-    depth: types.SoilDepthEnum
+    depth: SoilDepthEnum
 
 
 class ExportLocation(_ReferenceModel):
     """A missing federal state is exported as null."""
 
     country: str
-    federal_state: types.LocationFederalStateEnum | None
+    federal_state: LocationFederalStateEnum | None
     name: str
 
 
@@ -97,43 +120,43 @@ class ConservationArea(_ReferenceModel):
 
     name: str
     description: str | None
-    success: types.SuccessEnum
+    success: SuccessEnum
 
 
 class Measure(_ReferenceModel):
     """Management and impulse measures share the same database columns."""
 
     description: str
-    success: types.SuccessEnum
+    success: SuccessEnum
 
 
 class DirectDriver(_ReferenceModel):
     """Direct driver with a required, nullable details column."""
 
-    category: types.DirectDriverEnum
+    category: DirectDriverEnum
     details: str | None
 
 
 class IndirectDriver(_ReferenceModel):
     """Indirect driver with a required, nullable details column."""
 
-    category: types.IndirectDriverEnum
+    category: IndirectDriverEnum
     details: str | None
 
 
 class ExportEcosystem(_ReferenceModel):
     """The database joins each ecosystem to a specific term."""
 
-    category: types.EcosystemTypeCategoryEnum
-    term: types.EcosystemTypeTermEnum
+    category: EcosystemTypeCategoryEnum
+    term: EcosystemTypeTermEnum
     description: str | None
 
 
 class EcosystemService(_ReferenceModel):
     """The database joins each ecosystem service to a specific term."""
 
-    category: types.EcosystemServiceCategoryEnum
-    term: types.EcosystemServiceTermEnum
+    category: EcosystemServiceCategoryEnum
+    term: EcosystemServiceTermEnum
     details: str | None
 
 
@@ -146,34 +169,34 @@ class FaktencheckReference(ReferencePaper):
     bibtex_type: str
     bibtex_year: str
 
-    spatial_extent: types.SpatialExtentEnum | None
+    spatial_extent: SpatialExtentEnum | None
     spatial_measurements: int | None
-    spatial_resolution: types.SpatialResolutionEnum | None
+    spatial_resolution: SpatialResolutionEnum | None
     temporal_extent: int | None
-    temporal_extent_unit: types.TemporalExtentUnit | None
+    temporal_extent_unit: TemporalExtentUnit | None
     temporal_measurements: int | None
-    temporal_resolution: types.TemporalResolutionEnum | None
+    temporal_resolution: TemporalResolutionEnum | None
     start_year: NonNegativeInt | None
     end_year: NonNegativeInt | None
     project: str | None
-    transformation_potential: types.TransformationPotentialEnum | None
+    transformation_potential: TransformationPotentialEnum | None
 
-    biodiversity_level: list[types.BiodiversityLevelEnum] | None
+    biodiversity_level: list[BiodiversityLevelEnum] | None
     biodiversity_variable: list[str] | None
-    climate: list[types.ClimateEnum] | None
+    climate: list[ClimateEnum] | None
     conservation_area: list[ConservationArea] | None
     direct_driver: list[DirectDriver] | None
     ecosystem_service: list[EcosystemService] | None
     ecosystem_type: list[ExportEcosystem] | None
-    habitat: list[types.HabitatEnum] | None
+    habitat: list[HabitatEnum] | None
     impulse_measure: list[Measure] | None
     indirect_driver: list[IndirectDriver] | None
-    landuse: list[types.LanduseEnum] | None
+    landuse: list[LanduseEnum] | None
     location: list[ExportLocation] | None
     management_measure: list[Measure] | None
     measure: list[Literal["Impulsmaßnahme", "Managementmaßnahme", "Schutzgebietsmaßnahme"]] | None
-    method: list[types.MethodEnum] | None
-    natural_region: list[types.NaturalRegionEnum] | None
+    method: list[MethodEnum] | None
+    natural_region: list[NaturalRegionEnum] | None
     soil: list[ExportSoil] | None
-    study_type: list[types.StudyTypeEnum] | None
+    study_type: list[StudyTypeEnum] | None
     taxa: list[ExportTaxon] | None
