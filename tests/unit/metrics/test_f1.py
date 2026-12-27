@@ -103,6 +103,23 @@ def test_multi_value_mixed_count() -> None:
     assert out["f1"] == pytest.approx(2 * (((1 / 2) * (1 / 3)) / ((1 / 2) + (1 / 3))))
 
 
+@pytest.mark.parametrize("flatten_dicts", [False, True])
+@pytest.mark.parametrize(("empty_prediction", "empty_reference"), [(None, []), ([], None)])
+def test_null_and_empty_list_score_as_no_labels(
+    empty_prediction: list[str] | None, empty_reference: list[str] | None, flatten_dicts: bool
+) -> None:
+    """Both null and an empty list contribute no labels on either side of a comparison."""
+    m = F1MicroSingleFieldMetric(field="labels", flatten_dicts=flatten_dicts)
+    m.update({"labels": ["A"]}, {"labels": empty_reference}, record_id="predicted")
+    m.update({"labels": empty_prediction}, {"labels": ["B"]}, record_id="reference")
+    m.update({"labels": empty_prediction}, {"labels": empty_reference}, record_id="empty")
+    assert m.state == {
+        "tp": set(),
+        "fp": {("predicted", "A")},
+        "fn": {("reference", "B")},
+    }
+
+
 def test_multi_value_mixed_counts() -> None:
     """Mixed multi-value counts with field extraction should update state correctly."""
     m = F1MicroSingleFieldMetric(field="label")
