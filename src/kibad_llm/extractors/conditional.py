@@ -52,24 +52,21 @@ class ConditionalUnionExtractor(UnionExtractor):
             }
             # 2) if history exists, pass it and disable system message
             if len(history) > 0:
-                current_kwargs["prompt_template"][SYSTEM_MESSAGE_KEY] = None
+                template = current_kwargs["prompt_template"]
+                current_kwargs["prompt_template"] = {**template, SYSTEM_MESSAGE_KEY: None}
                 current_kwargs["history"] = history
 
             current_result = extract_from_text_lenient(*args, **current_kwargs)
 
-            # collect messages for history
-            for role_str, content in current_result["messages_formatted"].items():
-                role = MessageRole(role_str)
-                history.append(SimpleChatMessage(role=role, content=content))
-            # append assistant response or error to history
-            history.append(
-                SimpleChatMessage(
-                    role=MessageRole.ASSISTANT,
-                    content=current_result["response_content"] or current_result["error"],
-                )
-            )
-
             results.append(current_result)
+            for role, content in (current_result.messages_formatted or {}).items():
+                history.append(SimpleChatMessage(role=MessageRole(role), content=content))
+            if current_result.response_content is not None:
+                history.append(
+                    SimpleChatMessage(
+                        role=MessageRole.ASSISTANT, content=current_result.response_content
+                    )
+                )
 
         structured_outputs = [v.get("structured", None) for v in results]
         aggregated_structured = self.aggregator(structured_outputs)

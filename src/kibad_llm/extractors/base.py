@@ -870,9 +870,10 @@ def extract_from_text(
         # 4) handle structured with metadata if requested
         if response_has_metadata:
             # we need to pass the start offset to correctly calculate the evidence anchor positions
-            if augment_metadata_kwargs is None:
-                augment_metadata_kwargs = {}
-            augment_metadata_kwargs["evidence_character_offset"] = character_start
+            augment_metadata_kwargs = {
+                **(augment_metadata_kwargs or {}),
+                "evidence_character_offset": character_start,
+            }
             postprocessing_callbacks.append(
                 partial(
                     augment_and_strip_metadata_from_structured_callback,

@@ -111,6 +111,26 @@ def test_dry_run_extractor(override: str) -> None:
     assert result.backend_metadata is None
 
 
+def test_conditional_extractor_reuses_the_prompt_across_documents() -> None:
+    """Only later passes of the same document omit the system message."""
+    cfg = cfg_global(
+        overrides=[
+            "extractor=conditional_union",
+            "extractor/llm=dry-run",
+            "+extractor/schema@extractor.overrides.first.schema=faktencheck_simple",
+            "+extractor/schema@extractor.overrides.second.schema=faktencheck_compounds_simple",
+            "extractor.return_as_list=[messages_formatted,errors]",
+        ]
+    )
+    extractor = instantiate(cfg.extractor, _convert_="all")
+    for text in ("First document.", "Second document."):
+        result = extractor(text, "fixture")
+        assert result["errors_list"] == [[], []]
+        first, second = result["messages_formatted_list"]
+        assert text in first["system"]
+        assert "system" not in second
+
+
 @pytest.mark.parametrize(
     "override",
     [
@@ -267,7 +287,14 @@ def test_extractor_preserves_confidence_in_jsonl(
     cfg = cfg_global(out_dir=tmp_path, overrides=overrides)
     extractor = instantiate(cfg.extractor, _convert_="all")
     backend = TestLLM()
-    result = extractor(text_id="test", text=f"{sentence} {sentence}", llm=backend)
+    augmentation = {"evidence_snippet_margin": 1}
+    result = extractor(
+        text_id="test",
+        text=f"{sentence} {sentence}",
+        llm=backend,
+        augment_metadata_kwargs=augmentation,
+    )
+    assert augmentation == {"evidence_snippet_margin": 1}
 
     output_file = tmp_path / "predictions.jsonl"
     Dataset.from_list([dict(result)]).to_json(output_file)
@@ -285,3 +312,4 @@ def test_extractor_preserves_confidence_in_jsonl(
         ]
         assert [entry["confidence"] for entry in entries] == [1, 5]
         assert [entry["evidence_anchor"] for entry in entries] == [sentence, sentence]
+        assert [entry["first_evidence_start"] for entry in entries] == [0, len(sentence) + 1]
