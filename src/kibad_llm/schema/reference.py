@@ -54,7 +54,7 @@ class CoreTaxon(_ReferenceModel):
     species_group: SpeciesGroupEnum
 
 
-class CoreEcosystem(_ReferenceModel):
+class CoreEcosystemType(_ReferenceModel):
     """A core ecosystem always has a category and can lack a specific term."""
 
     category: EcosystemTypeCategoryEnum
@@ -65,7 +65,7 @@ class FaktencheckCoreReference(ReferencePaper):
     """Core annotations for one paper. The corrected dataset uses `[]` for empty fields."""
 
     biodiversity_level: list[BiodiversityLevelEnum] | None
-    ecosystem_type: list[CoreEcosystem] | None
+    ecosystem_type: list[CoreEcosystemType] | None
     habitat: list[HabitatEnum] | None
     taxa: list[CoreTaxon] | None
 
@@ -124,7 +124,7 @@ class IndirectDriver(_ReferenceModel):
     details: str | None
 
 
-class Ecosystem(_ReferenceModel):
+class EcosystemType(_ReferenceModel):
     """The database joins each ecosystem to a specific term."""
 
     category: EcosystemTypeCategoryEnum
@@ -167,7 +167,7 @@ class FaktencheckReference(ReferencePaper):
     conservation_area: list[ConservationArea] | None
     direct_driver: list[DirectDriver] | None
     ecosystem_service: list[EcosystemService] | None
-    ecosystem_type: list[Ecosystem] | None
+    ecosystem_type: list[EcosystemType] | None
     habitat: list[HabitatEnum] | None
     impulse_measure: list[Measure] | None
     indirect_driver: list[IndirectDriver] | None
