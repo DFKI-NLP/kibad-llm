@@ -1,9 +1,9 @@
 """Extractors for structured information extraction from text using LLMs.
 
 Modules:
-    base: The [`Extractor`][kibad_llm.extractors.base.Extractor] interface,
-        [`SimpleExtractor`][kibad_llm.extractors.base.SimpleExtractor] for a single call
+    base: The [`Extractor`][kibad_llm.extractors.base.Extractor] interface
         and [`CompositeExtractor`][kibad_llm.extractors.base.CompositeExtractor] for aggregation.
+    simple: [`SimpleExtractor`][kibad_llm.extractors.simple.SimpleExtractor] for a single call.
     aggregation_utils: Aggregation functions for combining structured outputs across
         multiple extractions.
     chunking: [`ChunkingExtractor`][kibad_llm.extractors.chunking.ChunkingExtractor] for
@@ -23,7 +23,6 @@ Modules:
 from .base import (
     CompositeExtractor,
     Extractor,
-    SimpleExtractor,
     extract_from_text,
     extract_from_text_lenient,
 )
@@ -31,4 +30,5 @@ from .chunking import ChunkingExtractor
 from .conditional import ConditionalUnionExtractor
 from .multi_pass import MultiPassExtractorWithChunking
 from .repeat import RepeatingExtractor
+from .simple import SimpleExtractor
 from .union import UnionExtractor

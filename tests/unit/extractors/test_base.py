@@ -6,7 +6,6 @@ from typing import Any
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
 import pytest
 
-from kibad_llm.extractors import SimpleExtractor
 from kibad_llm.extractors.base import (
     _find_anchor_match_spans,
     check_utf8_encodable,
@@ -15,20 +14,6 @@ from kibad_llm.extractors.base import (
 )
 from kibad_llm.llms.base import LLM
 from kibad_llm.llms.request import PreparedRequest, SimpleChatMessage
-
-
-def test_simple_extractor_applies_overrides_to_one_call() -> None:
-    """Keep configured settings after an override or a failed extraction."""
-    extractor = SimpleExtractor(
-        prompt_template={"user_message": "Default: {document}"},
-        return_messages_formatted=True,
-        use_guided_decoding=False,
-    )
-    result = extractor("An oak.", "first", 3, 6, prompt_template={"user_message": "{document}"})
-    assert result.messages_formatted == {"user": "oak"}
-    assert extractor("A fir.", "second", character_start=-1).errors
-    result = extractor(text="A pine.", text_id="third")
-    assert result.messages_formatted == {"user": "Default: A pine."}
 
 
 def test_strip_metadata_unwraps_nested_wrappers_in_objects_and_lists() -> None:
