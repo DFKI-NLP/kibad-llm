@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import CancelledError
 import dataclasses
 from dataclasses import field
@@ -41,7 +41,7 @@ import logging
 import math
 import re
 import traceback
-from typing import Any
+from typing import Any, TypeAlias
 
 from jsonschema.validators import validator_for
 from llama_index.core.base.llms.types import ChatResponse
@@ -65,13 +65,39 @@ from .aggregation_utils import Aggregator, InputType
 logger = logging.getLogger(__name__)
 
 
-def normalize_pass_overrides(overrides: list[dict] | dict[str, dict]) -> dict[str, dict]:
-    """Keep pass names or use the position of each unnamed pass."""
-    if not overrides:
+PassOverrides: TypeAlias = Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]]
+
+
+def normalize_pass_overrides(overrides: PassOverrides) -> dict[str, Mapping[str, Any]]:
+    """Keep named passes or number unnamed passes in their configured order.
+
+    Args:
+        overrides: A sequence of settings mappings or a mapping from pass names to settings.
+            An empty settings mapping runs a pass with the shared defaults.
+
+    Returns:
+        A dictionary keyed by pass name or zero-based string index. Each pass retains
+        its original settings mapping.
+
+    Raises:
+        ValueError: If there are no passes.
+        TypeError: If the container, pass names or settings have invalid types.
+    """
+    if isinstance(overrides, Mapping):
+        passes = dict(overrides)
+    elif isinstance(overrides, Sequence) and not isinstance(overrides, (str, bytes, bytearray)):
+        passes = {str(i): settings for i, settings in enumerate(overrides)}
+    else:
+        raise TypeError("overrides must be a sequence or mapping of pass settings")
+
+    if not passes:
         raise ValueError("overrides must contain at least one set of parameters")
-    if isinstance(overrides, list):
-        return {str(i): override for i, override in enumerate(overrides)}
-    return overrides
+    for name, settings in passes.items():
+        if not isinstance(name, str):
+            raise TypeError(f"Pass name {name!r} must be a string")
+        if not isinstance(settings, Mapping):
+            raise TypeError(f"Settings for pass {name!r} must be a mapping")
+    return passes
 
 
 class TextOffsetValueError(ValueError):
@@ -166,7 +192,7 @@ class CompositeExtractor(Extractor):
     """
 
     def __init__(
-        self, aggregator: Aggregator, return_as_list: list[str] | None = None, **settings: Any
+        self, aggregator: Aggregator, return_as_list: Sequence[str] | None = None, **settings: Any
     ) -> None:
         """Configure the extraction defaults and how to aggregate results."""
         super().__init__(**settings)
@@ -740,12 +766,12 @@ def augment_and_strip_metadata_from_structured_callback(
 def extract_from_text(
     text: str,
     text_id: str,
-    prompt_template: dict[str, Any],
+    prompt_template: Mapping[str, Any],
     schema: dict[str, Any] | None = None,
     use_guided_decoding: bool = True,
     validate_with_schema: bool = True,
     llm: LLM | None = None,
-    request_parameters: dict[str, Any] | None = None,
+    request_parameters: Mapping[str, Any] | None = None,
     return_reasoning: bool = False,
     include_evidence: bool = False,
     use_wrapped_schema_in_prompt: bool | None = None,

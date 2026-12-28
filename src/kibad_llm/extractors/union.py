@@ -5,24 +5,30 @@ Classes:
         the results.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor, ExtractionResult, normalize_pass_overrides
+from .base import (
+    CompositeExtractor,
+    ExtractionResult,
+    PassOverrides,
+    normalize_pass_overrides,
+)
 
 
 class UnionExtractor(CompositeExtractor):
     """Run one extraction per override set and aggregate the structured outputs.
 
     Attributes:
-        overrides: Settings for each pass, keyed by pass name or list index.
+        overrides: Settings for each pass, keyed by pass name or sequence index.
     """
 
     def __init__(
         self,
-        overrides: list[dict] | dict[str, dict],
+        overrides: PassOverrides,
         aggregator: Aggregator,
-        return_as_list: list[str] | None = None,
+        return_as_list: Sequence[str] | None = None,
         **kwargs,
     ):
         """Configure extraction defaults and normalize pass names."""

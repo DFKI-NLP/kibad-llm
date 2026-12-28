@@ -146,6 +146,18 @@ def test_conditional_extractor_reuses_the_prompt_across_documents() -> None:
         assert "system" not in second
 
 
+@pytest.mark.parametrize("preset", ["repeat", "union", "conditional_union", "multi_pass"])
+def test_list_passes_with_default_hydra_conversion(preset: str) -> None:
+    """Run all three passes when Hydra supplies an OmegaConf ListConfig."""
+    overrides = [f"extractor={preset}"]
+    if preset != "repeat":
+        overrides.extend(["+extractor/schema=default", "extractor.overrides=[{},{},{}]"])
+    cfg = cfg_global(overrides=overrides)
+    extractor = instantiate(cfg.extractor)
+    result = extractor("An oak.", "fixture", llm=None)
+    assert result["errors_list"] == [[], [], []]
+
+
 def test_repeat_votes_across_sampling_seeds(monkeypatch) -> None:
     """Run the repeat preset's vLLM example with one dissenting vote."""
     cfg = cfg_global(

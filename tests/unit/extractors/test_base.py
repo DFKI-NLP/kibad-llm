@@ -4,16 +4,55 @@ from types import SimpleNamespace
 from typing import Any
 
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
+from omegaconf import OmegaConf
 import pytest
 
 from kibad_llm.extractors.base import (
     _find_anchor_match_spans,
     check_utf8_encodable,
     extract_from_text,
+    normalize_pass_overrides,
     strip_metadata,
 )
 from kibad_llm.llms.base import LLM
 from kibad_llm.llms.request import PreparedRequest, SimpleChatMessage
+
+
+@pytest.mark.parametrize(
+    ("overrides", "names"),
+    [
+        ([{}, {}, {}], ["0", "1", "2"]),
+        ({"second": {"seed": 2}, "first": {"seed": 1}}, ["second", "first"]),
+    ],
+)
+def test_normalize_pass_overrides_preserves_order(overrides, names) -> None:
+    """Keep pass order and settings for both native and OmegaConf containers."""
+    settings = list(overrides.values()) if isinstance(overrides, dict) else overrides
+    for passes in (overrides, OmegaConf.create(overrides)):
+        normalized = normalize_pass_overrides(passes)
+        assert list(normalized) == names
+        assert list(normalized.values()) == settings
+
+
+@pytest.mark.parametrize("overrides", [[], {}])
+def test_normalize_pass_overrides_requires_a_pass(overrides) -> None:
+    """An empty pass is valid, but an empty collection has no passes to run."""
+    with pytest.raises(ValueError, match="at least one"):
+        normalize_pass_overrides(overrides)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ([{}, None], "pass '1' must be a mapping"),
+        ({"first": {}, "second": None}, "pass 'second' must be a mapping"),
+        ({"first": {}, 2: {}}, "Pass name 2 must be a string"),
+    ],
+)
+def test_normalize_pass_overrides_rejects_invalid_pass(overrides, message) -> None:
+    """Identify a malformed pass before the first pass runs."""
+    with pytest.raises(TypeError, match=message):
+        normalize_pass_overrides(overrides)
 
 
 def test_strip_metadata_unwraps_nested_wrappers_in_objects_and_lists() -> None:

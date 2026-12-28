@@ -6,22 +6,28 @@ Classes:
         override and, within each pass, the ChunkingExtractor loop over the chunks of the text.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor, ExtractionResult, normalize_pass_overrides
+from .base import (
+    CompositeExtractor,
+    ExtractionResult,
+    PassOverrides,
+    normalize_pass_overrides,
+)
 from .chunking import _document_chunk_iterator, _validate_chunk_settings
 from .chunking_utils import tokenizers as tokenizer_lib
 
 
 class MultiPassExtractorWithChunking(CompositeExtractor):
-    """Extractor that executes one extraction pass for each entry in a list (or dict) of parameter overrides.
+    """Run one extraction pass for each set of parameter overrides.
     The input text is chunked once and each pass runs one extraction on every chunk.
     The results of the chunks are aggregated per pass, and then the results of all passes are aggregated
     into a single result.
 
     Attributes:
-        overrides: Settings for each pass, keyed by pass name or list index.
+        overrides: Settings for each pass, keyed by pass name or sequence index.
         aggregator: Aggregator function to combine the results of the passes (outer loop).
         chunking_aggregator: Aggregator function to combine the results of the chunks within a single
             pass (inner loop).
@@ -40,10 +46,10 @@ class MultiPassExtractorWithChunking(CompositeExtractor):
 
     def __init__(
         self,
-        overrides: list[dict] | dict[str, dict],
+        overrides: PassOverrides,
         aggregator: Aggregator,
         chunking_aggregator: Aggregator,
-        return_as_list: list[str] | None = None,
+        return_as_list: Sequence[str] | None = None,
         tokenizer: tokenizer_lib.Tokenizer | None = None,
         max_char_buffer: int = 20000,
         **kwargs,
@@ -51,11 +57,11 @@ class MultiPassExtractorWithChunking(CompositeExtractor):
         """Configure the passes and the two levels of aggregation.
 
         Args:
-            overrides: A list of dictionaries containing parameter overrides for each extraction pass.
-                A dictionary supplies the pass names used in chunk IDs.
+            overrides: Pass settings as a sequence or a mapping of named passes.
+                Chunk IDs use the pass names or zero-based sequence indices.
             aggregator: Aggregator function to use across passes (outer loop).
             chunking_aggregator: Aggregator function to use across chunks (inner loop).
-            return_as_list: List of field names to return as lists of all extracted values
+            return_as_list: Fields to collect in extraction order.
             tokenizer: Tokenizer to use for chunking.
             max_char_buffer: Max chunk size in characters.
 
