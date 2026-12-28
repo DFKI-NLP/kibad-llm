@@ -361,8 +361,7 @@ def predict(cfg: DictConfig) -> dict[str, Any]:
     logger.info("Instantiating Extractor ...")
     logger.info(f"Extractor config: {OmegaConf.to_container(cfg.extractor, resolve=True)}")
     extractor: Extractor = instantiate(cfg.extractor, _convert_="all")
-    # Custom Hydra targets can still be plain callables without job metadata.
-    backend_metadata = getattr(extractor, "backend_run_metadata", {})
+    backend_metadata = extractor.backend_run_metadata
 
     output_dir = Path(cfg.output_dir) / formatted_time
     output_file = output_dir / cfg.output_file_name
