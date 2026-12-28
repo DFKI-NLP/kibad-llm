@@ -141,7 +141,9 @@ For a subset such as `dev-set-100`, append `+dataset.allow_missing_predictions=t
 
 Compare the `taxa.scientific_name` and `taxa.gbif_normalized.comparisonKey` rows to see how resolving synonyms changes micro-F1. Check the `support` for species, genus and family separately because GBIF may identify the genus without finding a species. The `ALL` row pools all five fields and mixes different scoring rules.
 
-Both normalization flags were used to generate the references. The preset needs `--add-comparison-key` for synonym matching. You can use `--fill-missing-accepted-usage` independently to inspect accepted names.
+Regenerating the [bundled references](/data/readme.md#github) with both flags took about **2 min 21 s** for 1,825 distinct names. Runtime depends on GBIF response times.
+
+The preset needs `--add-comparison-key` for synonym matching. You can use `--fill-missing-accepted-usage` independently to inspect accepted names.
 
 ##### `--fill-missing-accepted-usage`
 
