@@ -147,10 +147,30 @@ uv run -m kibad_llm.normalization.cli gbif \
   --fill-missing-accepted-usage --add-comparison-key
 ```
 
-- `--fill-missing-accepted-usage` keeps GBIF’s `acceptedUsage` for synonyms. When that field is missing, it copies `usage` for accepted and provisionally accepted names. A usage without a status is eligible unless GBIF marks it as a synonym.
-- `--add-comparison-key` adds `comparisonKey` for each nonblank name. An `EXACT` or `VARIANT` match with an accepted key that passes `--min-confidence` gets `gbif:<key>`. All other results, including `HIGHERRANK`, `NONE` and matches below the threshold, get `name:<original input>`. This preserves the spelling for exact comparison when GBIF only recognizes a broader taxon.
+##### `--fill-missing-accepted-usage`
 
-For example, a synonym and its accepted name can both receive `gbif:7820753`. If GBIF matches `Plecoptera` only to the class `Insecta`, the comparison key stays `name:Plecoptera`. Use `taxa.gbif_normalized.comparisonKey` in the flat evaluation alongside `taxa.scientific_name` to compare the two scoring rules.
+In the [GBIF Species API](https://techdocs.gbif.org/en/openapi/v1/species), a *name usage* is a record of how a particular taxonomic checklist uses a scientific name. When GBIF finds a match, `usage` is the matched record. If the match is a synonym, `acceptedUsage` gives the record for the name the checklist accepts for that taxon. When `usage` is already accepted, GBIF normally omits `acceptedUsage`. With no match, neither record is available.
+
+Enable `--fill-missing-accepted-usage` to read fields such as `acceptedUsage.canonicalName` consistently for synonyms and accepted names. The CLI keeps any existing `acceptedUsage`. When it is missing, the CLI copies `usage` into it only if GBIF does not mark the match as a synonym and `usage.status` is `ACCEPTED`, `PROVISIONALLY_ACCEPTED` or missing.
+
+##### `--add-comparison-key`
+
+GBIF reports the type of match in `diagnostics.matchType`. For example, `EXACT` can mean an exact match to a synonym. If you set `--min-confidence`, the match score in `diagnostics.confidence` must reach that percentage for the CLI to use a GBIF identifier.
+
+Enable `--add-comparison-key` to add `comparisonKey` for each nonblank input.
+
+- `gbif:<key>` uses the checklist identifier of the accepted name’s record. The CLI takes `<key>` from `acceptedUsage.key` or, if GBIF omits `acceptedUsage`, from `usage.key` under the same conditions as above. This works even with `--fill-missing-accepted-usage` off. Only `EXACT` and `VARIANT` matches that meet any configured confidence threshold qualify.
+- `name:<original input>` preserves the input spelling in all other cases, including a match to a broader taxon (`HIGHERRANK`), no match (`NONE`), confidence below the threshold or a missing identifier.
+
+GBIF treats *Crassostrea gigas* as a synonym of *Magallana gigas*, so both names get the same comparison key. For *Plecoptera*, GBIF matched only the class *Insecta*, so the CLI keeps the original name. The table shows the original GBIF fields alongside the CLI’s `comparisonKey`.
+
+| Input name          | `usage.key` | `acceptedUsage.key` | `diagnostics.matchType` | `comparisonKey`   |
+| ------------------- | ----------- | ------------------- | ----------------------- | ----------------- |
+| *Crassostrea gigas* | `2286069`   | `7820753`           | `EXACT`                 | `gbif:7820753`    |
+| *Magallana gigas*   | `7820753`   | omitted             | `EXACT`                 | `gbif:7820753`    |
+| *Plecoptera*        | `216`       | omitted             | `HIGHERRANK`            | `name:Plecoptera` |
+
+Use `taxa.gbif_normalized.comparisonKey` in the flat evaluation alongside `taxa.scientific_name` to compare the two scoring rules.
 
 With comparison keys enabled, the CLI counts only names assigned a GBIF key as successfully normalized. It counts both distinct inputs and occurrences before applying `--response-fields`. Include `comparisonKey` in that selection to save it. See `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
 
