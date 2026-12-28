@@ -18,6 +18,7 @@ from tqdm import tqdm
 
 from .gbif import CLI_DESCRIPTION_TEXT as GBIF_DESCRIPTION_TEXT
 from .gbif import CLI_HELP_TEXT as GBIF_HELP_TEXT
+from .gbif import NameFallback
 from .gbif import add_arguments as add_gbif_arguments
 from .gbif import create_normalizer as create_gbif_normalizer
 
@@ -49,6 +50,11 @@ NORMALIZATION_METHODS: dict[str, NormalizationMethod] = {
         GBIF_DESCRIPTION_TEXT,
     ),
 }
+
+
+def _is_normalized(value: dict[str, Any] | None) -> bool:
+    """Count successful normalizations separately from input-based fallbacks."""
+    return value is not None and not isinstance(value, NameFallback)
 
 
 @overload
@@ -88,11 +94,11 @@ def _normalize_values(
         return (
             normalized_values,
             len(value),
-            len([item for item in normalized_values if item is not None]),
+            sum(map(_is_normalized, normalized_values)),
         )
 
     normalized_value = normalizer(value)
-    return normalized_value, 1, 1 if normalized_value is not None else 0
+    return normalized_value, 1, int(_is_normalized(normalized_value))
 
 
 def _process_json_object(
@@ -255,9 +261,7 @@ def process_json_lines_file(
 
     # then, normalize all unique values (show progress bar since this may take some time)
     value2normalized = {value: normalizer(value) for value in tqdm(sorted(all_unique_values))}
-    logger.info(
-        f"Normalized values found: {len([v for v in value2normalized.values() if v is not None])}"
-    )
+    logger.info(f"Normalized values found: {sum(map(_is_normalized, value2normalized.values()))}")
 
     # finally, process the file again and write normalized values
     num_processed, num_normalized, num_lines = 0, 0, 0

@@ -135,10 +135,24 @@ are written to `gbif_normalized` in `taxa`. The first positional argument
 selects the normalization service; currently, `gbif` is available. The command logs the number of records read
 and values successfully normalized.
 
-See `uv run -m kibad_llm.normalization.cli gbif --help` for available options.
+#### Comparing scientific names
 
-> [!TIP]
-> This works also on the inference results, e.g., to normalize scientific names extracted from PDFs.
+For synonym-aware evaluation, normalize both references and predictions with the same options. Use `--parent-keys taxa` for the references above and `--parent-keys structured taxa` for predictions. Both flags below are optional and work independently.
+
+```bash
+uv run -m kibad_llm.normalization.cli gbif \
+  --input-paths predictions.jsonl \
+  --output-paths predictions_gbif.jsonl \
+  --read-key scientific_name --parent-keys structured taxa \
+  --fill-missing-accepted-usage --add-comparison-key
+```
+
+- `--fill-missing-accepted-usage` keeps GBIF’s `acceptedUsage` for synonyms. When that field is missing, it copies `usage` for accepted and provisionally accepted names. A usage without a status is eligible unless GBIF marks it as a synonym.
+- `--add-comparison-key` adds `comparisonKey` for each nonblank name. An `EXACT` or `VARIANT` match with an accepted key that passes `--min-confidence` gets `gbif:<key>`. All other results, including `HIGHERRANK`, `NONE` and matches below the threshold, get `name:<original input>`. This preserves the spelling for exact comparison when GBIF only recognizes a broader taxon.
+
+For example, a synonym and its accepted name can both receive `gbif:7820753`. If GBIF matches `Plecoptera` only to the class `Insecta`, the comparison key stays `name:Plecoptera`. Use `taxa.gbif_normalized.comparisonKey` in the flat evaluation alongside `taxa.scientific_name` to compare the two scoring rules.
+
+With comparison keys enabled, the CLI counts only names assigned a GBIF key as successfully normalized. It counts both distinct inputs and occurrences before applying `--response-fields`. Include `comparisonKey` in that selection to save it. See `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
 
 ### Syncing Nextcloud PDFs with the cluster storage
 

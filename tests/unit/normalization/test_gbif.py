@@ -116,6 +116,106 @@ def test_normalize_spezies_returns_none_when_gbif_finds_no_match(monkeypatch) ->
     assert normalize_spezies("not-a-real-species-xyzzy") is None
 
 
+@pytest.mark.parametrize("status", ["ACCEPTED", "PROVISIONALLY_ACCEPTED", None])
+def test_fill_missing_accepted_usage_copies_the_matched_usage(monkeypatch, status) -> None:
+    """Filling an accepted usage alone leaves the original record intact."""
+    usage = {"key": "2668958", "canonicalName": "Sphagnum"}
+    if status is not None:
+        usage["status"] = status
+    response = Mock()
+    response.json.return_value = {"usage": usage, "diagnostics": {"matchType": "EXACT"}}
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
+
+    result = normalize_spezies("Sphagnum", fill_missing_accepted_usage=True)
+
+    assert result is not None
+    assert result["acceptedUsage"] == result["usage"] == usage
+    assert result["acceptedUsage"] is not result["usage"]
+    assert "comparisonKey" not in result
+    assert "acceptedUsage" not in response.json.return_value
+
+
+@pytest.mark.parametrize("status", ["MISAPPLIED", "SYNONYM", "AMBIGUOUS_SYNONYM"])
+def test_missing_accepted_usage_for_unaccepted_name_keeps_input(monkeypatch, status) -> None:
+    """Never use the key of a synonym as its own accepted taxon."""
+    response = Mock()
+    response.json.return_value = {
+        "usage": {"key": "2286069", "status": status},
+        "diagnostics": {"matchType": "EXACT"},
+    }
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
+
+    assert normalize_spezies(
+        "Crassostrea gigas",
+        fill_missing_accepted_usage=True,
+        add_comparison_key=True,
+        response_fields=["acceptedUsage.key", "comparisonKey"],
+    ) == {"comparisonKey": "name:Crassostrea gigas"}
+
+
+def test_batch_uses_accepted_key_for_synonym_and_variant(monkeypatch) -> None:
+    """Both spellings resolve to the accepted taxon before filtering the returned fields."""
+    accepted = {"key": "7820753", "canonicalName": "Magallana gigas", "status": "ACCEPTED"}
+    response = Mock()
+    response.json.return_value = [
+        {
+            "usage": {"key": "2286069", "status": "SYNONYM"},
+            "acceptedUsage": accepted,
+            "diagnostics": {"matchType": "EXACT"},
+        },
+        {"usage": accepted, "diagnostics": {"matchType": "VARIANT"}},
+    ]
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", Mock(return_value=response))
+
+    expected = {
+        "acceptedUsage": {"canonicalName": "Magallana gigas"},
+        "comparisonKey": "gbif:7820753",
+    }
+    assert normalize_spezies_batch(
+        ["Crassostrea gigas", "Magallana gigas"],
+        fill_missing_accepted_usage=True,
+        add_comparison_key=True,
+        response_fields=["acceptedUsage.canonicalName", "comparisonKey"],
+    ) == [expected, expected]
+
+
+def test_batch_comparison_keys_preserve_fallback_names_in_input_order(monkeypatch) -> None:
+    """Require a reliable taxon key and keep each fallback paired with its original input."""
+    response = Mock()
+    response.json.return_value = [
+        {"diagnostics": {"matchType": "NONE"}},
+        {"diagnostics": {"matchType": "HIGHERRANK", "confidence": 99}, "usage": {"key": "1"}},
+        {"diagnostics": {"matchType": "EXACT", "confidence": 89}, "usage": {"key": "2"}},
+        {"diagnostics": {"matchType": "EXACT", "confidence": 90}, "usage": {"key": "3"}},
+        {"diagnostics": {"matchType": "AMBIGUOUS", "confidence": 100}, "usage": {"key": "4"}},
+        {"diagnostics": {"matchType": "EXACT", "confidence": 100}, "usage": {}},
+    ]
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", Mock(return_value=response))
+
+    assert normalize_spezies_batch(
+        [" No match ", "Evadne spp.", "Low confidence", "Exact", "Ambiguous", "No key"],
+        min_confidence=90,
+        add_comparison_key=True,
+        response_fields=["comparisonKey", "acceptedUsage.key"],
+    ) == [
+        {"comparisonKey": "name: No match "},
+        {"comparisonKey": "name:Evadne spp."},
+        {"comparisonKey": "name:Low confidence"},
+        {"comparisonKey": "gbif:3"},
+        {"comparisonKey": "name:Ambiguous"},
+        {"comparisonKey": "name:No key"},
+    ]
+
+
+def test_blank_input_has_no_comparison_key(monkeypatch) -> None:
+    """Whitespace alone cannot identify a taxon."""
+    response = Mock()
+    response.json.return_value = {"diagnostics": {"matchType": "NONE"}}
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
+
+    assert normalize_spezies("  ", add_comparison_key=True) is None
+
+
 def test_normalize_spezies_propagates_gbif_request_errors(monkeypatch) -> None:
     request_get = Mock(side_effect=requests.ConnectionError)
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", request_get)

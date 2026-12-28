@@ -1,8 +1,11 @@
 """GBIF name normalization helpers.
 
 Functions:
-    normalize_spezies: Resolve a scientific name to GBIF's canonical name.
+    normalize_spezies: Match a scientific name against GBIF.
     normalize_spezies_batch: Resolve multiple scientific names in one GBIF request.
+
+Classes:
+    NameFallback: A result that compares by the original input name.
 """
 
 import argparse
@@ -26,18 +29,24 @@ def normalize_spezies(
     min_confidence: int | None = None,
     query_param: str = DEFAULT_QUERY_PARAM,
     response_fields: list[str] | None = None,
+    *,
+    fill_missing_accepted_usage: bool = False,
+    add_comparison_key: bool = False,
 ) -> dict[str, Any] | None:
-    """Resolve a species name to GBIF's canonical name.
+    """Match a scientific name against GBIF.
 
     Args:
         name: Species name to resolve.
         min_confidence: Optional minimum GBIF match confidence percentage required to return a name.
         query_param: Query parameter name used to send `name` to GBIF.
-        response_fields: List of GBIF response fields to return. If not provided, all fields will be returned.
+        response_fields: Fields to keep after adding optional fields. Defaults to all fields.
+        fill_missing_accepted_usage: Copy an accepted usage into a missing `acceptedUsage`.
+        add_comparison_key: Add `comparisonKey` for nonblank names. Use `gbif:<accepted key>`
+            for exact and variant matches with an accepted key and `name:<input>` otherwise.
 
     Returns:
-        A dictionary containing the requested GBIF response fields, or `None` if no match is found or the
-        match does not meet `min_confidence`.
+        The requested fields. Unmatched and below-threshold names return `None` unless a
+        comparison key is requested, in which case only the input-based key is available.
 
     Raises:
         ValueError: If `min_confidence` is not between 0 and 100, inclusive.
@@ -55,7 +64,14 @@ def normalize_spezies(
     response.raise_for_status()
     result = response.json()
 
-    return _normalize_match_result(result, min_confidence, response_fields)
+    return _normalize_match_result(
+        name,
+        result,
+        min_confidence,
+        response_fields,
+        fill_missing_accepted_usage=fill_missing_accepted_usage,
+        add_comparison_key=add_comparison_key,
+    )
 
 
 def normalize_spezies_batch(
@@ -63,19 +79,23 @@ def normalize_spezies_batch(
     min_confidence: int | None = None,
     query_param: str = DEFAULT_QUERY_PARAM,
     response_fields: list[str] | None = None,
+    *,
+    fill_missing_accepted_usage: bool = False,
+    add_comparison_key: bool = False,
 ) -> list[dict[str, Any] | None]:
-    """Resolve scientific names to GBIF's canonical names in one request.
+    """Match scientific names against GBIF in one request.
 
     Args:
         names: Scientific names to resolve. GBIF accepts up to 1,000 names per request.
         min_confidence: Optional minimum GBIF match confidence percentage required to return a name.
         query_param: Request-object field name used to send each scientific name to GBIF.
-        response_fields: List of GBIF response fields to return. If empty, all fields will be returned.
+        response_fields: Fields to keep after adding optional fields. Defaults to all fields.
+        fill_missing_accepted_usage: Copy an accepted usage into a missing `acceptedUsage`.
+        add_comparison_key: Add `comparisonKey` using the same rules as `normalize_spezies`.
 
     Returns:
-        A list of dictionaries containing the requested GBIF response fields, or `None` for names that
-        have no match or do not meet `min_confidence`. The order of the returned list matches the order of
-        the input `names`.
+        One result per input name in order. Unmatched and below-threshold names return
+        `None` unless an input-based comparison key is requested.
 
     Raises:
         ValueError: If `min_confidence` is not between 0 and 100, inclusive.
@@ -101,7 +121,17 @@ def normalize_spezies_batch(
     if not isinstance(results, list) or len(results) != len(names):
         raise ValueError("GBIF returned an invalid batch match response")
 
-    return [_normalize_match_result(result, min_confidence, response_fields) for result in results]
+    return [
+        _normalize_match_result(
+            name,
+            result,
+            min_confidence,
+            response_fields,
+            fill_missing_accepted_usage=fill_missing_accepted_usage,
+            add_comparison_key=add_comparison_key,
+        )
+        for name, result in zip(names, results, strict=True)
+    ]
 
 
 def _validate_min_confidence(min_confidence: int | None) -> None:
@@ -182,59 +212,89 @@ def _filter_nested_dict(
     return filtered_dict
 
 
+class NameFallback(dict[str, Any]):
+    """Mark input-based results for CLI counts even when field selection hides the key."""
+
+
+def _accepted_usage(response: dict[str, Any]) -> dict[str, Any] | None:
+    """Prefer GBIF's accepted record and never promote a synonym to its own accepted name."""
+    accepted = response.get("acceptedUsage")
+    if accepted:
+        return accepted
+    usage = response.get("usage")
+    if not usage or response.get("synonym"):
+        return None
+    if usage.get("status") in (None, "ACCEPTED", "PROVISIONALLY_ACCEPTED"):
+        return usage
+    return None
+
+
 def _normalize_match_result(
+    name: str,
     response: object,
-    min_confidence: float | None,
-    response_fields: list[str] | None = None,
+    min_confidence: int | None,
+    response_fields: list[str] | None,
+    *,
+    fill_missing_accepted_usage: bool,
+    add_comparison_key: bool,
 ) -> NestedDict | None:
-    """Extract a normalized name from one GBIF Species Match API result.
+    """Prepare a GBIF match and optional comparison fields before selecting output fields.
 
     Args:
+        name: Original input used for the fallback comparison key.
         response: Response object returned for a single GBIF name-match request.
         min_confidence: Minimum acceptable GBIF match confidence percentage, or `None` to
             disable confidence filtering.
-        response_fields: List of GBIF response fields to return. If not provided, all fields will be returned.
-            Entries can contain "." to access nested fields, e.g. "classification.GENUS".
+        response_fields: Nested paths to keep or `None` for all fields.
+        fill_missing_accepted_usage: Include the accepted record for non-synonyms.
+        add_comparison_key: Include an accepted taxon identifier or the original input.
 
     Returns:
-        A dictionary containing the requested GBIF response fields, or `None` if no match is found or the result
-        does not meet `min_confidence`.
+        The requested fields or `None` if neither a match nor a fallback is available.
 
     Raises:
-        ValueError: If `result` is not a valid GBIF match response, does not contain a string
-            in `response_fields`, or lacks a numeric confidence required for filtering.
+        ValueError: If the response is invalid or lacks a confidence required for filtering.
     """
     if not isinstance(response, dict):
         raise ValueError("GBIF returned an invalid match response")
 
-    if response["diagnostics"].get("matchType") == "NONE":
+    if add_comparison_key and not name.strip():
         return None
 
-    # entries in "classification" have this format:
-    #     {
-    #       "key": "2668958",
-    #       "name": "Sphagnum",
-    #       "rank": "GENUS"
-    #     },
-    classification_as_dict = {
-        value["rank"]: value["name"] for value in response.get("classification", [])
-    }
-
-    result = copy(response)
-    result["classification"] = classification_as_dict
-
-    if min_confidence is not None:
+    match_type = response["diagnostics"].get("matchType")
+    matched = match_type != "NONE"
+    if matched and min_confidence is not None:
         confidence = response["diagnostics"].get("confidence")
-        # the GBIF match endpoint returns confidence as integer percentages
         if not isinstance(confidence, int):
             raise ValueError("GBIF returned a match without a numeric confidence value")
-        if confidence < min_confidence:
-            return None
+        matched = confidence >= min_confidence
+
+    if not matched and not add_comparison_key:
+        return None
+
+    result = copy(response) if matched else {}
+    if matched:
+        result["classification"] = {
+            entry["rank"]: entry["name"] for entry in response.get("classification", [])
+        }
+
+    accepted = (
+        _accepted_usage(result) if fill_missing_accepted_usage or add_comparison_key else None
+    )
+    if fill_missing_accepted_usage and accepted and not result.get("acceptedUsage"):
+        result["acceptedUsage"] = accepted.copy()
+
+    fallback = False
+    if add_comparison_key:
+        key = accepted.get("key") if accepted else None
+        fallback = match_type not in ("EXACT", "VARIANT") or not (
+            isinstance(key, str) and key.strip()
+        )
+        result["comparisonKey"] = f"name:{name}" if fallback else f"gbif:{key}"
 
     if response_fields is not None:
         result = _filter_nested_dict(result, response_fields)
-
-    return result
+    return NameFallback(result) if fallback else result
 
 
 CLI_HELP_TEXT = "Normalize species names with the GBIF Species Match API."
@@ -258,10 +318,21 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help="Query parameter name used to send the species name to GBIF.",
     )
     parser.add_argument(
+        "--fill-missing-accepted-usage",
+        action="store_true",
+        help="Copy an accepted usage into acceptedUsage when GBIF omits it.",
+    )
+    parser.add_argument(
+        "--add-comparison-key",
+        action="store_true",
+        help="Add comparisonKey using gbif:<accepted key> for exact or variant matches "
+        "with an accepted key and name:<input> otherwise.",
+    )
+    parser.add_argument(
         "--response-fields",
         default=None,
         nargs="+",
-        help="GBIF response fields returned from the GBIF Species Match API. If not provided, "
+        help="Fields to keep after adding optional fields. If not provided, "
         "all fields will be returned. Entries can contain '.' to access nested fields, "
         "e.g. 'classification.GENUS'.",
     )
@@ -271,11 +342,15 @@ def create_normalizer(arguments: argparse.Namespace) -> Callable[[str], dict[str
     """Create a GBIF normalizer from parsed command-line arguments."""
     logger.info(
         f"Creating GBIF normalizer with query_param={arguments.query_param}, "
-        f"response_fields={arguments.response_fields}, and min_confidence={arguments.min_confidence}"
+        f"response_fields={arguments.response_fields}, min_confidence={arguments.min_confidence}, "
+        f"fill_missing_accepted_usage={arguments.fill_missing_accepted_usage}, "
+        f"add_comparison_key={arguments.add_comparison_key}"
     )
     return partial(
         normalize_spezies,
         min_confidence=arguments.min_confidence,
         query_param=arguments.query_param,
         response_fields=arguments.response_fields,
+        fill_missing_accepted_usage=arguments.fill_missing_accepted_usage,
+        add_comparison_key=arguments.add_comparison_key,
     )

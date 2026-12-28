@@ -1,3 +1,4 @@
+import json
 import logging
 import sys
 from unittest.mock import Mock, call
@@ -198,7 +199,74 @@ def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path
         min_confidence=None,
         query_param="scientificName",
         response_fields=None,
+        fill_missing_accepted_usage=False,
+        add_comparison_key=False,
     )
+
+
+@pytest.mark.parametrize("include_key", [True, False])
+def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
+    monkeypatch, tmp_path, caplog, include_key
+) -> None:
+    """Keep fallback values in JSON but count only GBIF identifiers, including for lists."""
+    source = tmp_path / "input.jsonl"
+    source.write_text(
+        '{"taxa": [{"name": "Plecoptera"}, {"name": "Unknown"}]}\n'
+        '{"taxa": [{"name": ["Insecta", "Plecoptera", "Insecta"]}]}\n'
+    )
+    usage = {"key": "216", "canonicalName": "Insecta", "status": "ACCEPTED"}
+    matches = {
+        "Insecta": {"usage": usage, "diagnostics": {"matchType": "EXACT"}},
+        "Plecoptera": {"usage": usage, "diagnostics": {"matchType": "HIGHERRANK"}},
+        "Unknown": {"diagnostics": {"matchType": "NONE"}},
+    }
+
+    def match_name(url, *, params, timeout):
+        """Return a GBIF response for the requested scientific name."""
+        response = Mock()
+        response.json.return_value = matches[params["scientificName"]]
+        return response
+
+    get = Mock(side_effect=match_name)
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", get)
+    fields = ["acceptedUsage.key"]
+    if include_key:
+        fields.append("comparisonKey")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "normalization",
+            "gbif",
+            "--input-paths",
+            str(source),
+            "--read-key",
+            "name",
+            "--parent-keys",
+            "taxa",
+            "--fill-missing-accepted-usage",
+            "--add-comparison-key",
+            "--response-fields",
+            *fields,
+        ],
+    )
+    caplog.set_level(logging.INFO, logger="kibad_llm.normalization.cli")
+
+    main()
+
+    rows = (tmp_path / "input_name_normalized.jsonl").read_text().splitlines()
+    exact: dict = {"acceptedUsage": {"key": "216"}}
+    higher = exact.copy()
+    unknown: dict = {}
+    if include_key:
+        exact["comparisonKey"] = "gbif:216"
+        higher["comparisonKey"] = "name:Plecoptera"
+        unknown["comparisonKey"] = "name:Unknown"
+    assert [t["gbif_normalized"] for t in json.loads(rows[0])["taxa"]] == [higher, unknown]
+    assert json.loads(rows[1])["taxa"][0]["gbif_normalized"] == [exact, higher, exact]
+    assert get.call_count == 3
+    assert "Normalized values found: 1" in caplog.messages
+    assert "Processed 2 lines, normalized 2 values out of 5 processed." in caplog.messages
 
 
 def test_main_replaces_input_and_uses_default_backup_path(monkeypatch, tmp_path) -> None:
