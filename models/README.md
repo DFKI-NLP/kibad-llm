@@ -282,7 +282,7 @@ Use `-ci | --container-image` with a Pyxis image or an Enroot SquashFS file. For
     -u "-m kibad_llm.predict extractor/llm=gpt_oss_20b pdf_directory=<path/to/pdfs>"
 ```
 
-The launcher submits a batch job with `sbatch` and follows its output in `logs/slurm/<job name>.log`. Only the vLLM step runs in the container. The `uv` client runs on the host in the same job. Pressing `Ctrl-C` or sending `SIGTERM` to the launcher cancels the batch job and stops following the log.
+The launcher submits a batch job with `sbatch` and follows its output in `slurm_logs/<job name>.log`, relative to the directory you start it from. The log names its Slurm job in the line `>>> SLURM_JOB_ID <id>`. To find the log of a prediction run, search `slurm_logs/` for the `slurm_job_id` in its `job_return_value.json`. Only the vLLM step runs in the container. The `uv` client runs on the host in the same job. Pressing `Ctrl-C` or sending `SIGTERM` to the launcher cancels the batch job and stops following the log.
 
 Supply the image directly after `-ci` and any mount list directly after `-cm`. If an option is missing its value, the launcher exits before requesting a GPU.
 

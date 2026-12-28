@@ -174,10 +174,14 @@ def test_container_launch(launch, tmp_path, custom_mounts, exit_code):
         "model.sqsh",
         *options,
         UV_STATUS=str(exit_code),
+        SLURM_JOB_ID="12345",
         expected_status=exit_code,
     )
+    assert ">>> SLURM_JOB_ID 12345" in output
     submission = _args(tmp_path, "sbatch")
     assert "--wait" in submission
+    assert "--output=slurm_logs/kiba-d_test-job.log" in submission
+    assert not (tmp_path / "logs").exists()
     assert not any(arg.startswith("--container-image") for arg in submission)
     step = _args(tmp_path, "srun")
     assert "--container-image=model.sqsh" in step
@@ -213,7 +217,7 @@ def test_invalid_container_options(launch, tmp_path, options):
 @pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT])
 def test_cancel_while_following_log(launch, tmp_path, signum):
     """Signal only the launcher after real tail has printed the batch job's output."""
-    _stub(tmp_path, "sbatch", "echo running > logs/slurm/kiba-d_test-job.log\nexec /bin/sleep 60")
+    _stub(tmp_path, "sbatch", "echo running > slurm_logs/kiba-d_test-job.log\nexec /bin/sleep 60")
 
     def cancel(process, output):
         """Wait for evidence of log forwarding before interrupting the launcher."""

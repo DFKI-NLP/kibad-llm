@@ -9,6 +9,9 @@
 # Run logs
 /logs/
 
+# Slurm job logs of run_with_llm.sh
+/slurm_logs/
+
 # Prediction outputs
 /predictions/
 
