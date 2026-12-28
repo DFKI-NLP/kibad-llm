@@ -16,14 +16,14 @@ SCHEMA = {
     "type": "object",
     "properties": {"Trend": {"type": "string", "enum": ["Zunahme", "Abnahme"]}},
 }
-# Rendered with SCHEMA at 7a8ef74, with the space before '?' removed from the base preset.
+# Pin the complete inline prompts rendered with SCHEMA, including whitespace.
 INLINE_SYSTEM_SHA256 = {
-    "": "503d32a410101ce08f7e140bfe60a46248745b491fa772b76795ce637e805148",
-    "_with_evidence": "cfd76f582ff9144e31ea95000cfff3747b0307c7f11722c54eb3bef28c4f27e4",
-    "_with_evidence_and_persona": "f75bdf94d95e8fb89f8e39fb0cfcb221a61d053027732c900a1feceb304dbda9",
-    "_with_chunking": "23b03887bd3c67401b559d94780a298fb0aeec5a3c23f5d0851ecf7d1539aec0",
-    "_with_chunking_AuO": "9f725b629670ebd9ef2cf0299f1b1650c1bed81583e514645d129c85f62031c6",
-    "_with_chunking_and_evidence": "ea15b918213805d16abba7ea220025c517ff088af1be6d2fb6281df7e9d6dae1",
+    "": "b169da1db89f26b66051eb8b34c1019a1bd6dc790beb5e530abb7f467b03e6cb",
+    "_with_evidence": "d43ab5e940edabc111ad084e187681371258dac87c65572ee8304a4024b0e8de",
+    "_with_evidence_and_persona": "29fe091bbfa1a75dc8402af405cc5d084affd5ef2de0a3d1531ec545dc118889",
+    "_with_chunking": "00c1e7ba0fbeee6fc5eeb4d1d39aa1b200e720c092f0a015ad35744fccf9d8f2",
+    "_with_chunking_AuO": "447f0d04f764fd87289d01612ea40852eb766d9004038ac1e6d23af7d723ee3d",
+    "_with_chunking_and_evidence": "f1887a811b165f237bca8c2c5a248fefe186d869e2e3215e957b3b37c029e2a7",
 }
 INLINE_CHOICE_RULE = (
     "Wenn Antwortmöglichkeiten nach einer Frage gegeben sind, "
@@ -65,6 +65,7 @@ def test_organism_trends_prompts(tmp_path, suffix: str) -> None:
     request = _render(tmp_path, suffix)
     system, user = request.current_messages
     prompt = system.content
+    assert prompt.count("Bitte lies den bereitgestellten Text vollständig.") == 1
 
     habitat = "Agrar- und Offenland" if suffix.endswith("_AuO") else "Wald"
     assert prompt.count(f"Lebensraum '{habitat}'") == 2

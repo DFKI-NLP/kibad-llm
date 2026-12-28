@@ -65,6 +65,7 @@ def test_faktencheck_prompts(tmp_path, suffix: str) -> None:
     core = render("faktencheck_core_v1")
     system, user = full.current_messages
     core_system, core_user = core.current_messages
+    assert system.content.count("Bitte lies den bereitgestellten Text vollständig.") == 1
     start = core_system.content.index("Analysiere dafür")
     end = core_system.content.index("Sammle diese", start)
     assert core_system.content[start:end].count("?") == 3
