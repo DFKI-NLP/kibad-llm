@@ -188,16 +188,36 @@ class CompositeExtractor(Extractor):
 
     Attributes:
         aggregator: Function combining structured outputs.
-        return_as_list: Fields to collect in extraction order.
+        return_as_list: Tuple of `SingleExtractionResult` field names to collect in extraction order.
     """
 
     def __init__(
         self, aggregator: Aggregator, return_as_list: Sequence[str] | None = None, **settings: Any
     ) -> None:
-        """Configure the extraction defaults and how to aggregate results."""
+        """Configure the extraction defaults and how to aggregate results.
+
+        Raises:
+            TypeError: If `return_as_list` is a bare string, a non-sequence or contains
+                non-string entries.
+            ValueError: If a name is not a field of `SingleExtractionResult`.
+        """
         super().__init__(**settings)
         self.aggregator = aggregator
-        self.return_as_list = return_as_list or []
+        if return_as_list is None:
+            return_as_list = ()
+        if not isinstance(return_as_list, Sequence) or isinstance(
+            return_as_list, (str, bytes, bytearray)
+        ):
+            raise TypeError("return_as_list must be a sequence of field names")
+        self.return_as_list = tuple(return_as_list)
+        valid_fields = {f.name for f in dataclasses.fields(SingleExtractionResult)}
+        for name in self.return_as_list:
+            if not isinstance(name, str):
+                raise TypeError(f"Field names in return_as_list must be strings, got {name!r}")
+            if name not in valid_fields:
+                raise ValueError(
+                    f"Unknown SingleExtractionResult field in return_as_list: {name!r}"
+                )
 
     def _aggregate(
         self, results: list[SingleExtractionResult], *, structured_outputs: InputType | None = None
@@ -210,7 +230,7 @@ class CompositeExtractor(Extractor):
             structured_outputs = [result["structured"] for result in results]
         output = ExtractionResult(structured=self.aggregator(structured_outputs))
         for name in self.return_as_list:
-            output[f"{name}_list"] = [result.get(name) for result in results]
+            output[f"{name}_list"] = [result[name] for result in results]
         return output
 
 

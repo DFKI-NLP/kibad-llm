@@ -5,6 +5,7 @@ Classes:
     ChunkingExtractor: Splits a document into chunks and aggregates per-chunk extraction results.
 """
 
+from collections.abc import Sequence
 import logging
 from typing import Any
 
@@ -67,7 +68,7 @@ class ChunkingExtractor(CompositeExtractor):
     def __init__(
         self,
         aggregator: Aggregator,
-        return_as_list: list[str] | None = None,
+        return_as_list: Sequence[str] | None = None,
         tokenizer: tokenizer_lib.Tokenizer | None = None,
         max_char_buffer: int = 20000,
         verbose: bool = False,
