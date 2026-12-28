@@ -185,8 +185,6 @@ experiment/predict=faktencheck_two_schemata
 
 See [configs/experiment/predict](/configs/experiment/predict) for available experiment configs.
 
-For one prediction per PDF by majority vote, use [`extractor=repeat`](/configs/extractor/repeat.yaml). This preset uses `union` with three passes by default. Replace `extractor.n` with one override per pass, for example `'extractor.overrides=[{},{},{},{},{}]'` for five passes with the same settings. The preset shows how to use different seeds with vLLM and how to switch to `multi_pass` for long documents. For separate predictions per seed, use a [multirun](#ab-testing-with-multiple-seeds).
-
 There are inference options in [configs/predict](/configs/predict.yaml) that may significantly speed up the process. Those are disabled per default because they have the potential to overwhelm the provided hardware.
 
 <details>
