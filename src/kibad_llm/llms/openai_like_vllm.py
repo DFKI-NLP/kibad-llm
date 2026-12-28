@@ -7,6 +7,7 @@ Classes:
 
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from llama_index.core.base.llms.types import ChatResponse
@@ -40,7 +41,7 @@ class OpenAILikeVllm(LLM):
     def __init__(
         self,
         *,
-        additional_kwargs: dict[str, Any] | None = None,
+        additional_kwargs: Mapping[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
         """Initialize the underlying OpenAILike client using keyword arguments only.

@@ -1,8 +1,10 @@
 """Extractors for structured information extraction from text using LLMs.
 
 Modules:
-    base: Core extraction function [`extract_from_text`][kibad_llm.extractors.base.extract_from_text]
-        and related types.
+    base: The [`Extractor`][kibad_llm.extractors.base.Extractor] interface,
+        [`ExtractionResult`][kibad_llm.extractors.base.ExtractionResult] for document predictions
+        and [`CompositeExtractor`][kibad_llm.extractors.base.CompositeExtractor] for aggregation.
+    simple: [`SimpleExtractor`][kibad_llm.extractors.simple.SimpleExtractor] for a single call.
     aggregation_utils: Aggregation functions for combining structured outputs across
         multiple extractions.
     chunking: [`ChunkingExtractor`][kibad_llm.extractors.chunking.ChunkingExtractor] for
@@ -17,8 +19,16 @@ Modules:
         for multi-pass extraction with per-pass parameter overrides on document chunking.
 """
 
-from .base import extract_from_text, extract_from_text_lenient
 from .chunking import ChunkingExtractor
 from .conditional import ConditionalUnionExtractor
 from .multi_pass import MultiPassExtractorWithChunking
+from .simple import SimpleExtractor
 from .union import UnionExtractor
+
+__all__ = [
+    "ChunkingExtractor",
+    "ConditionalUnionExtractor",
+    "MultiPassExtractorWithChunking",
+    "SimpleExtractor",
+    "UnionExtractor",
+]

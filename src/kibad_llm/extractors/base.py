@@ -1,14 +1,17 @@
 """Core extraction function and supporting types for LLM-based structured extraction.
 
 Classes:
+    Extractor: Define the document interface and share extraction settings and backend metadata.
+    CompositeExtractor: Aggregate the results of multiple extractions.
+    ExtractionResult: Document prediction shared by all extractors.
     SingleExtractionResult: Result container for a single extraction call.
     TextOffsetValueError: Raised when character offset arguments are invalid.
 
 Functions:
+    normalize_pass_overrides: Assign names to extraction passes in their configured order.
     extract_from_text: Extract structured output from text using an LLM.
     extract_from_text_lenient: Wrapper around [`extract_from_text`][.extract_from_text]
         that records document errors and propagates cancellation.
-    get_backend_run_metadata: Read run metadata from the extractor's configured backend.
     strip_metadata: Strip metadata wrappers from a JSON-parsed result.
     augment_metadata: Recursively augment metadata wrapper dicts.
         Uses just [`augment_metadata_node_with_evidence`][.augment_metadata_node_with_evidence] for now.
@@ -26,8 +29,9 @@ Functions:
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import CancelledError
 import dataclasses
 from dataclasses import field
@@ -37,7 +41,7 @@ import logging
 import math
 import re
 import traceback
-from typing import Any
+from typing import Any, TypeAlias
 
 from jsonschema.validators import validator_for
 from llama_index.core.base.llms.types import ChatResponse
@@ -56,7 +60,44 @@ from kibad_llm.utils.cancellation import raise_if_cancelled
 from kibad_llm.utils.dictionary import FieldDict
 from kibad_llm.utils.log import warn_once
 
+from .aggregation_utils import Aggregator, InputType
+
 logger = logging.getLogger(__name__)
+
+
+PassOverrides: TypeAlias = Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]]
+
+
+def normalize_pass_overrides(overrides: PassOverrides) -> dict[str, Mapping[str, Any]]:
+    """Keep named passes or number unnamed passes in their configured order.
+
+    Args:
+        overrides: A sequence of settings mappings or a mapping from pass names to settings.
+            An empty settings mapping runs a pass with the shared defaults.
+
+    Returns:
+        A dictionary keyed by pass name or zero-based string index. Each pass retains
+        its original settings mapping.
+
+    Raises:
+        ValueError: If there are no passes.
+        TypeError: If the container, pass names or settings have invalid types.
+    """
+    if isinstance(overrides, Mapping):
+        passes = dict(overrides)
+    elif isinstance(overrides, Sequence) and not isinstance(overrides, (str, bytes, bytearray)):
+        passes = {str(i): settings for i, settings in enumerate(overrides)}
+    else:
+        raise TypeError("overrides must be a sequence or mapping of pass settings")
+
+    if not passes:
+        raise ValueError("overrides must contain at least one set of parameters")
+    for name, settings in passes.items():
+        if not isinstance(name, str):
+            raise TypeError(f"Pass name {name!r} must be a string")
+        if not isinstance(settings, Mapping):
+            raise TypeError(f"Settings for pass {name!r} must be a mapping")
+    return passes
 
 
 class TextOffsetValueError(ValueError):
@@ -65,8 +106,25 @@ class TextOffsetValueError(ValueError):
     pass
 
 
+class ExtractionResult(dict[str, Any]):
+    """A document prediction with structured output and extractor-specific fields.
+
+    Composite extractors add the requested `{field}_list` entries in call order.
+    The dictionary can be serialized directly to JSON.
+    """
+
+    def __init__(self, *, structured: dict[str, Any] | list[Any] | None) -> None:
+        """Store the structured output, which can be absent on errors or dry runs."""
+        super().__init__(structured=structured)
+
+    @property
+    def structured(self) -> dict[str, Any] | list[Any] | None:
+        """Return the same output as `result["structured"]`."""
+        return self["structured"]
+
+
 @dataclasses.dataclass
-class SingleExtractionResult(FieldDict):
+class SingleExtractionResult(FieldDict, ExtractionResult):
     """Stores one extraction result
 
     Attributes:
@@ -97,23 +155,83 @@ class SingleExtractionResult(FieldDict):
     backend_metadata: dict[str, Any] | None = None
 
 
-def get_backend_run_metadata(extractor: Callable[..., Any]) -> dict[str, str]:
-    """Read the run metadata of the extractor's configured LLM.
+class Extractor(ABC):
+    """Extract a prediction for one document using a configured backend and defaults.
 
-    Args:
-        extractor: A simple extractor with bound keywords or a composite extractor
-            with default keyword arguments.
-
-    Returns:
-        The backend's run metadata, or an empty dictionary if no LLM is configured.
+    Attributes:
+        llm: Backend configured for the run, or None for a dry run.
+        settings: Default keyword arguments for [`extract_from_text`][kibad_llm.extractors.base.extract_from_text].
     """
-    kwargs = (
-        extractor.keywords
-        if isinstance(extractor, partial)
-        else getattr(extractor, "default_kwargs", {})
-    )
-    llm = kwargs.get("llm")
-    return llm.run_metadata if llm is not None else {}
+
+    def __init__(self, *, llm: LLM | None = None, **settings: Any) -> None:
+        """Bind the backend and extraction settings for reuse across documents."""
+        self.llm = llm
+        self.settings = settings
+
+    @property
+    def backend_run_metadata(self) -> dict[str, str]:
+        """Return the configured backend's job metadata, or an empty mapping for a dry run."""
+        return self.llm.run_metadata if self.llm is not None else {}
+
+    @abstractmethod
+    def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
+        """Return the document prediction, applying overrides only to this call."""
+
+    def _extract_once(self, text: str, text_id: str, **overrides: Any) -> SingleExtractionResult:
+        """Apply overrides to the configured defaults for a single extraction."""
+        settings = {**self.settings, "llm": self.llm, **overrides}
+        return extract_from_text_lenient(text, text_id, **settings)
+
+
+class CompositeExtractor(Extractor):
+    """Combine results from multiple extractions of the same document.
+
+    Attributes:
+        aggregator: Function combining structured outputs.
+        return_as_list: Tuple of `SingleExtractionResult` field names to collect in extraction order.
+    """
+
+    def __init__(
+        self, aggregator: Aggregator, return_as_list: Sequence[str] | None = None, **settings: Any
+    ) -> None:
+        """Configure the extraction defaults and how to aggregate results.
+
+        Raises:
+            TypeError: If `return_as_list` is a bare string, a non-sequence or contains
+                non-string entries.
+            ValueError: If a name is not a field of `SingleExtractionResult`.
+        """
+        super().__init__(**settings)
+        self.aggregator = aggregator
+        if return_as_list is None:
+            return_as_list = ()
+        if not isinstance(return_as_list, Sequence) or isinstance(
+            return_as_list, (str, bytes, bytearray)
+        ):
+            raise TypeError("return_as_list must be a sequence of field names")
+        self.return_as_list = tuple(return_as_list)
+        valid_fields = {f.name for f in dataclasses.fields(SingleExtractionResult)}
+        for name in self.return_as_list:
+            if not isinstance(name, str):
+                raise TypeError(f"Field names in return_as_list must be strings, got {name!r}")
+            if name not in valid_fields:
+                raise ValueError(
+                    f"Unknown SingleExtractionResult field in return_as_list: {name!r}"
+                )
+
+    def _aggregate(
+        self, results: list[SingleExtractionResult], *, structured_outputs: InputType | None = None
+    ) -> ExtractionResult:
+        """Aggregate structured outputs and retain the requested fields from each call.
+
+        Chunked passes supply one structured output per pass while retaining every chunk's fields.
+        """
+        if structured_outputs is None:
+            structured_outputs = [result["structured"] for result in results]
+        output = ExtractionResult(structured=self.aggregator(structured_outputs))
+        for name in self.return_as_list:
+            output[f"{name}_list"] = [result[name] for result in results]
+        return output
 
 
 def exception2error_msg(e: BaseException) -> tuple[str, str]:
@@ -668,12 +786,12 @@ def augment_and_strip_metadata_from_structured_callback(
 def extract_from_text(
     text: str,
     text_id: str,
-    prompt_template: dict[str, Any],
+    prompt_template: Mapping[str, Any],
     schema: dict[str, Any] | None = None,
     use_guided_decoding: bool = True,
     validate_with_schema: bool = True,
     llm: LLM | None = None,
-    request_parameters: dict[str, Any] | None = None,
+    request_parameters: Mapping[str, Any] | None = None,
     return_reasoning: bool = False,
     include_evidence: bool = False,
     use_wrapped_schema_in_prompt: bool | None = None,
@@ -870,9 +988,10 @@ def extract_from_text(
         # 4) handle structured with metadata if requested
         if response_has_metadata:
             # we need to pass the start offset to correctly calculate the evidence anchor positions
-            if augment_metadata_kwargs is None:
-                augment_metadata_kwargs = {}
-            augment_metadata_kwargs["evidence_character_offset"] = character_start
+            augment_metadata_kwargs = {
+                **(augment_metadata_kwargs or {}),
+                "evidence_character_offset": character_start,
+            }
             postprocessing_callbacks.append(
                 partial(
                     augment_and_strip_metadata_from_structured_callback,

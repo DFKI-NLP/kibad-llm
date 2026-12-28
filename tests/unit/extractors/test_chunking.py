@@ -34,6 +34,8 @@ from typing import TypedDict
 
 import pytest
 
+from kibad_llm.extractors import ChunkingExtractor, MultiPassExtractorWithChunking
+from kibad_llm.extractors.aggregation_utils import aggregate_majority_vote
 from kibad_llm.extractors.chunking import (
     _document_chunk_iterator,
 )
@@ -49,6 +51,40 @@ from kibad_llm.extractors.chunking_utils.tokenizers import (
 from tests import FIXTURE_DATA_ROOT
 
 FIXTURE_DATA = FIXTURE_DATA_ROOT / "chunking"
+
+
+def test_chunking_reserves_character_offsets() -> None:
+    """Reject configured and call-time offsets that conflict with chunk boundaries."""
+    extractor = ChunkingExtractor(aggregator=aggregate_majority_vote, character_start=0)
+    with pytest.raises(TypeError, match="character_start is controlled by the chunker"):
+        extractor("Text.", "fixture")
+
+    extractor = ChunkingExtractor(aggregator=aggregate_majority_vote)
+    with pytest.raises(TypeError, match="character_end"):
+        extractor("Text.", "fixture", character_end=4)
+
+
+def test_multi_pass_reserves_configured_chunk_offsets() -> None:
+    """Even a null default must not override a chunk boundary."""
+    extractor = MultiPassExtractorWithChunking(
+        overrides=[{}],
+        aggregator=aggregate_majority_vote,
+        chunking_aggregator=aggregate_majority_vote,
+        character_end=None,
+    )
+    with pytest.raises(TypeError, match="character_end is controlled by the chunker"):
+        extractor("Text.", "fixture")
+
+
+def test_pass_cannot_override_chunk_offsets() -> None:
+    """Keep pass settings from replacing the offsets selected by the chunker."""
+    extractor = MultiPassExtractorWithChunking(
+        overrides=[{"character_start": 1}],
+        aggregator=aggregate_majority_vote,
+        chunking_aggregator=aggregate_majority_vote,
+    )
+    with pytest.raises(TypeError, match="character_start"):
+        extractor("Text.", "fixture")
 
 
 def test_full_document() -> None:

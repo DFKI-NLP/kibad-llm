@@ -1,13 +1,16 @@
 """Tests for `kibad_llm.predict`."""
 
+from collections.abc import Callable
 from concurrent.futures import CancelledError, ProcessPoolExecutor
 from contextlib import nullcontext
+from dataclasses import dataclass, field
 from functools import partial
 from hashlib import sha256
 import json
 from multiprocessing import Barrier, Event, Value
 import os
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 from datasets import Dataset
@@ -25,6 +28,18 @@ from kibad_llm.llms.base import LLM
 from kibad_llm.predict import convert_pdfs_to_markdown
 from kibad_llm.preprocessing import read_pdf_as_markdown_via_pymupdf4llm
 from tests.unit.test_preprocessing import _write_pdf_without_unicode_mapping
+
+
+@dataclass
+class _StubExtractor:
+    """Provide run metadata for test callbacks, including those used in worker processes."""
+
+    extract: Callable[[str, str], dict[str, Any]]
+    backend_run_metadata: dict[str, str] = field(default_factory=dict)
+
+    def __call__(self, text: str, text_id: str) -> dict[str, Any]:
+        """Return the document prediction supplied by the test."""
+        return self.extract(text, text_id)
 
 
 def test_convert_pdfs_to_markdown_ignores_cache_of_previous_reader(tmp_path, monkeypatch):
@@ -70,7 +85,7 @@ def test_predict_writes_text_hash(tmp_path, cfg_predict, monkeypatch, store_text
         Mock(
             side_effect=[
                 lambda _file_name, base_path: markdown,
-                lambda text, _file_name: {"structured": structured},
+                _StubExtractor(lambda text, _file_name: {"structured": structured}),
             ]
         ),
     )
@@ -102,7 +117,7 @@ def test_predict_writes_text_store(tmp_path, cfg_predict, monkeypatch, text_stor
         Mock(
             side_effect=[
                 lambda _file_name, base_path: markdown,
-                lambda text, _file_name: {"characters": len(text)},
+                _StubExtractor(lambda text, _file_name: {"characters": len(text)}),
             ]
         ),
     )
@@ -133,6 +148,18 @@ def prediction_cache(tmp_path, cfg_predict, monkeypatch):
     return datasets_config.HF_DATASETS_CACHE
 
 
+def test_predict_requires_backend_run_metadata(cfg_predict, prediction_cache, monkeypatch):
+    """Reject an extractor without run metadata before processing its first document."""
+    extract = Mock(spec_set=[], return_value={})
+    monkeypatch.setattr(
+        predict_module, "instantiate", Mock(side_effect=[lambda name, base_path: "text", extract])
+    )
+
+    with pytest.raises(AttributeError, match="backend_run_metadata"):
+        predict_module.predict(cfg_predict)
+    extract.assert_not_called()
+
+
 def test_predict_isolates_overlapping_extractions(
     tmp_path, cfg_predict, prediction_cache, monkeypatch
 ):
@@ -161,7 +188,14 @@ def test_predict_isolates_overlapping_extractions(
     monkeypatch.setattr(
         predict_module,
         "instantiate",
-        Mock(side_effect=[reader, extract_a, reader, lambda text, file_name: {"prediction": "B"}]),
+        Mock(
+            side_effect=[
+                reader,
+                _StubExtractor(extract_a),
+                reader,
+                _StubExtractor(lambda text, file_name: {"prediction": "B"}),
+            ]
+        ),
     )
     results.append(predict_module.predict(cfg_predict))
 
@@ -206,7 +240,7 @@ def test_predict_mixed_results(tmp_path, cfg_predict, prediction_cache, monkeypa
             Mock(
                 side_effect=[
                     lambda name, base_path: f"# {name}",
-                    partial(_extract_once, calls=calls),
+                    _StubExtractor(partial(_extract_once, calls=calls)),
                 ]
             ),
         )
@@ -253,7 +287,9 @@ def test_predict_skips_queued_documents_on_interrupt(
         (tmp_path / name).touch()
     calls = tmp_path / "calls"
     calls.mkdir()
-    extract = partial(_interrupt_extraction, calls=calls, barrier=Barrier(2, timeout=30))
+    extract = _StubExtractor(
+        partial(_interrupt_extraction, calls=calls, barrier=Barrier(2, timeout=30))
+    )
     monkeypatch.setattr(
         predict_module, "instantiate", Mock(side_effect=[lambda name, base_path: "text", extract])
     )
@@ -328,7 +364,9 @@ def test_predict_keeps_completed_rows_on_failure(
         return {"value": 42}
 
     monkeypatch.setattr(
-        predict_module, "instantiate", Mock(side_effect=[lambda name, base_path: "text", extract])
+        predict_module,
+        "instantiate",
+        Mock(side_effect=[lambda name, base_path: "text", _StubExtractor(extract)]),
     )
 
     with pytest.raises(RuntimeError, match="extraction failed"):
@@ -358,7 +396,7 @@ def test_predict_rejects_invalid_record(
         Mock(
             side_effect=[
                 lambda name, base_path: "text",
-                lambda text, name: prediction,
+                _StubExtractor(lambda text, name: prediction),
             ]
         ),
     )

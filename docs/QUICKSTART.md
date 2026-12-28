@@ -117,7 +117,10 @@ URL) in the build-free [evaluation dashboard](eval-dashboard-docs.md).
 Everything is wired through Hydra config groups under [configs/](/configs/) via `_target_`, so adding a new
 LLM, extractor, metric, or dataset means adding both a Python class/function and a matching YAML.
 
-- **Extractors** ([src/kibad_llm/extractors/](/src/kibad_llm/extractors/)) share the contract `(text, file_name) -> dict`. They can use a [schema](/src/kibad_llm/schema/types.py) to build the prompt and guide decoding. Use `chunking` for long documents, `union` for independent passes, `conditional_union` to share chat history across passes, or `multi_pass` to split each pass into chunks. The [`repeat` preset](/configs/extractor/repeat.yaml) shows how to use `union` for majority voting with different sampling seeds.
+- **Extractors** ([src/kibad_llm/extractors/](/src/kibad_llm/extractors/)) implement the abstract `Extractor` interface. Prediction reads `backend_run_metadata` once per run and calls `extractor(text, file_name)` for each document. Pass additional settings by keyword. Each preset returns an `ExtractionResult` with the prediction available as `result.structured` or `result["structured"]`.
+    - `SimpleExtractor` runs one extraction using a prompt and a [schema](/src/kibad_llm/schema/types.py), optionally with guided decoding.
+    - Subclasses of `CompositeExtractor` combine results across chunks or passes. Use `union` for independent passes or `conditional_union` to share chat history. The [`repeat` preset](/configs/extractor/repeat.yaml) shows how to use `union` for majority voting with different sampling seeds.
+    - Use `chunking` for long documents or `multi_pass` to process the chunks in several passes. Both presets set `character_start` and `character_end` themselves.
 - **LLM backends** ([src/kibad_llm/llms/](/src/kibad_llm/llms/)) share one interface across the backends described above (`openai.py`, `openai_like_vllm.py`, `vllm_in_process.py`, `codex.py`).
 - **Evaluation** ([src/kibad_llm/evaluate.py](/src/kibad_llm/evaluate.py)) pairs a `dataset` (predictions +
     references, matched on file name / record id, see [src/kibad_llm/dataset/](/src/kibad_llm/dataset/)) with a

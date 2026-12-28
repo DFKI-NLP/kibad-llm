@@ -4,16 +4,92 @@ from types import SimpleNamespace
 from typing import Any
 
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse, MessageRole
+from omegaconf import OmegaConf
 import pytest
 
+from kibad_llm.extractors import ChunkingExtractor
+from kibad_llm.extractors.aggregation_utils import aggregate_majority_vote
 from kibad_llm.extractors.base import (
     _find_anchor_match_spans,
     check_utf8_encodable,
     extract_from_text,
+    normalize_pass_overrides,
     strip_metadata,
 )
 from kibad_llm.llms.base import LLM
 from kibad_llm.llms.request import PreparedRequest, SimpleChatMessage
+
+
+@pytest.mark.parametrize(
+    ("overrides", "names"),
+    [
+        ([{}, {}, {}], ["0", "1", "2"]),
+        ({"second": {"seed": 2}, "first": {"seed": 1}}, ["second", "first"]),
+    ],
+)
+def test_normalize_pass_overrides_preserves_order(overrides, names) -> None:
+    """Keep pass order and settings for both native and OmegaConf containers."""
+    settings = list(overrides.values()) if isinstance(overrides, dict) else overrides
+    for passes in (overrides, OmegaConf.create(overrides)):
+        normalized = normalize_pass_overrides(passes)
+        assert list(normalized) == names
+        assert list(normalized.values()) == settings
+
+
+@pytest.mark.parametrize("overrides", [[], {}])
+def test_normalize_pass_overrides_requires_a_pass(overrides) -> None:
+    """An empty pass is valid, but an empty collection has no passes to run."""
+    with pytest.raises(ValueError, match="at least one"):
+        normalize_pass_overrides(overrides)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ([{}, None], "pass '1' must be a mapping"),
+        ({"first": {}, "second": None}, "pass 'second' must be a mapping"),
+        ({"first": {}, 2: {}}, "Pass name 2 must be a string"),
+    ],
+)
+def test_normalize_pass_overrides_rejects_invalid_pass(overrides, message) -> None:
+    """Identify a malformed pass before the first pass runs."""
+    with pytest.raises(TypeError, match=message):
+        normalize_pass_overrides(overrides)
+
+
+@pytest.mark.parametrize("fields", [None, [], ("errors",), ["errors", "backend_metadata"]])
+def test_return_as_list_is_normalized(fields) -> None:
+    """Keep the requested fields in order, with no fields by default."""
+    extractor = ChunkingExtractor(aggregator=aggregate_majority_vote, return_as_list=fields)
+    assert extractor.return_as_list == tuple(fields or ())
+
+
+def test_return_as_list_keeps_configured_fields() -> None:
+    """Snapshot Hydra's field names and preserve missing values in the output lists."""
+    fields = OmegaConf.create(["errors", "backend_metadata"])
+    extractor = ChunkingExtractor(
+        aggregator=aggregate_majority_vote,
+        return_as_list=fields,
+        prompt_template={"user_message": "{document}"},
+        use_guided_decoding=False,
+    )
+    fields.clear()
+    result = extractor("An oak.", "fixture")
+    assert result["errors_list"] == [[]]
+    assert result["backend_metadata_list"] == [None]
+
+
+@pytest.mark.parametrize("fields", ["errors", "", ["errors", 1]])
+def test_return_as_list_requires_a_sequence_of_names(fields) -> None:
+    """Reject a bare string or non-string field before extraction."""
+    with pytest.raises(TypeError, match="return_as_list"):
+        ChunkingExtractor(aggregator=aggregate_majority_vote, return_as_list=fields)
+
+
+def test_return_as_list_rejects_unknown_fields() -> None:
+    """Report a typo during construction instead of collecting null values."""
+    with pytest.raises(ValueError, match="return_as_list.*'error'"):
+        ChunkingExtractor(aggregator=aggregate_majority_vote, return_as_list=["errors", "error"])
 
 
 def test_strip_metadata_unwraps_nested_wrappers_in_objects_and_lists() -> None:

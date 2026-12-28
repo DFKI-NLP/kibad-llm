@@ -12,7 +12,9 @@ from llama_index.llms.openai_like import OpenAILike
 from omegaconf import DictConfig
 import pytest
 
+from kibad_llm import extractors
 from kibad_llm.config import PROJ_ROOT
+from kibad_llm.extractors.base import ExtractionResult, Extractor
 from kibad_llm.llms.base import LLM
 from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 
@@ -71,7 +73,10 @@ def test_extractor(tmp_path, cfg_predict_extractor, extractor_name):
     text = markdown_data["text"]
 
     extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all")
+    assert type(extractor).__name__ in extractors.__all__
     result = extractor(text_id=file_name, text=text)
+    assert isinstance(result, ExtractionResult)
+    assert result.structured is result["structured"]
 
     expected_result_path = (
         PROJ_ROOT / "tests" / "fixtures" / "extractor" / f"{extractor_name}.{file_name}.json"
@@ -98,6 +103,59 @@ def test_extractor(tmp_path, cfg_predict_extractor, extractor_name):
 
     # just check keys since the actual values are not deterministic
     assert set(result["structured"]) == set(expected_result["structured"])
+
+
+def test_extractor_rejects_positional_offsets(cfg_predict_extractor) -> None:
+    """Only the document and its ID can be passed positionally."""
+    extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all", llm=None)
+    with pytest.raises(TypeError, match="positional argument"):
+        extractor("An oak.", "fixture", 3)
+
+
+@pytest.mark.parametrize("override", ["extractor/llm=dry-run", "extractor.llm=null"])
+def test_dry_run_extractor(override: str) -> None:
+    """Render the prompt without a backend, per-call usage or run metadata."""
+    cfg = cfg_global(overrides=[override])
+    extractor = instantiate(cfg.extractor, _convert_="all")
+    assert isinstance(extractor, extractors.SimpleExtractor)
+    assert extractor.backend_run_metadata == {}
+    result = extractor("Oak stands.", "fixture", return_messages_formatted=True)
+    assert result.errors == []
+    assert result.messages_formatted is not None
+    assert "Oak stands." in result.messages_formatted["user"]
+    assert result.backend_metadata is None
+
+
+def test_conditional_extractor_reuses_the_prompt_across_documents() -> None:
+    """Only later passes of the same document omit the system message."""
+    cfg = cfg_global(
+        overrides=[
+            "extractor=conditional_union",
+            "extractor/llm=dry-run",
+            "+extractor/schema@extractor.overrides.first.schema=faktencheck_simple",
+            "+extractor/schema@extractor.overrides.second.schema=faktencheck_compounds_simple",
+            "extractor.return_as_list=[messages_formatted,errors]",
+        ]
+    )
+    extractor = instantiate(cfg.extractor, _convert_="all")
+    for text in ("First document.", "Second document."):
+        result = extractor(text, "fixture")
+        assert result["errors_list"] == [[], []]
+        first, second = result["messages_formatted_list"]
+        assert text in first["system"]
+        assert "system" not in second
+
+
+@pytest.mark.parametrize("preset", ["repeat", "union", "conditional_union", "multi_pass"])
+def test_list_passes_with_default_hydra_conversion(preset: str) -> None:
+    """Run all three passes when Hydra supplies an OmegaConf ListConfig."""
+    overrides = [f"extractor={preset}"]
+    if preset != "repeat":
+        overrides.extend(["+extractor/schema=default", "extractor.overrides=[{},{},{}]"])
+    cfg = cfg_global(overrides=overrides)
+    extractor = instantiate(cfg.extractor)
+    result = extractor("An oak.", "fixture", llm=None)
+    assert result["errors_list"] == [[], [], []]
 
 
 def test_repeat_votes_across_sampling_seeds(monkeypatch) -> None:
@@ -159,32 +217,62 @@ def test_default_prompt_accepts_json_schema_override(override: str) -> None:
     assert document in messages["user"]
 
 
+class _UsageLLM(LLM):
+    """Return different usage for each call to detect dropped or combined records."""
+
+    def __init__(self) -> None:
+        """Collect expected metadata in the order of backend calls."""
+        self.metadata: list[dict[str, Any]] = []
+
+    @property
+    def run_metadata(self) -> dict[str, str]:
+        """Identify the backend independently of per-call usage."""
+        return {"backend_version": "test"}
+
+    def call_llm_chat_with_guided_decoding(self, messages, **kwargs) -> ChatResponse:
+        """Return valid empty content and monotonically increasing usage counts."""
+        count = len(self.metadata) + 1
+        usage = {"prompt_tokens": count, "completion_tokens": 1, "total_tokens": count + 1}
+        self.metadata.append({"usage": usage})
+        return ChatResponse(message=ChatMessage(content="{}"), raw=SimpleNamespace(usage=usage))
+
+
+def test_dry_run_for_one_pass() -> None:
+    """Skip the backend for the first pass and record usage for the second."""
+    cfg = cfg_global(
+        overrides=[
+            "extractor=multi_pass",
+            "+extractor/schema@extractor.overrides.first.schema=faktencheck_simple",
+            "+extractor/schema@extractor.overrides.second.schema=faktencheck_compounds_simple",
+            "+extractor/llm@extractor.overrides.first.llm=dry-run",
+        ]
+    )
+    backend = _UsageLLM()
+    extractor = instantiate(cfg.extractor, _convert_="all", llm=backend)
+    result = extractor(
+        "Oak stands.",
+        "fixture",
+        include_evidence=False,
+        validate_with_schema=False,
+        return_reasoning=False,
+    )
+    assert result["errors_list"] == [[], []]
+    assert len(backend.metadata) == 1
+    assert result["backend_metadata_list"] == [None, backend.metadata[0]]
+
+
 def test_extractor_preserves_backend_metadata_in_jsonl(
     tmp_path, cfg_predict_extractor, extractor_name
 ) -> None:
     """Keep each call's usage through the configured workflow and prediction serialization."""
-
-    class TestLLM(LLM):
-        """Return different usage for each call to detect dropped or combined records."""
-
-        def __init__(self) -> None:
-            """Collect expected metadata in the order of backend calls."""
-            self.metadata: list[dict[str, Any]] = []
-
-        def call_llm_chat_with_guided_decoding(self, messages, **kwargs) -> ChatResponse:
-            """Return valid empty content and monotonically increasing usage counts."""
-            count = len(self.metadata) + 1
-            usage = {"prompt_tokens": count, "completion_tokens": 1, "total_tokens": count + 1}
-            self.metadata.append({"usage": usage})
-            return ChatResponse(
-                message=ChatMessage(content="{}"), raw=SimpleNamespace(usage=usage)
-            )
-
     if "max_char_buffer" in cfg_predict_extractor.extractor:
         cfg_predict_extractor.extractor.max_char_buffer = 16
     HydraConfig().set_config(cfg_predict_extractor)
-    extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all")
-    backend = TestLLM()
+    configured = _UsageLLM()
+    extractor = instantiate(cfg_predict_extractor.extractor, _convert_="all", llm=configured)
+    assert isinstance(extractor, Extractor)
+    assert extractor.backend_run_metadata == {"backend_version": "test"}
+    backend = _UsageLLM()
     result = extractor(
         text_id="test",
         text="First sentence. Second sentence.",
@@ -199,6 +287,8 @@ def test_extractor_preserves_backend_metadata_in_jsonl(
     output_file = tmp_path / "predictions.jsonl"
     Dataset.from_list([dict(result)]).to_json(output_file)
     saved_result = json.loads(output_file.read_text())
+    assert "backend_version" not in saved_result
+    assert not configured.metadata
     assert backend.metadata
     if extractor_name == "simple":
         assert saved_result["backend_metadata"] == backend.metadata[0]
@@ -287,7 +377,14 @@ def test_extractor_preserves_confidence_in_jsonl(
     cfg = cfg_global(out_dir=tmp_path, overrides=overrides)
     extractor = instantiate(cfg.extractor, _convert_="all")
     backend = TestLLM()
-    result = extractor(text_id="test", text=f"{sentence} {sentence}", llm=backend)
+    augmentation = {"evidence_snippet_margin": 1}
+    result = extractor(
+        text_id="test",
+        text=f"{sentence} {sentence}",
+        llm=backend,
+        augment_metadata_kwargs=augmentation,
+    )
+    assert augmentation == {"evidence_snippet_margin": 1}
 
     output_file = tmp_path / "predictions.jsonl"
     Dataset.from_list([dict(result)]).to_json(output_file)
@@ -305,3 +402,4 @@ def test_extractor_preserves_confidence_in_jsonl(
         ]
         assert [entry["confidence"] for entry in entries] == [1, 5]
         assert [entry["evidence_anchor"] for entry in entries] == [sentence, sentence]
+        assert [entry["first_evidence_start"] for entry in entries] == [0, len(sentence) + 1]
