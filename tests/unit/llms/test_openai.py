@@ -2,12 +2,16 @@ import copy
 import json
 from unittest.mock import Mock
 
+from hydra.utils import instantiate
+from llama_index.core.base.llms.types import MessageRole
+from openai.resources.responses import Responses
 from pydantic import BaseModel
 import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.llms.openai import OpenAI, make_openai_strict_json_schema
-from tests.conftest import WRITE_FIXTURE_DATA
+from kibad_llm.llms.request import SimpleChatMessage
+from tests.conftest import WRITE_FIXTURE_DATA, cfg_global
 from tests.unit.schema import (
     ALL_MODELS,
     camel_case_to_snake_case,
@@ -35,6 +39,25 @@ def test_init_forwards_keyword_arguments(monkeypatch) -> None:
 
     client.assert_called_once_with(**options)
     assert backend.model is client.return_value
+
+
+def test_gpt_6_1_sol_request(monkeypatch) -> None:
+    """Check the parameters that reach the Responses API after LlamaIndex applies defaults."""
+    cfg = cfg_global(overrides=["extractor/llm=gpt_6_1_sol"])
+    backend = instantiate(cfg.extractor.llm, _convert_="all", api_key="test")
+    create = Mock(return_value=Mock(output=[]))
+    monkeypatch.setattr(Responses, "create", create)
+
+    backend.call_llm_chat_with_guided_decoding(
+        [SimpleChatMessage(role=MessageRole.USER, content="Oak stands.")]
+    )
+
+    create.assert_called_once()
+    request = create.call_args.kwargs
+    assert request["model"] == "gpt-6.1-sol"
+    assert request["reasoning"] == {"effort": "high", "summary": "detailed"}
+    assert request.get("temperature") is None
+    assert request.get("top_p") is None
 
 
 @pytest.mark.parametrize("model_cls", list(ALL_MODELS))
