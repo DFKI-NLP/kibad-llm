@@ -228,8 +228,11 @@ def process_json_lines_file(
     )
 
     # then, normalize all unique values (show progress bar since this may take some time)
-    results = {value: normalizer(value) for value in tqdm(sorted(all_unique_values))}
-    logger.info(f"Normalized values found: {sum(r.is_normalized for r in results.values())}")
+    normalization_by_input = {
+        value: normalizer(value) for value in tqdm(sorted(all_unique_values))
+    }
+    num_unique_normalized = sum(result.is_normalized for result in normalization_by_input.values())
+    logger.info(f"Normalized values found: {num_unique_normalized}")
 
     # finally, process the file again and write normalized values
     num_processed, num_normalized, num_lines = 0, 0, 0
@@ -242,7 +245,7 @@ def process_json_lines_file(
                     parent_keys or [],
                     read_key,
                     write_key,
-                    results.__getitem__,
+                    normalization_by_input.__getitem__,
                 )
                 num_processed += new_processed
                 num_normalized += new_normalized

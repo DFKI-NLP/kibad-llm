@@ -118,7 +118,7 @@ def test_process_json_lines_file_writes_normalized_json_line_and_statistics(
     input_path = tmp_path / "input.jsonl"
     output_path = tmp_path / "output.jsonl"
     input_path.write_text('{"species": "Dörjes"}\n{"species": "Unknown"}\n', encoding="utf-8")
-    results = {
+    normalization_by_input = {
         "Dörjes": NormalizationResult(value={"normalized": "Dörjes"}, is_normalized=True),
         "Unknown": NormalizationResult(value=None, is_normalized=False),
     }
@@ -128,7 +128,7 @@ def test_process_json_lines_file_writes_normalized_json_line_and_statistics(
         output_path=output_path,
         read_key="species",
         write_key="normalized_species",
-        normalizer=results.__getitem__,
+        normalizer=normalization_by_input.__getitem__,
     )
 
     assert output_path.read_text(encoding="utf-8") == (
@@ -145,7 +145,7 @@ def test_process_json_lines_file_counts_by_status_when_values_are_identical(
     source = tmp_path / "input.jsonl"
     output = tmp_path / "output.jsonl"
     source.write_text('{"names": ["match", "fallback", "missing", "match"]}\n')
-    results = {
+    normalization_by_input = {
         "match": NormalizationResult(value={}, is_normalized=True),
         "fallback": NormalizationResult(value={}, is_normalized=False),
         "missing": NormalizationResult(value=None, is_normalized=False),
@@ -157,7 +157,7 @@ def test_process_json_lines_file_counts_by_status_when_values_are_identical(
         output_path=output,
         read_key="names",
         write_key="normalized",
-        normalizer=results.__getitem__,
+        normalizer=normalization_by_input.__getitem__,
     )
 
     assert json.loads(output.read_text())["normalized"] == [{}, {}, None, {}]
