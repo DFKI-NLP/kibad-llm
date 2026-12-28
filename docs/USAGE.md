@@ -158,8 +158,6 @@ uv run -m kibad_llm.data_integration.synch_nextcloud_with_cluster
 
 Choose a backend through the extractor configuration under [configs/extractor/llm](/configs/extractor/llm). For vLLM, follow the instructions [here for a quickstart](/models/README.md#quickstart), [here for an all-in-one script](/models/README.md#all-in-one-run-script) or [here for general instructions on uv and the cluster](/models/README.md#the-two-ways-to-use-uv-on-pegasus). OpenAI-hosted models use `OPENAI_API_KEY`; the [Codex backend](#codex-extraction-backend) uses a separately installed CLI.
 
-Use [`extractor/llm=gpt_6_1_sol`](/configs/extractor/llm/gpt_6_1_sol.yaml) to call GPT-6.1 Sol directly through the OpenAI Responses API. The preset requests high reasoning effort and detailed summaries. The backend omits the prediction seed because the Responses API does not support it.
-
 ### Inference
 
 The information extraction pipeline can be run with:
