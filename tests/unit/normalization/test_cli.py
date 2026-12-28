@@ -11,6 +11,8 @@ from kibad_llm.normalization.cli import (
     main,
     process_json_lines_file,
 )
+from kibad_llm.normalization.gbif import GBIF_SPECIES_MATCH_URL
+from kibad_llm.normalization.types import NormalizationResult
 
 
 @pytest.mark.parametrize(
@@ -30,24 +32,31 @@ def test_normalize_values_returns_normalized_values_and_statistics(
     value: str | list[str],
     expected: tuple[dict[str, str] | list[dict[str, str] | None], int, int],
 ) -> None:
-    def normalize(name: str) -> dict[str, str] | None:
-        return None if name == "Pinus sylvestris L." else {"normalized": name}
+    """Unwrap single values and lists while collecting statistics."""
+
+    def normalize(name: str) -> NormalizationResult:
+        """Return a successful match for every name except pine."""
+        if name == "Pinus sylvestris L.":
+            return NormalizationResult(value=None, is_normalized=False)
+        return NormalizationResult(value={"normalized": name}, is_normalized=True)
 
     assert _normalize_values(value, normalizer=normalize) == expected
 
 
 def test_process_json_object_rejects_non_string_list_entries() -> None:
+    """Reject mixed input lists before normalization."""
     with pytest.raises(TypeError, match="Values lists must contain only strings"):
         _process_json_object(
             {"species": ["Abies alba Mill.", {"species": "Pinus sylvestris L."}]},
             [],
             "species",
             "normalized_species",
-            normalizer=lambda _: {},
+            normalizer=lambda _: NormalizationResult(value={}, is_normalized=True),
         )
 
 
 def test_process_json_object_normalizes_values_in_nested_dicts_and_lists() -> None:
+    """Preserve nested input order and count successful normalizations."""
     json_object = {
         "groups": [
             {
@@ -61,9 +70,11 @@ def test_process_json_object_normalizes_values_in_nested_dicts_and_lists() -> No
         ]
     }
     normalize = Mock(
-        side_effect=lambda value, **_: (
-            None if value == "Pinus sylvestris L." else {"normalized": value}
-        )
+        side_effect=[
+            NormalizationResult(value={"normalized": "Abies alba Mill."}, is_normalized=True),
+            NormalizationResult(value=None, is_normalized=False),
+            NormalizationResult(value={"normalized": "Fagus sylvatica L."}, is_normalized=True),
+        ]
     )
 
     assert _process_json_object(
@@ -103,23 +114,51 @@ def test_process_json_lines_file_writes_normalized_json_line_and_statistics(
     caplog,
     tmp_path,
 ) -> None:
+    """Accept custom normalizers that return a dictionary or None."""
     input_path = tmp_path / "input.jsonl"
     output_path = tmp_path / "output.jsonl"
-    input_path.write_text('{"species": "Dörjes"}\n', encoding="utf-8")
+    input_path.write_text('{"species": "Dörjes"}\n{"species": "Unknown"}\n', encoding="utf-8")
     caplog.set_level(logging.INFO, logger="kibad_llm.normalization.cli")
     process_json_lines_file(
         input_path=input_path,
         output_path=output_path,
         read_key="species",
         write_key="normalized_species",
-        normalizer=lambda value: {"normalized": value},
+        normalizer=lambda value: None if value == "Unknown" else {"normalized": value},
     )
 
-    assert (
-        output_path.read_text(encoding="utf-8")
-        == '{"species": "Dörjes", "normalized_species": {"normalized": "Dörjes"}}\n'
+    assert output_path.read_text(encoding="utf-8") == (
+        '{"species": "Dörjes", "normalized_species": {"normalized": "Dörjes"}}\n'
+        '{"species": "Unknown", "normalized_species": null}\n'
     )
-    assert "Processed 1 lines, normalized 1 values out of 1 processed." in caplog.messages
+    assert "Processed 2 lines, normalized 1 values out of 2 processed." in caplog.messages
+
+
+def test_process_json_lines_file_counts_by_status_when_values_are_identical(
+    caplog, tmp_path
+) -> None:
+    """Write only the values and count successful inputs and occurrences by status."""
+    source = tmp_path / "input.jsonl"
+    output = tmp_path / "output.jsonl"
+    source.write_text('{"names": ["match", "fallback", "missing", "match"]}\n')
+    results = {
+        "match": NormalizationResult(value={}, is_normalized=True),
+        "fallback": NormalizationResult(value={}, is_normalized=False),
+        "missing": NormalizationResult(value=None, is_normalized=False),
+    }
+    caplog.set_level(logging.INFO, logger="kibad_llm.normalization.cli")
+
+    process_json_lines_file(
+        input_path=source,
+        output_path=output,
+        read_key="names",
+        write_key="normalized",
+        normalizer=results.__getitem__,
+    )
+
+    assert json.loads(output.read_text())["normalized"] == [{}, {}, None, {}]
+    assert "Normalized values found: 1" in caplog.messages
+    assert "Processed 1 lines, normalized 2 values out of 4 processed." in caplog.messages
 
 
 def test_process_json_lines_file_writes_default_jsonl_beside_input(tmp_path) -> None:
@@ -162,10 +201,16 @@ def test_process_json_lines_file_replaces_input_and_writes_backup(tmp_path) -> N
 
 
 def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path) -> None:
+    """The GBIF CLI returns the complete match and its normalization status by default."""
     process = Mock()
-    normalize = Mock(return_value={"usage": {"canonicalName": "Abies alba"}})
+    response = Mock()
+    response.json.return_value = {
+        "usage": {"canonicalName": "Abies alba"},
+        "diagnostics": {"matchType": "EXACT"},
+    }
+    get = Mock(return_value=response)
     monkeypatch.setattr("kibad_llm.normalization.cli.process_json_lines_file", process)
-    monkeypatch.setattr("kibad_llm.normalization.gbif.normalize_spezies", normalize)
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", get)
     monkeypatch.setattr(
         sys,
         "argv",
@@ -193,20 +238,26 @@ def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path
         "encoding": "utf-8",
         "replace_input": False,
     }
-    assert normalizer("Abies alba Mill.") == {"usage": {"canonicalName": "Abies alba"}}
-    normalize.assert_called_once_with(
-        "Abies alba Mill.",
-        min_confidence=None,
-        query_param="scientificName",
-        response_fields=None,
-        fill_missing_accepted_usage=False,
-        add_comparison_key=False,
+    assert normalizer("Abies alba Mill.") == NormalizationResult(
+        value={
+            "usage": {"canonicalName": "Abies alba"},
+            "diagnostics": {"matchType": "EXACT"},
+            "classification": {},
+        },
+        is_normalized=True,
+    )
+    get.assert_called_once_with(
+        GBIF_SPECIES_MATCH_URL,
+        params={"scientificName": "Abies alba Mill."},
+        timeout=10,
     )
 
 
-@pytest.mark.parametrize("include_key", [True, False])
+@pytest.mark.parametrize(
+    "fields", [["acceptedUsage.key", "comparisonKey"], ["acceptedUsage.key"], ["usage.authorship"]]
+)
 def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
-    monkeypatch, tmp_path, caplog, include_key
+    monkeypatch, tmp_path, caplog, fields
 ) -> None:
     """Keep fallback values in JSON but count only GBIF identifiers, including for lists."""
     source = tmp_path / "input.jsonl"
@@ -229,9 +280,6 @@ def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
 
     get = Mock(side_effect=match_name)
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", get)
-    fields = ["acceptedUsage.key"]
-    if include_key:
-        fields.append("comparisonKey")
     monkeypatch.setattr(
         sys,
         "argv",
@@ -255,10 +303,10 @@ def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
     main()
 
     rows = (tmp_path / "input_name_normalized.jsonl").read_text().splitlines()
-    exact: dict = {"acceptedUsage": {"key": "216"}}
+    exact: dict = {"acceptedUsage": {"key": "216"}} if "acceptedUsage.key" in fields else {}
     higher = exact.copy()
     unknown: dict = {}
-    if include_key:
+    if "comparisonKey" in fields:
         exact["comparisonKey"] = "gbif:216"
         higher["comparisonKey"] = "name:Plecoptera"
         unknown["comparisonKey"] = "name:Unknown"

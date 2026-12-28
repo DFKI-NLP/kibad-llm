@@ -8,9 +8,11 @@ from kibad_llm.normalization.gbif import (
     GBIF_SPECIES_MATCH_URL,
     NestedDict,
     _filter_nested_dict,
+    _normalize_match_result,
     normalize_spezies,
     normalize_spezies_batch,
 )
+from kibad_llm.normalization.types import NormalizationResult
 
 
 def test_normalize_spezies_requests_and_filters_default_canonical_name(monkeypatch) -> None:
@@ -114,6 +116,34 @@ def test_normalize_spezies_returns_none_when_gbif_finds_no_match(monkeypatch) ->
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
 
     assert normalize_spezies("not-a-real-species-xyzzy") is None
+
+
+@pytest.mark.parametrize(
+    ("match_type", "add_comparison_key", "expected"),
+    [
+        ("HIGHERRANK", False, NormalizationResult(value={}, is_normalized=True)),
+        ("HIGHERRANK", True, NormalizationResult(value={}, is_normalized=False)),
+        ("NONE", False, NormalizationResult(value=None, is_normalized=False)),
+        ("NONE", True, NormalizationResult(value={}, is_normalized=False)),
+    ],
+)
+def test_match_status_is_independent_of_selected_fields(
+    match_type, add_comparison_key, expected
+) -> None:
+    """A higher-rank match counts by default but falls back when comparing names."""
+    response = {"diagnostics": {"matchType": match_type}}
+    if match_type == "HIGHERRANK":
+        response["usage"] = {"key": "216", "status": "ACCEPTED"}
+
+    result = _normalize_match_result(
+        "Plecoptera",
+        response,
+        min_confidence=None,
+        response_fields=[],
+        fill_missing_accepted_usage=False,
+        add_comparison_key=add_comparison_key,
+    )
+    assert result == expected
 
 
 @pytest.mark.parametrize("status", ["ACCEPTED", "PROVISIONALLY_ACCEPTED", None])

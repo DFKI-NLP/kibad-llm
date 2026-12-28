@@ -18,13 +18,11 @@ from tqdm import tqdm
 
 from .gbif import CLI_DESCRIPTION_TEXT as GBIF_DESCRIPTION_TEXT
 from .gbif import CLI_HELP_TEXT as GBIF_HELP_TEXT
-from .gbif import NameFallback
 from .gbif import add_arguments as add_gbif_arguments
 from .gbif import create_normalizer as create_gbif_normalizer
+from .types import NormalizationResult, Normalizer
 
 logger = logging.getLogger(__name__)
-
-Normalizer = Callable[[str], dict[str, Any] | None]
 
 
 @dataclass(frozen=True)
@@ -50,11 +48,6 @@ NORMALIZATION_METHODS: dict[str, NormalizationMethod] = {
         GBIF_DESCRIPTION_TEXT,
     ),
 }
-
-
-def _is_normalized(value: dict[str, Any] | None) -> bool:
-    """Count successful normalizations separately from input-based fallbacks."""
-    return value is not None and not isinstance(value, NameFallback)
 
 
 @overload
@@ -90,15 +83,15 @@ def _normalize_values(
     if isinstance(value, list):
         if not all(isinstance(item, str) for item in value):
             raise TypeError("Values lists must contain only strings")
-        normalized_values = [normalizer(item) for item in value]
+        results = [normalizer(item) for item in value]
         return (
-            normalized_values,
+            [result.value for result in results],
             len(value),
-            sum(map(_is_normalized, normalized_values)),
+            sum(result.is_normalized for result in results),
         )
 
-    normalized_value = normalizer(value)
-    return normalized_value, 1, int(_is_normalized(normalized_value))
+    result = normalizer(value)
+    return result.value, 1, int(result.is_normalized)
 
 
 def _process_json_object(
@@ -210,7 +203,7 @@ def process_json_lines_file(
     output_path: Path,
     read_key: str,
     write_key: str,
-    normalizer: Normalizer,
+    normalizer: Callable[[str], NormalizationResult | dict[str, Any] | None],
     parent_keys: list[str] | None = None,
     encoding: str = "utf-8",
     replace_input: bool = False,
@@ -222,7 +215,9 @@ def process_json_lines_file(
         output_path: Path to the normalized JSON Lines file.
         read_key: Key to extract the value or list of values from each JSON object.
         write_key: Key to write the normalized value or list of normalized values to.
-        normalizer: Function used to normalize one value.
+        normalizer: Function returning a `NormalizationResult` for one input. Only its
+            `value` is written to JSON. Callbacks that return a dictionary or `None`
+            are also supported. Every dictionary, including `{}`, counts as a success.
         parent_keys: Parent keys to navigate before reading a value. Each level may contain a
             nested dictionary or a list of nested dictionaries.
         encoding: Encoding to use for reading and writing JSON Lines files.
@@ -260,8 +255,13 @@ def process_json_lines_file(
     )
 
     # then, normalize all unique values (show progress bar since this may take some time)
-    value2normalized = {value: normalizer(value) for value in tqdm(sorted(all_unique_values))}
-    logger.info(f"Normalized values found: {sum(map(_is_normalized, value2normalized.values()))}")
+    results: dict[str, NormalizationResult] = {}
+    for value in tqdm(sorted(all_unique_values)):
+        result = normalizer(value)
+        if not isinstance(result, NormalizationResult):
+            result = NormalizationResult(value=result, is_normalized=result is not None)
+        results[value] = result
+    logger.info(f"Normalized values found: {sum(r.is_normalized for r in results.values())}")
 
     # finally, process the file again and write normalized values
     num_processed, num_normalized, num_lines = 0, 0, 0
@@ -274,7 +274,7 @@ def process_json_lines_file(
                     parent_keys or [],
                     read_key,
                     write_key,
-                    lambda value: value2normalized.get(value),
+                    results.__getitem__,
                 )
                 num_processed += new_processed
                 num_normalized += new_normalized

@@ -3,19 +3,18 @@
 Functions:
     normalize_spezies: Match a scientific name against GBIF.
     normalize_spezies_batch: Resolve multiple scientific names in one GBIF request.
-
-Classes:
-    NameFallback: A result that compares by the original input name.
+    create_normalizer: Create a normalizer that reports coverage to the CLI.
 """
 
 import argparse
-from collections.abc import Callable
 from copy import copy
 from functools import partial
 import logging
 from typing import Any, TypeAlias, TypeGuard
 
 import requests
+
+from .types import NormalizationResult, Normalizer
 
 GBIF_SPECIES_MATCH_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SPECIES_BATCH_MATCH_URL = "https://api.gbif.org/v2/species/match"
@@ -54,6 +53,26 @@ def normalize_spezies(
         requests.RequestException: If the GBIF Species Match API request fails.
         requests.HTTPError: If the GBIF Species Match API returns a non-200 status code.
     """
+    return _normalize_spezies_with_status(
+        name,
+        min_confidence=min_confidence,
+        query_param=query_param,
+        response_fields=response_fields,
+        fill_missing_accepted_usage=fill_missing_accepted_usage,
+        add_comparison_key=add_comparison_key,
+    ).value
+
+
+def _normalize_spezies_with_status(
+    name: str,
+    *,
+    min_confidence: int | None,
+    query_param: str,
+    response_fields: list[str] | None,
+    fill_missing_accepted_usage: bool,
+    add_comparison_key: bool,
+) -> NormalizationResult:
+    """Request a single GBIF match and keep its status for coverage counts."""
     _validate_min_confidence(min_confidence)
 
     response = requests.get(
@@ -129,7 +148,7 @@ def normalize_spezies_batch(
             response_fields,
             fill_missing_accepted_usage=fill_missing_accepted_usage,
             add_comparison_key=add_comparison_key,
-        )
+        ).value
         for name, result in zip(names, results, strict=True)
     ]
 
@@ -212,10 +231,6 @@ def _filter_nested_dict(
     return filtered_dict
 
 
-class NameFallback(dict[str, Any]):
-    """Mark input-based results for CLI counts even when field selection hides the key."""
-
-
 def _accepted_usage(response: dict[str, Any]) -> dict[str, Any] | None:
     """Prefer GBIF's accepted record and never promote a synonym to its own accepted name."""
     accepted = response.get("acceptedUsage")
@@ -237,7 +252,7 @@ def _normalize_match_result(
     *,
     fill_missing_accepted_usage: bool,
     add_comparison_key: bool,
-) -> NestedDict | None:
+) -> NormalizationResult:
     """Prepare a GBIF match and optional comparison fields before selecting output fields.
 
     Args:
@@ -250,7 +265,8 @@ def _normalize_match_result(
         add_comparison_key: Include an accepted taxon identifier or the original input.
 
     Returns:
-        The requested fields or `None` if neither a match nor a fallback is available.
+        The requested fields and the normalization status determined before field selection.
+        Input-based fallbacks and missing values do not count as successful normalizations.
 
     Raises:
         ValueError: If the response is invalid or lacks a confidence required for filtering.
@@ -259,7 +275,7 @@ def _normalize_match_result(
         raise ValueError("GBIF returned an invalid match response")
 
     if add_comparison_key and not name.strip():
-        return None
+        return NormalizationResult(value=None, is_normalized=False)
 
     match_type = response["diagnostics"].get("matchType")
     matched = match_type != "NONE"
@@ -270,7 +286,7 @@ def _normalize_match_result(
         matched = confidence >= min_confidence
 
     if not matched and not add_comparison_key:
-        return None
+        return NormalizationResult(value=None, is_normalized=False)
 
     result = copy(response) if matched else {}
     if matched:
@@ -284,17 +300,17 @@ def _normalize_match_result(
     if fill_missing_accepted_usage and accepted and not result.get("acceptedUsage"):
         result["acceptedUsage"] = accepted.copy()
 
-    fallback = False
+    is_normalized = matched
     if add_comparison_key:
         key = accepted.get("key") if accepted else None
-        fallback = match_type not in ("EXACT", "VARIANT") or not (
-            isinstance(key, str) and key.strip()
+        is_normalized = (
+            match_type in ("EXACT", "VARIANT") and isinstance(key, str) and bool(key.strip())
         )
-        result["comparisonKey"] = f"name:{name}" if fallback else f"gbif:{key}"
+        result["comparisonKey"] = f"gbif:{key}" if is_normalized else f"name:{name}"
 
     if response_fields is not None:
         result = _filter_nested_dict(result, response_fields)
-    return NameFallback(result) if fallback else result
+    return NormalizationResult(value=result, is_normalized=is_normalized)
 
 
 CLI_HELP_TEXT = "Normalize species names with the GBIF Species Match API."
@@ -338,8 +354,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def create_normalizer(arguments: argparse.Namespace) -> Callable[[str], dict[str, Any] | None]:
-    """Create a GBIF normalizer from parsed command-line arguments."""
+def create_normalizer(arguments: argparse.Namespace) -> Normalizer:
+    """Create a GBIF normalizer that returns the selected fields and normalization status."""
     logger.info(
         f"Creating GBIF normalizer with query_param={arguments.query_param}, "
         f"response_fields={arguments.response_fields}, min_confidence={arguments.min_confidence}, "
@@ -347,7 +363,7 @@ def create_normalizer(arguments: argparse.Namespace) -> Callable[[str], dict[str
         f"add_comparison_key={arguments.add_comparison_key}"
     )
     return partial(
-        normalize_spezies,
+        _normalize_spezies_with_status,
         min_confidence=arguments.min_confidence,
         query_param=arguments.query_param,
         response_fields=arguments.response_fields,
