@@ -8,6 +8,7 @@ from hydra.core.global_hydra import GlobalHydra
 from hydra.core.hydra_config import HydraConfig
 from hydra.utils import instantiate
 from llama_index.core.base.llms.types import ChatMessage, ChatResponse
+from llama_index.llms.openai_like import OpenAILike
 from omegaconf import DictConfig
 import pytest
 
@@ -143,6 +144,37 @@ def test_conditional_extractor_reuses_the_prompt_across_documents() -> None:
         first, second = result["messages_formatted_list"]
         assert text in first["system"]
         assert "system" not in second
+
+
+def test_repeat_votes_across_sampling_seeds(monkeypatch) -> None:
+    """Run the repeat preset's vLLM example with one dissenting vote."""
+    cfg = cfg_global(
+        overrides=[
+            "extractor=repeat",
+            "extractor/schema=document_language",
+            "extractor.include_evidence=false",
+            "extractor.return_reasoning=false",
+            "~extractor.llm.additional_kwargs.seed",
+            "extractor.overrides=[{request_parameters:{seed:42}},"
+            "{request_parameters:{seed:1337}},{request_parameters:{seed:7331}}]",
+        ]
+    )
+    seeds: list[int] = []
+
+    def chat(self, messages, *, seed, **kwargs):
+        """Record each request and check that no client default overrides its seed."""
+        assert "seed" not in self.additional_kwargs
+        seeds.append(seed)
+        language = "de" if seed == 42 else "en"
+        return ChatResponse(message=ChatMessage(content=json.dumps({"language": language})))
+
+    monkeypatch.setattr(OpenAILike, "chat", chat)
+    extractor = instantiate(cfg.extractor, _convert_="all")
+    result = extractor(text="Forest birds declined.", text_id="test")
+
+    assert seeds == [42, 1337, 7331]
+    assert result["errors_list"] == [[], [], []]
+    assert result["structured"] == {"language": "en"}
 
 
 @pytest.mark.parametrize(

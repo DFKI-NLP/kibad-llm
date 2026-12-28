@@ -18,7 +18,7 @@ import pytest
 from kibad_llm import predict as predict_module
 from kibad_llm import preprocessing
 from kibad_llm.dataset.compression import open_text
-from kibad_llm.extractors import RepeatingExtractor
+from kibad_llm.extractors import UnionExtractor
 from kibad_llm.extractors.aggregation_utils import aggregate_majority_vote
 from kibad_llm.extractors.base import SingleExtractionResult
 from kibad_llm.llms.base import LLM
@@ -284,12 +284,12 @@ class _BlockingLLM(LLM):
         return ChatResponse(message=ChatMessage(content="{}"))
 
 
-def test_predict_stops_repetitions_within_active_documents():
+def test_predict_stops_passes_within_active_documents():
     """A parent interrupt during the first two requests must prevent all four follow-ups."""
     llm = _BlockingLLM()
-    extractor = RepeatingExtractor(
+    extractor = UnionExtractor(
         aggregator=aggregate_majority_vote,
-        n=3,
+        overrides=[{}, {}, {}],
         llm=llm,
         prompt_template={"user_message": "{document}"},
         use_guided_decoding=False,

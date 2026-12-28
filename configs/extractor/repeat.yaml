@@ -1,28 +1,22 @@
-# extraction workflow that repeats the extraction n times and aggregates the results
-# per key by majority voting
+# Extract the same fields in each pass and take a majority vote.
+# Use union for whole documents or change it to multi_pass to combine
+# chunks within each pass before voting.
 
 defaults:
+  - union
   - schema: default
-  - aggregator: majority_vote
-  - llm: gpt_oss_20b
-  - prompt_template: default
-  - request_parameters: default
-  - _with_evidence
+  - override aggregator: majority_vote
 
-_target_: kibad_llm.extractors.RepeatingExtractor
-n: 3  # number of repetitions
-# for these fields, return a list of results from each repetition
-return_as_list:
-  - backend_metadata
-  # - structured
-  - structured_with_metadata
-  - errors
-  # - response_content
-  - reasoning_content
-  # - messages
-  # - messages_formatted
+# Each entry runs one pass. An empty mapping keeps all shared settings,
+# including the seed if the backend sets one. This also works with Codex,
+# which rejects request parameters.
+overrides: [{}, {}, {}]
 
-# general return options (see simple extractor for details)
-return_reasoning: True
-return_messages: False
-return_messages_formatted: False
+# When sampling with vLLM, prefer a different seed for each pass. Reusing
+# a seed can produce identical answers. The gpt_oss_20b client's shared
+# seed takes precedence over per-pass seeds, so remove it as shown below.
+# Each pass replaces the entire request_parameters mapping.
+#
+# uv run -m kibad_llm.predict pdf_directory=path/to/pdfs extractor=repeat \
+#   '~extractor.llm.additional_kwargs.seed' \
+#   'extractor.overrides=[{request_parameters:{seed:42}},{request_parameters:{seed:1337}},{request_parameters:{seed:7331}}]'
