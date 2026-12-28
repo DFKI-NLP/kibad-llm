@@ -4,10 +4,12 @@ api_base: https://api.openai.com/v1
 model: gpt-6.1-sol
 context_window: 1050000
 
-# Use the same per-request budget and retry settings as the GPT-5 chunking runs.
+# Reasoning and the structured answer share this budget.
 max_output_tokens: 32768
-timeout: 360
-max_retries: 3
+
+timeout: 900
+# Allow one SDK retry without an additional LlamaIndex retry.
+max_retries: 1
 
 # llama-index-llms-openai 0.6.13 only forwards reasoning_options for models on its built-in
 # list. Pass reasoning explicitly and clear its sampling defaults for GPT-6.1 Sol.
