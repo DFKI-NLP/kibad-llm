@@ -3,7 +3,7 @@
 Modules:
     gbif: Resolve scientific names against the GBIF Species Match API.
     cli: Normalize names in JSON Lines files from the command line.
-    types: Share normalization results between providers and the CLI.
+    types: Shared normalization results and CLI method definitions.
 """
 
 from .gbif import normalize_spezies, normalize_spezies_batch

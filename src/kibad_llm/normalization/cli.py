@@ -7,7 +7,6 @@ Functions:
 
 import argparse
 from collections.abc import Callable
-from dataclasses import dataclass
 from functools import lru_cache
 import json
 import logging
@@ -16,37 +15,13 @@ from typing import Any, overload
 
 from tqdm import tqdm
 
-from .gbif import CLI_DESCRIPTION_TEXT as GBIF_DESCRIPTION_TEXT
-from .gbif import CLI_HELP_TEXT as GBIF_HELP_TEXT
-from .gbif import add_arguments as add_gbif_arguments
-from .gbif import create_normalizer as create_gbif_normalizer
-from .types import NormalizationResult, Normalizer
+from . import gbif
+from .types import NormalizationMethod, NormalizationResult, Normalizer
 
 logger = logging.getLogger(__name__)
 
-
-@dataclass(frozen=True)
-class NormalizationMethod:
-    """Configure a normalization method for the command-line interface.
-
-    Args:
-        add_arguments: Function that adds method-specific command-line arguments.
-        create_normalizer: Function that creates a normalizer from parsed command-line arguments.
-    """
-
-    add_arguments: Callable[[argparse.ArgumentParser], None]
-    create_normalizer: Callable[[argparse.Namespace], Normalizer]
-    help: str
-    description: str
-
-
 NORMALIZATION_METHODS: dict[str, NormalizationMethod] = {
-    "gbif": NormalizationMethod(
-        add_gbif_arguments,
-        create_gbif_normalizer,
-        GBIF_HELP_TEXT,
-        GBIF_DESCRIPTION_TEXT,
-    ),
+    "gbif": gbif.METHOD,
 }
 
 

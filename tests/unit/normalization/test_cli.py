@@ -5,13 +5,13 @@ from unittest.mock import Mock, call
 
 import pytest
 
+from kibad_llm.normalization import gbif
 from kibad_llm.normalization.cli import (
     _normalize_values,
     _process_json_object,
     main,
     process_json_lines_file,
 )
-from kibad_llm.normalization.gbif import GBIF_SPECIES_MATCH_URL
 from kibad_llm.normalization.types import NormalizationResult
 
 
@@ -200,6 +200,18 @@ def test_process_json_lines_file_replaces_input_and_writes_backup(tmp_path) -> N
     )
 
 
+@pytest.mark.parametrize(
+    ("args", "expected"), [([], gbif.METHOD.help), (["gbif"], gbif.METHOD.description)]
+)
+def test_main_shows_provider_help(monkeypatch, capsys, args, expected) -> None:
+    """Use the provider's short help and full subcommand description."""
+    monkeypatch.setattr(sys, "argv", ["normalization", *args, "--help"])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 0
+    assert expected in " ".join(capsys.readouterr().out.split())
+
+
 def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path) -> None:
     """The GBIF CLI returns the complete match and its normalization status by default."""
     process = Mock()
@@ -247,7 +259,7 @@ def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path
         is_normalized=True,
     )
     get.assert_called_once_with(
-        GBIF_SPECIES_MATCH_URL,
+        gbif.GBIF_SPECIES_MATCH_URL,
         params={"scientificName": "Abies alba Mill."},
         timeout=10,
     )

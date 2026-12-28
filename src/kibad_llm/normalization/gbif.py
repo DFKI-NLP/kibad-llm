@@ -4,6 +4,9 @@ Functions:
     normalize_spezies: Match a scientific name against GBIF.
     normalize_spezies_batch: Resolve multiple scientific names in one GBIF request.
     create_normalizer: Create a normalizer that reports coverage to the CLI.
+
+Attributes:
+    METHOD: GBIF options, help text and normalizer factory for the CLI.
 """
 
 import argparse
@@ -14,7 +17,7 @@ from typing import Any, TypeAlias, TypeGuard
 
 import requests
 
-from .types import NormalizationResult, Normalizer
+from .types import NormalizationMethod, NormalizationResult, Normalizer
 
 GBIF_SPECIES_MATCH_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SPECIES_BATCH_MATCH_URL = "https://api.gbif.org/v2/species/match"
@@ -370,3 +373,11 @@ def create_normalizer(arguments: argparse.Namespace) -> Normalizer:
         fill_missing_accepted_usage=arguments.fill_missing_accepted_usage,
         add_comparison_key=arguments.add_comparison_key,
     )
+
+
+METHOD = NormalizationMethod(
+    add_arguments=add_arguments,
+    create_normalizer=create_normalizer,
+    help=CLI_HELP_TEXT,
+    description=CLI_DESCRIPTION_TEXT,
+)

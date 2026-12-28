@@ -2,11 +2,13 @@
 
 Classes:
     NormalizationResult: The output and normalization status for one input.
+    NormalizationMethod: A provider's command-line options and normalizer factory.
 
 Attributes:
     Normalizer: A callable that normalizes one input string.
 """
 
+import argparse
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, TypeAlias
@@ -27,3 +29,20 @@ class NormalizationResult:
 
 
 Normalizer: TypeAlias = Callable[[str], NormalizationResult]
+
+
+@dataclass(frozen=True)
+class NormalizationMethod:
+    """Configure a normalization provider for the command-line interface.
+
+    Attributes:
+        add_arguments: Add provider-specific options to the subcommand parser.
+        create_normalizer: Create a normalizer from the parsed arguments.
+        help: Short description shown in the list of subcommands.
+        description: Detailed description shown in the subcommand's help.
+    """
+
+    add_arguments: Callable[[argparse.ArgumentParser], None]
+    create_normalizer: Callable[[argparse.Namespace], Normalizer]
+    help: str
+    description: str
