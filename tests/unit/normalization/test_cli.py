@@ -114,17 +114,21 @@ def test_process_json_lines_file_writes_normalized_json_line_and_statistics(
     caplog,
     tmp_path,
 ) -> None:
-    """Accept custom normalizers that return a dictionary or None."""
+    """Write successful and missing values and count only successful normalizations."""
     input_path = tmp_path / "input.jsonl"
     output_path = tmp_path / "output.jsonl"
     input_path.write_text('{"species": "Dörjes"}\n{"species": "Unknown"}\n', encoding="utf-8")
+    results = {
+        "Dörjes": NormalizationResult(value={"normalized": "Dörjes"}, is_normalized=True),
+        "Unknown": NormalizationResult(value=None, is_normalized=False),
+    }
     caplog.set_level(logging.INFO, logger="kibad_llm.normalization.cli")
     process_json_lines_file(
         input_path=input_path,
         output_path=output_path,
         read_key="species",
         write_key="normalized_species",
-        normalizer=lambda value: None if value == "Unknown" else {"normalized": value},
+        normalizer=results.__getitem__,
     )
 
     assert output_path.read_text(encoding="utf-8") == (
@@ -162,6 +166,7 @@ def test_process_json_lines_file_counts_by_status_when_values_are_identical(
 
 
 def test_process_json_lines_file_writes_default_jsonl_beside_input(tmp_path) -> None:
+    """Write the selected output and leave the input file in place."""
     input_path = tmp_path / "input.jsonl"
     input_path.write_text('{"species": "Abies alba Mill."}\n')
     output_path = tmp_path / "input_species_normalized.jsonl"
@@ -171,7 +176,9 @@ def test_process_json_lines_file_writes_default_jsonl_beside_input(tmp_path) -> 
         output_path=output_path,
         read_key="species",
         write_key="species_normalized",
-        normalizer=lambda value: {"normalized": "Abies alba"},
+        normalizer=lambda _: NormalizationResult(
+            value={"normalized": "Abies alba"}, is_normalized=True
+        ),
     )
 
     assert output_path.read_text() == (
@@ -180,6 +187,7 @@ def test_process_json_lines_file_writes_default_jsonl_beside_input(tmp_path) -> 
 
 
 def test_process_json_lines_file_replaces_input_and_writes_backup(tmp_path) -> None:
+    """Preserve the original JSON Lines file when replacing its contents."""
     input_path = tmp_path / "input.jsonl"
     backup_path = tmp_path / "input_species_backup.jsonl"
     original_content = '{"species": "Abies alba Mill."}\n'
@@ -190,7 +198,9 @@ def test_process_json_lines_file_replaces_input_and_writes_backup(tmp_path) -> N
         output_path=backup_path,
         read_key="species",
         write_key="species_normalized",
-        normalizer=lambda value: {"normalized": "Abies alba"},
+        normalizer=lambda _: NormalizationResult(
+            value={"normalized": "Abies alba"}, is_normalized=True
+        ),
         replace_input=True,
     )
 

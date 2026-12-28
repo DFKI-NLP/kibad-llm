@@ -6,7 +6,6 @@ Functions:
 """
 
 import argparse
-from collections.abc import Callable
 from functools import lru_cache
 import json
 import logging
@@ -16,7 +15,7 @@ from typing import Any, overload
 from tqdm import tqdm
 
 from . import gbif
-from .types import NormalizationMethod, NormalizationResult, Normalizer
+from .types import NormalizationMethod, Normalizer
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +177,7 @@ def process_json_lines_file(
     output_path: Path,
     read_key: str,
     write_key: str,
-    normalizer: Callable[[str], NormalizationResult | dict[str, Any] | None],
+    normalizer: Normalizer,
     parent_keys: list[str] | None = None,
     encoding: str = "utf-8",
     replace_input: bool = False,
@@ -190,9 +189,8 @@ def process_json_lines_file(
         output_path: Path to the normalized JSON Lines file.
         read_key: Key to extract the value or list of values from each JSON object.
         write_key: Key to write the normalized value or list of normalized values to.
-        normalizer: Function returning a `NormalizationResult` for one input. Only its
-            `value` is written to JSON. Callbacks that return a dictionary or `None`
-            are also supported. Every dictionary, including `{}`, counts as a success.
+        normalizer: Function returning a `NormalizationResult` for each distinct input.
+            The CLI writes `value` to JSON and uses `is_normalized` to count successes.
         parent_keys: Parent keys to navigate before reading a value. Each level may contain a
             nested dictionary or a list of nested dictionaries.
         encoding: Encoding to use for reading and writing JSON Lines files.
@@ -230,12 +228,7 @@ def process_json_lines_file(
     )
 
     # then, normalize all unique values (show progress bar since this may take some time)
-    results: dict[str, NormalizationResult] = {}
-    for value in tqdm(sorted(all_unique_values)):
-        result = normalizer(value)
-        if not isinstance(result, NormalizationResult):
-            result = NormalizationResult(value=result, is_normalized=result is not None)
-        results[value] = result
+    results = {value: normalizer(value) for value in tqdm(sorted(all_unique_values))}
     logger.info(f"Normalized values found: {sum(r.is_normalized for r in results.values())}")
 
     # finally, process the file again and write normalized values
