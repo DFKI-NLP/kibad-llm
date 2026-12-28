@@ -8,6 +8,7 @@ Classes:
     TextOffsetValueError: Raised when character offset arguments are invalid.
 
 Functions:
+    normalize_pass_overrides: Assign names to extraction passes in their configured order.
     extract_from_text: Extract structured output from text using an LLM.
     extract_from_text_lenient: Wrapper around [`extract_from_text`][.extract_from_text]
         that records document errors and propagates cancellation.
@@ -62,6 +63,15 @@ from kibad_llm.utils.log import warn_once
 from .aggregation_utils import Aggregator, InputType
 
 logger = logging.getLogger(__name__)
+
+
+def normalize_pass_overrides(overrides: list[dict] | dict[str, dict]) -> dict[str, dict]:
+    """Keep pass names or use the position of each unnamed pass."""
+    if not overrides:
+        raise ValueError("overrides must contain at least one set of parameters")
+    if isinstance(overrides, list):
+        return {str(i): override for i, override in enumerate(overrides)}
+    return overrides
 
 
 class TextOffsetValueError(ValueError):
@@ -162,15 +172,6 @@ class CompositeExtractor(Extractor):
         super().__init__(**settings)
         self.aggregator = aggregator
         self.return_as_list = return_as_list or []
-
-    @staticmethod
-    def _normalize_overrides(overrides: list[dict] | dict[str, dict]) -> dict[str, dict]:
-        """Keep pass names or use the position of each unnamed pass."""
-        if not overrides:
-            raise ValueError("overrides must contain at least one set of parameters")
-        if isinstance(overrides, list):
-            return {str(i): override for i, override in enumerate(overrides)}
-        return overrides
 
     def _aggregate(
         self, results: list[SingleExtractionResult], *, structured_outputs: InputType | None = None

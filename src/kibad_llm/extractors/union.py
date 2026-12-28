@@ -8,7 +8,7 @@ Classes:
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor, ExtractionResult
+from .base import CompositeExtractor, ExtractionResult, normalize_pass_overrides
 
 
 class UnionExtractor(CompositeExtractor):
@@ -27,7 +27,7 @@ class UnionExtractor(CompositeExtractor):
     ):
         """Configure extraction defaults and normalize pass names."""
         super().__init__(aggregator, return_as_list, **kwargs)
-        self.overrides = self._normalize_overrides(overrides)
+        self.overrides = normalize_pass_overrides(overrides)
 
     def __call__(self, text: str, text_id: str, **kwargs: Any) -> ExtractionResult:
         """Run each pass with its overrides taking precedence over the call settings."""

@@ -9,7 +9,7 @@ Classes:
 from typing import Any
 
 from .aggregation_utils import Aggregator
-from .base import CompositeExtractor, ExtractionResult
+from .base import CompositeExtractor, ExtractionResult, normalize_pass_overrides
 from .chunking import _document_chunk_iterator, _validate_chunk_settings
 from .chunking_utils import tokenizers as tokenizer_lib
 
@@ -66,7 +66,7 @@ class MultiPassExtractorWithChunking(CompositeExtractor):
             ValueError: If no overrides are supplied, there can't be an extraction.
         """
         super().__init__(aggregator, return_as_list, **kwargs)
-        self.overrides = self._normalize_overrides(overrides)
+        self.overrides = normalize_pass_overrides(overrides)
         self.chunking_aggregator = chunking_aggregator
         self.tokenizer = tokenizer
         self.max_char_buffer = max_char_buffer
