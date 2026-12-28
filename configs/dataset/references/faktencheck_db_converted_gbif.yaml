@@ -1,0 +1,4 @@
+defaults:
+  - faktencheck_db_converted
+
+file: "${paths.root_dir}/data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl"

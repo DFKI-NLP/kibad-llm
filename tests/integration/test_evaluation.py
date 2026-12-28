@@ -171,13 +171,32 @@ def test_faktencheck_f1_excludes_measures(faktencheck_f1_presets) -> None:
         assert metric.compute()["ALL"]["f1"] == 1
 
 
-def test_faktencheck_gbif_f1_flat() -> None:
-    """Synonyms match on the accepted GBIF key and ranks while their input names differ."""
-    cfg = cfg_global(
+@pytest.fixture
+def faktencheck_gbif_preset() -> DictConfig:
+    """Load the GBIF preset with its default references."""
+    return cfg_global(
         config_name="evaluate.yaml",
         overrides=["experiment/evaluate=faktencheck_gbif_f1_micro_flat"],
     )
-    metric = instantiate(cfg.metric, _convert_="all")
+
+
+def test_faktencheck_gbif_references(faktencheck_gbif_preset) -> None:
+    """Every nonblank scientific name in the bundled references has a comparison key."""
+    references = instantiate(faktencheck_gbif_preset.dataset.references, _convert_="all")
+    named_taxa = [
+        taxon
+        for paper in references.values()
+        for taxon in paper["taxa"] or []
+        if (taxon["scientific_name"] or "").strip()
+    ]
+    assert named_taxa
+    for taxon in named_taxa:
+        assert taxon["gbif_normalized"]["comparisonKey"]
+
+
+def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:
+    """Synonyms match on the accepted GBIF key and ranks while their input names differ."""
+    metric = instantiate(faktencheck_gbif_preset.metric, _convert_="all")
     normalized = {
         "comparisonKey": "gbif:7820753",
         "classification": {
@@ -192,7 +211,7 @@ def test_faktencheck_gbif_f1_flat() -> None:
         prediction={"taxa": [synonym]}, reference={"taxa": [accepted]}, record_id="paper"
     )
     scores = metric.compute()
-    assert {field: scores[field]["f1"] for field in cfg.metric.fields} == {
+    assert {field: scores[field]["f1"] for field in faktencheck_gbif_preset.metric.fields} == {
         "taxa.scientific_name": 0,
         "taxa.gbif_normalized.comparisonKey": 1,
         "taxa.gbif_normalized.classification.SPECIES": 1,

@@ -1,12 +1,8 @@
 # @package _global_
 
 defaults:
+  - override /dataset/references: faktencheck_db_converted_gbif
   - override /metric: f1_micro
-
-dataset:
-  references:
-    # The original Faktencheck references lack comparisonKey and classification.
-    file: references_gbif.jsonl
 
 metric:
   flatten_dicts: true

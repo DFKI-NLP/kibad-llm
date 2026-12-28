@@ -123,36 +123,25 @@ The GBIF normalizer reads each `scientific_name` and writes the match alongside 
 
 #### Comparing scientific names
 
-The [Faktencheck GBIF preset](/configs/experiment/evaluate/faktencheck_gbif_f1_micro_flat.yaml) scores five fields independently. It compares the original scientific names, a synonym-aware comparison key and three taxonomic ranks (species, genus and family).
-
-First, normalize the original references and saved predictions with the same options. The references contain `taxa` at the top level, while predictions contain them under `structured`. Write separate output files to keep the inputs and any previous normalization intact.
+The [Faktencheck GBIF preset](/configs/experiment/evaluate/faktencheck_gbif_f1_micro_flat.yaml) automatically loads the repository’s [normalized reference dataset](/configs/dataset/references/faktencheck_db_converted_gbif.yaml). You only need to normalize your saved predictions and evaluate them.
 
 ```bash
-uv run -m kibad_llm.normalization.cli gbif \
-  --input-paths data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
-  --output-paths references_gbif.jsonl \
-  --read-key scientific_name --parent-keys taxa \
-  --fill-missing-accepted-usage --add-comparison-key
-
 uv run -m kibad_llm.normalization.cli gbif \
   --input-paths predictions.jsonl \
   --output-paths predictions_gbif.jsonl \
   --read-key scientific_name --parent-keys structured taxa \
   --fill-missing-accepted-usage --add-comparison-key
-```
 
-Then evaluate the two generated files. For a subset such as `dev-set-100` against the full references, append `+dataset.allow_missing_predictions=true` and verify that the predictions cover the intended documents.
-
-```bash
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
   experiment/evaluate=faktencheck_gbif_f1_micro_flat \
-  dataset.predictions.file=predictions_gbif.jsonl \
-  dataset.references.file=references_gbif.jsonl
+  dataset.predictions.file=predictions_gbif.jsonl
 ```
 
-Compare the `taxa.scientific_name` and `taxa.gbif_normalized.comparisonKey` rows to see how resolving synonyms changes micro-F1. Read each `classification` row with its own `support`. A match at genus level can contribute a genus without a species. The `ALL` row pools all five fields, so it mixes different scoring rules.
+For a subset such as `dev-set-100`, append `+dataset.allow_missing_predictions=true` to the evaluation command and verify that the predictions cover the intended documents.
 
-The preset requires `--add-comparison-key` on both files. The example also uses `--fill-missing-accepted-usage` so you can inspect the accepted names. The two flags work independently.
+Compare the `taxa.scientific_name` and `taxa.gbif_normalized.comparisonKey` rows to see how resolving synonyms changes micro-F1. Check the `support` for species, genus and family separately because GBIF may identify the genus without finding a species. The `ALL` row pools all five fields and mixes different scoring rules.
+
+Both normalization flags were used to generate the references. The preset needs `--add-comparison-key` for synonym matching. You can use `--fill-missing-accepted-usage` independently to inspect accepted names.
 
 ##### `--fill-missing-accepted-usage`
 
