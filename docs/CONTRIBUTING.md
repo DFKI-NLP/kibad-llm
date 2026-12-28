@@ -69,6 +69,8 @@ High-level overview of contributor-relevant paths (local caches and other genera
 ├── texts/                      <- Local/generated text store of the Markdown texts that predictions were made on
 │                                  (`<text_hash>.md`, see `kibad_llm.text_store`); created when executing prediction
 │                                  pipelines. Never committed here; copy referenced texts to the results repository.
+├── slurm_logs/                 <- Slurm job logs of container runs (`run_with_llm.sh -ci`), one file per job.
+│                                  Never committed.
 ├── references/                 <- Data dictionaries, manuals, and all other explanatory materials (not yet used).
 ├── reports/
 │   └── figures/                <- Legacy/outdated location for generated figures; current checked-in result artefacts
