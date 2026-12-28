@@ -37,6 +37,8 @@ def normalize_spezies(
 ) -> NormalizationResult:
     """Match a scientific name against GBIF.
 
+    Blank names have no value and are skipped without querying GBIF.
+
     Args:
         name: Species name to resolve.
         min_confidence: Optional minimum GBIF match confidence percentage required to return a name.
@@ -57,6 +59,8 @@ def normalize_spezies(
         requests.RequestException: If the request fails, including an HTTP error.
     """
     _validate_min_confidence(min_confidence)
+    if not name.strip():
+        return NormalizationResult(value=None, is_normalized=False)
 
     response = requests.get(
         GBIF_SPECIES_MATCH_URL,
@@ -87,6 +91,8 @@ def normalize_spezies_batch(
 ) -> list[NormalizationResult]:
     """Match scientific names against GBIF in one request.
 
+    Blank names keep their positions in the output but are omitted from the request.
+
     Args:
         names: Scientific names to resolve. GBIF accepts up to 1,000 names per request.
         min_confidence: Optional minimum GBIF match confidence percentage required to return a name.
@@ -107,33 +113,36 @@ def normalize_spezies_batch(
     """
     if len(names) > 1000:
         raise ValueError(
-            f"Too many Scientific names to resolve ({len(names)}). GBIF accepts up to 1,000 names per request."
+            f"Too many scientific names to resolve ({len(names)}). GBIF accepts up to 1,000 names per request."
         )
 
     _validate_min_confidence(min_confidence)
+    query_indices = [index for index, name in enumerate(names) if name.strip()]
+    normalizations = [NormalizationResult(value=None, is_normalized=False)] * len(names)
+    if not query_indices:
+        return normalizations
 
     response = requests.post(
         GBIF_SPECIES_BATCH_MATCH_URL,
-        json=[{query_param: name} for name in names],
+        json=[{query_param: names[index]} for index in query_indices],
         timeout=10,
     )
     response.raise_for_status()
-    results = response.json()
+    matches = response.json()
 
-    if not isinstance(results, list) or len(results) != len(names):
+    if not isinstance(matches, list) or len(matches) != len(query_indices):
         raise ValueError("GBIF returned an invalid batch match response")
 
-    return [
-        _normalize_match_result(
-            name,
-            result,
+    for index, match in zip(query_indices, matches, strict=True):
+        normalizations[index] = _normalize_match_result(
+            names[index],
+            match,
             min_confidence,
             response_fields,
             fill_missing_accepted_usage=fill_missing_accepted_usage,
             add_comparison_key=add_comparison_key,
         )
-        for name, result in zip(names, results, strict=True)
-    ]
+    return normalizations
 
 
 def _validate_min_confidence(min_confidence: int | None) -> None:
@@ -258,9 +267,6 @@ def _normalize_match_result(
     """
     if not isinstance(response, dict):
         raise ValueError("GBIF returned an invalid match response")
-
-    if add_comparison_key and not name.strip():
-        return NormalizationResult(value=None, is_normalized=False)
 
     match_type = response["diagnostics"].get("matchType")
     matched = match_type != "NONE"

@@ -263,14 +263,54 @@ def test_batch_comparison_keys_preserve_fallback_names_in_input_order(monkeypatc
     ]
 
 
-def test_blank_input_has_no_comparison_key(monkeypatch) -> None:
+@pytest.mark.parametrize("add_comparison_key", [False, True])
+def test_blank_input_skips_request(monkeypatch, add_comparison_key) -> None:
     """Whitespace alone cannot identify a taxon."""
-    response = Mock()
-    response.json.return_value = {"diagnostics": {"matchType": "NONE"}}
-    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
+    get = Mock()
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", get)
 
-    result = normalize_spezies("  ", add_comparison_key=True)
+    result = normalize_spezies("  ", add_comparison_key=add_comparison_key)
     assert result == NormalizationResult(value=None, is_normalized=False)
+    get.assert_not_called()
+
+
+@pytest.mark.parametrize("add_comparison_key", [False, True])
+def test_all_blank_batch_skips_request(monkeypatch, add_comparison_key) -> None:
+    """Return one missing result per blank input without querying GBIF."""
+    post = Mock()
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", post)
+
+    results = normalize_spezies_batch(["", "  "], add_comparison_key=add_comparison_key)
+    assert results == [NormalizationResult(value=None, is_normalized=False)] * 2
+    post.assert_not_called()
+
+
+def test_batch_skips_blanks_and_preserves_positions_and_duplicates(monkeypatch) -> None:
+    """Pair each match or fallback with its original input after skipping blanks."""
+    exact = {
+        "diagnostics": {"matchType": "EXACT"},
+        "usage": {"key": "216", "status": "ACCEPTED"},
+    }
+    response = Mock()
+    response.json.return_value = [exact, {"diagnostics": {"matchType": "NONE"}}, exact]
+    post = Mock(return_value=response)
+    monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", post)
+
+    results = normalize_spezies_batch(
+        ["", "Insecta", "  ", "Unknown", "Insecta", ""],
+        add_comparison_key=True,
+        response_fields=["comparisonKey"],
+    )
+
+    post.assert_called_once_with(
+        GBIF_SPECIES_BATCH_MATCH_URL,
+        json=[{"scientificName": name} for name in ["Insecta", "Unknown", "Insecta"]],
+        timeout=10,
+    )
+    blank = NormalizationResult(value=None, is_normalized=False)
+    matched = NormalizationResult(value={"comparisonKey": "gbif:216"}, is_normalized=True)
+    fallback = NormalizationResult(value={"comparisonKey": "name:Unknown"}, is_normalized=False)
+    assert results == [blank, matched, blank, fallback, matched, blank]
 
 
 def test_normalize_spezies_propagates_gbif_request_errors(monkeypatch) -> None:
