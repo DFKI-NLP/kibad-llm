@@ -119,8 +119,8 @@ def test_predict_records_codex_version_once_per_run(tmp_path, monkeypatch, extra
             assert row["errors"] == []
             assert row["backend_metadata"] == metadata
         else:
-            assert row["errors_list"] == [[]] * cfg.extractor.n
-            assert row["backend_metadata_list"] == [metadata] * cfg.extractor.n
+            assert row["errors_list"] == [[], [], []]
+            assert row["backend_metadata_list"] == [metadata] * 3
 
 
 def test_predict_fast_dev_run(tmp_path, cfg_predict_module):

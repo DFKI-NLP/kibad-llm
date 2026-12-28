@@ -117,11 +117,7 @@ URL) in the build-free [evaluation dashboard](eval-dashboard-docs.md).
 Everything is wired through Hydra config groups under [configs/](/configs/) via `_target_`, so adding a new
 LLM, extractor, metric, or dataset means adding both a Python class/function and a matching YAML.
 
-- **Extractors** ([src/kibad_llm/extractors/](/src/kibad_llm/extractors/)) all share the contract
-    `(text, file_name) -> dict` and compose: a single LLM call at the core (builds a prompt from a schema derived
-    from the pydantic models in [src/kibad_llm/schema/types.py](/src/kibad_llm/schema/types.py), optionally with
-    guided decoding), wrapped by `ChunkingExtractor` (splits long documents), `UnionExtractor` /
-    `ConditionalUnionExtractor` (multiple passes, merged or chained), and `RepeatingExtractor` (majority vote).
+- **Extractors** ([src/kibad_llm/extractors/](/src/kibad_llm/extractors/)) share the contract `(text, file_name) -> dict`. They can use a [schema](/src/kibad_llm/schema/types.py) to build the prompt and guide decoding. Use `chunking` for long documents, `union` for independent passes, `conditional_union` to share chat history across passes, or `multi_pass` to split each pass into chunks. The [`repeat` preset](/configs/extractor/repeat.yaml) shows how to use `union` for majority voting with different sampling seeds.
 - **LLM backends** ([src/kibad_llm/llms/](/src/kibad_llm/llms/)) share one interface across the backends described above (`openai.py`, `openai_like_vllm.py`, `vllm_in_process.py`, `codex.py`).
 - **Evaluation** ([src/kibad_llm/evaluate.py](/src/kibad_llm/evaluate.py)) pairs a `dataset` (predictions +
     references, matched on file name / record id, see [src/kibad_llm/dataset/](/src/kibad_llm/dataset/)) with a
