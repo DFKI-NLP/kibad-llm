@@ -119,33 +119,40 @@ Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options
 
 ### Scientific-name normalization
 
-Normalize the scientific species names in the converted Faktencheck database with the GBIF Species Match
-API:
+The GBIF normalizer reads each `scientific_name` and writes the match alongside it in `gbif_normalized`. It queries each distinct nonblank name once per file and logs how many names and occurrences it normalized. Run `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
+
+#### Comparing scientific names
+
+The [Faktencheck GBIF preset](/configs/experiment/evaluate/faktencheck_gbif_f1_micro_flat.yaml) scores five fields independently. It compares the original scientific names, a synonym-aware comparison key and three taxonomic ranks (species, genus and family).
+
+First, normalize the original references and saved predictions with the same options. The references contain `taxa` at the top level, while predictions contain them under `structured`. Write separate output files to keep the inputs and any previous normalization intact.
 
 ```bash
 uv run -m kibad_llm.normalization.cli gbif \
   --input-paths data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
-  --read-key scientific_name \
-  --parent-keys taxa
-```
+  --output-paths references_gbif.jsonl \
+  --read-key scientific_name --parent-keys taxa \
+  --fill-missing-accepted-usage --add-comparison-key
 
-This will read the `scientific_name` values from the `taxa` field in the input file `data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl` and write the normalized values to
-a new file `faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl`. By default, normalized values
-are written to `gbif_normalized` in `taxa`. The first positional argument
-selects the normalization service; currently, `gbif` is available. The command logs the number of records read
-and values successfully normalized.
-
-#### Comparing scientific names
-
-For synonym-aware evaluation, normalize both references and predictions with the same options. Use `--parent-keys taxa` for the references above and `--parent-keys structured taxa` for predictions. Both flags below are optional and work independently.
-
-```bash
 uv run -m kibad_llm.normalization.cli gbif \
   --input-paths predictions.jsonl \
   --output-paths predictions_gbif.jsonl \
   --read-key scientific_name --parent-keys structured taxa \
   --fill-missing-accepted-usage --add-comparison-key
 ```
+
+Then evaluate the two generated files. For a subset such as `dev-set-100` against the full references, append `+dataset.allow_missing_predictions=true` and verify that the predictions cover the intended documents.
+
+```bash
+uv run -m kibad_llm.evaluate hydra.mode=RUN \
+  experiment/evaluate=faktencheck_gbif_f1_micro_flat \
+  dataset.predictions.file=predictions_gbif.jsonl \
+  dataset.references.file=references_gbif.jsonl
+```
+
+Compare the `taxa.scientific_name` and `taxa.gbif_normalized.comparisonKey` rows to see how resolving synonyms changes micro-F1. Read each `classification` row with its own `support`. A match at genus level can contribute a genus without a species. The `ALL` row pools all five fields, so it mixes different scoring rules.
+
+The preset requires `--add-comparison-key` on both files. The example also uses `--fill-missing-accepted-usage` so you can inspect the accepted names. The two flags work independently.
 
 ##### `--fill-missing-accepted-usage`
 
@@ -172,9 +179,7 @@ GBIF treats *Crassostrea gigas* as a synonym of *Magallana gigas*, so both names
 | *Magallana gigas*   | `7820753`   | omitted             | `EXACT`                 | `gbif:7820753`    |
 | *Plecoptera*        | `216`       | omitted             | `HIGHERRANK`            | `name:Plecoptera` |
 
-Use `taxa.gbif_normalized.comparisonKey` in the flat evaluation alongside `taxa.scientific_name` to compare the two scoring rules.
-
-With comparison keys enabled, the CLI counts only names assigned a GBIF key as successfully normalized. It counts both distinct inputs and occurrences before applying `--response-fields`. Include `comparisonKey` in that selection to save it. See `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
+With comparison keys enabled, only names assigned a GBIF key count as successfully normalized. The CLI counts distinct inputs and occurrences before applying `--response-fields`. If you select fields for the preset, keep both `comparisonKey` and `classification`.
 
 ### Syncing Nextcloud PDFs with the cluster storage
 
@@ -483,6 +488,8 @@ uv run -m kibad_llm.evaluate hydra.mode=RUN \
 For a subset such as `dev-set-100`, add `+dataset.allow_missing_predictions=true` and check that the predictions cover every intended document.
 
 Earlier versions of these presets scored different fields. To compare runs, re-evaluate saved predictions with the same preset and reference file.
+
+For a separate evaluation of scientific names, synonyms and taxonomic ranks, see [Comparing scientific names](#comparing-scientific-names).
 
 To evaluate against a different dataset, set the `dataset` parameter. For instance, to evaluate organism trends for the forest habitat, use `dataset=organism_trends_forest`. See [configs/dataset](/configs/dataset) for available datasets, and [data/readme.md](/data/readme.md) for a description of the ground truth dataset files available.
 

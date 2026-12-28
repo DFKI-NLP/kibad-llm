@@ -1,0 +1,18 @@
+# @package _global_
+
+defaults:
+  - override /metric: f1_micro
+
+dataset:
+  references:
+    # The original Faktencheck references lack comparisonKey and classification.
+    file: references_gbif.jsonl
+
+metric:
+  flatten_dicts: true
+  fields:
+    - taxa.scientific_name
+    - taxa.gbif_normalized.comparisonKey
+    - taxa.gbif_normalized.classification.SPECIES
+    - taxa.gbif_normalized.classification.GENUS
+    - taxa.gbif_normalized.classification.FAMILY

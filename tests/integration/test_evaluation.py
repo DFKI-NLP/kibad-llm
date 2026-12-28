@@ -171,6 +171,36 @@ def test_faktencheck_f1_excludes_measures(faktencheck_f1_presets) -> None:
         assert metric.compute()["ALL"]["f1"] == 1
 
 
+def test_faktencheck_gbif_f1_flat() -> None:
+    """Synonyms match on the accepted GBIF key and ranks while their input names differ."""
+    cfg = cfg_global(
+        config_name="evaluate.yaml",
+        overrides=["experiment/evaluate=faktencheck_gbif_f1_micro_flat"],
+    )
+    metric = instantiate(cfg.metric, _convert_="all")
+    normalized = {
+        "comparisonKey": "gbif:7820753",
+        "classification": {
+            "SPECIES": "Magallana gigas",
+            "GENUS": "Magallana",
+            "FAMILY": "Ostreidae",
+        },
+    }
+    synonym = {"scientific_name": "Crassostrea gigas", "gbif_normalized": normalized}
+    accepted = {"scientific_name": "Magallana gigas", "gbif_normalized": normalized}
+    metric.update(
+        prediction={"taxa": [synonym]}, reference={"taxa": [accepted]}, record_id="paper"
+    )
+    scores = metric.compute()
+    assert {field: scores[field]["f1"] for field in cfg.metric.fields} == {
+        "taxa.scientific_name": 0,
+        "taxa.gbif_normalized.comparisonKey": 1,
+        "taxa.gbif_normalized.classification.SPECIES": 1,
+        "taxa.gbif_normalized.classification.GENUS": 1,
+        "taxa.gbif_normalized.classification.FAMILY": 1,
+    }
+
+
 def test_evaluate(tmp_path, cfg_evaluate: DictConfig, metric_name: str) -> None:
     """For now, this is primarily to test that the evaluation runs end-to-end without errors."""
 
