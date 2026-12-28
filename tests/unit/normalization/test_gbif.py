@@ -173,14 +173,20 @@ def test_fill_missing_accepted_usage_copies_the_matched_usage(monkeypatch, statu
     assert "acceptedUsage" not in response.json.return_value
 
 
-@pytest.mark.parametrize("status", ["MISAPPLIED", "SYNONYM", "AMBIGUOUS_SYNONYM"])
-def test_missing_accepted_usage_for_unaccepted_name_keeps_input(monkeypatch, status) -> None:
-    """Never use the key of a synonym as its own accepted taxon."""
+@pytest.mark.parametrize(
+    "match",
+    [
+        {"usage": {"key": "2286069", "status": "MISAPPLIED"}},
+        {"usage": {"key": "2286069", "status": "SYNONYM"}},
+        {"usage": {"key": "2286069", "status": "AMBIGUOUS_SYNONYM"}},
+        {"usage": {"key": "2286069", "status": None}},
+        {"usage": {"key": "2286069"}, "synonym": True},
+    ],
+)
+def test_missing_accepted_usage_for_unaccepted_name_keeps_input(monkeypatch, match) -> None:
+    """Keep the original input for unaccepted usages and explicit null statuses."""
     response = Mock()
-    response.json.return_value = {
-        "usage": {"key": "2286069", "status": status},
-        "diagnostics": {"matchType": "EXACT"},
-    }
+    response.json.return_value = {**match, "diagnostics": {"matchType": "EXACT"}}
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
 
     result = normalize_spezies(
@@ -231,7 +237,11 @@ def test_batch_comparison_keys_preserve_fallback_names_in_input_order(monkeypatc
         {"diagnostics": {"matchType": "EXACT", "confidence": 89}, "usage": {"key": "2"}},
         {"diagnostics": {"matchType": "EXACT", "confidence": 90}, "usage": {"key": "3"}},
         {"diagnostics": {"matchType": "AMBIGUOUS", "confidence": 100}, "usage": {"key": "4"}},
-        {"diagnostics": {"matchType": "EXACT", "confidence": 100}, "usage": {}},
+        {
+            "diagnostics": {"matchType": "EXACT", "confidence": 100},
+            "usage": {"key": "2286069", "status": "SYNONYM"},
+            "acceptedUsage": {"canonicalName": "Magallana gigas"},
+        },
     ]
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", Mock(return_value=response))
 

@@ -222,7 +222,7 @@ def _accepted_usage(response: dict[str, Any]) -> dict[str, Any] | None:
     usage = response.get("usage")
     if not usage or response.get("synonym"):
         return None
-    if usage.get("status") in (None, "ACCEPTED", "PROVISIONALLY_ACCEPTED"):
+    if "status" not in usage or usage["status"] in ("ACCEPTED", "PROVISIONALLY_ACCEPTED"):
         return usage
     return None
 

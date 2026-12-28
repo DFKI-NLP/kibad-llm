@@ -151,7 +151,9 @@ uv run -m kibad_llm.normalization.cli gbif \
 
 In the [GBIF Species API](https://techdocs.gbif.org/en/openapi/v1/species), a *name usage* is a record of how a particular taxonomic checklist uses a scientific name. When GBIF finds a match, `usage` is the matched record. If the match is a synonym, `acceptedUsage` gives the record for the name the checklist accepts for that taxon. When `usage` is already accepted, GBIF normally omits `acceptedUsage`. With no match, neither record is available.
 
-Enable `--fill-missing-accepted-usage` to read fields such as `acceptedUsage.canonicalName` consistently for synonyms and accepted names. The CLI keeps any existing `acceptedUsage`. When it is missing, the CLI copies `usage` into it only if GBIF does not mark the match as a synonym and `usage.status` is `ACCEPTED`, `PROVISIONALLY_ACCEPTED` or missing.
+Enable `--fill-missing-accepted-usage` to read fields such as `acceptedUsage.canonicalName` consistently for synonyms and accepted names. The CLI keeps any existing `acceptedUsage`. When it is missing, the CLI copies `usage` only if GBIF does not mark the match as a synonym and `usage.status` is `ACCEPTED`, `PROVISIONALLY_ACCEPTED` or omitted.
+
+The [GBIF v2 response schema](https://techdocs.gbif.org/openapi/checklistbank.json) allows GBIF to omit `usage.status` and specifies no default. Treating an omitted status as eligible is a choice the CLI makes. An explicit `null` does not qualify.
 
 ##### `--add-comparison-key`
 
