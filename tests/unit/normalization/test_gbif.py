@@ -24,7 +24,9 @@ def test_normalize_spezies_requests_and_filters_default_canonical_name(monkeypat
     request_get = Mock(return_value=response)
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", request_get)
 
-    assert normalize_spezies("Abies alba Mill.") == {
+    result = normalize_spezies("Abies alba Mill.")
+    assert result.is_normalized
+    assert result.value == {
         "classification": {},
         "diagnostics": {"matchType": "EXACT"},
         "usage": {"canonicalName": "Abies alba", "matchType": "EXACT"},
@@ -48,11 +50,12 @@ def test_normalize_spezies_supports_custom_query_parameter_and_response_fields(
     request_get = Mock(return_value=response)
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", request_get)
 
-    assert normalize_spezies(
+    result = normalize_spezies(
         "Abies alba Mill.",
         query_param="name",
         response_fields=["usage.normalizedName"],
-    ) == {"usage": {"normalizedName": "Abies alba"}}
+    )
+    assert result.value == {"usage": {"normalizedName": "Abies alba"}}
     request_get.assert_called_once_with(
         GBIF_SPECIES_MATCH_URL,
         params={"name": "Abies alba Mill."},
@@ -60,7 +63,8 @@ def test_normalize_spezies_supports_custom_query_parameter_and_response_fields(
     )
 
 
-def test_normalize_spezies_returns_none_below_minimum_confidence(monkeypatch) -> None:
+def test_normalize_spezies_rejects_matches_below_minimum_confidence(monkeypatch) -> None:
+    """A low-confidence match has no value and contributes no coverage."""
     response = Mock()
     response.json.return_value = {
         "usage": {"canonicalName": "Abies alba"},
@@ -69,7 +73,8 @@ def test_normalize_spezies_returns_none_below_minimum_confidence(monkeypatch) ->
     request_get = Mock(return_value=response)
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", request_get)
 
-    assert normalize_spezies("Abies alba Mill.", min_confidence=95) is None
+    result = normalize_spezies("Abies alba Mill.", min_confidence=95)
+    assert result == NormalizationResult(value=None, is_normalized=False)
 
 
 def test_normalize_spezies_returns_all_fields_and_normalizes_classification(monkeypatch) -> None:
@@ -84,7 +89,7 @@ def test_normalize_spezies_returns_all_fields_and_normalizes_classification(monk
     }
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
 
-    assert normalize_spezies("Abies alba Mill.", response_fields=None) == {
+    assert normalize_spezies("Abies alba Mill.", response_fields=None).value == {
         "classification": {"KINGDOM": "Plantae", "CLASS": "Pinopsida"},
         "diagnostics": {"matchType": "EXACT"},
         "usage": {"canonicalName": "Abies alba"},
@@ -102,20 +107,22 @@ def test_normalize_spezies_empty_or_no_response_field_list(
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
 
     # if no response_fields are specified, the entire response is returned
-    assert normalize_spezies(
-        "Abies alba Mill.", response_fields=None
-    ) == response.json.return_value | {"classification": {}}
+    result = normalize_spezies("Abies alba Mill.", response_fields=None)
+    assert result.value == response.json.return_value | {"classification": {}}
 
     # if an empty list of response_fields is specified, an empty dict is returned
-    assert normalize_spezies("Abies alba Mill.", response_fields=[]) == {}
+    result = normalize_spezies("Abies alba Mill.", response_fields=[])
+    assert result == NormalizationResult(value={}, is_normalized=True)
 
 
-def test_normalize_spezies_returns_none_when_gbif_finds_no_match(monkeypatch) -> None:
+def test_normalize_spezies_reports_no_match(monkeypatch) -> None:
+    """An unmatched name has no value and contributes no coverage."""
     response = Mock()
     response.json.return_value = {"diagnostics": {"matchType": "NONE", "confidence": 100}}
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
 
-    assert normalize_spezies("not-a-real-species-xyzzy") is None
+    result = normalize_spezies("not-a-real-species-xyzzy")
+    assert result == NormalizationResult(value=None, is_normalized=False)
 
 
 @pytest.mark.parametrize(
@@ -158,10 +165,11 @@ def test_fill_missing_accepted_usage_copies_the_matched_usage(monkeypatch, statu
 
     result = normalize_spezies("Sphagnum", fill_missing_accepted_usage=True)
 
-    assert result is not None
-    assert result["acceptedUsage"] == result["usage"] == usage
-    assert result["acceptedUsage"] is not result["usage"]
-    assert "comparisonKey" not in result
+    assert result.is_normalized
+    assert result.value is not None
+    assert result.value["acceptedUsage"] == result.value["usage"] == usage
+    assert result.value["acceptedUsage"] is not result.value["usage"]
+    assert "comparisonKey" not in result.value
     assert "acceptedUsage" not in response.json.return_value
 
 
@@ -175,12 +183,14 @@ def test_missing_accepted_usage_for_unaccepted_name_keeps_input(monkeypatch, sta
     }
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
 
-    assert normalize_spezies(
+    result = normalize_spezies(
         "Crassostrea gigas",
         fill_missing_accepted_usage=True,
         add_comparison_key=True,
         response_fields=["acceptedUsage.key", "comparisonKey"],
-    ) == {"comparisonKey": "name:Crassostrea gigas"}
+    )
+    assert not result.is_normalized
+    assert result.value == {"comparisonKey": "name:Crassostrea gigas"}
 
 
 def test_batch_uses_accepted_key_for_synonym_and_variant(monkeypatch) -> None:
@@ -197,10 +207,13 @@ def test_batch_uses_accepted_key_for_synonym_and_variant(monkeypatch) -> None:
     ]
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", Mock(return_value=response))
 
-    expected = {
-        "acceptedUsage": {"canonicalName": "Magallana gigas"},
-        "comparisonKey": "gbif:7820753",
-    }
+    expected = NormalizationResult(
+        value={
+            "acceptedUsage": {"canonicalName": "Magallana gigas"},
+            "comparisonKey": "gbif:7820753",
+        },
+        is_normalized=True,
+    )
     assert normalize_spezies_batch(
         ["Crassostrea gigas", "Magallana gigas"],
         fill_missing_accepted_usage=True,
@@ -222,12 +235,15 @@ def test_batch_comparison_keys_preserve_fallback_names_in_input_order(monkeypatc
     ]
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", Mock(return_value=response))
 
-    assert normalize_spezies_batch(
+    results = normalize_spezies_batch(
         [" No match ", "Evadne spp.", "Low confidence", "Exact", "Ambiguous", "No key"],
         min_confidence=90,
         add_comparison_key=True,
         response_fields=["comparisonKey", "acceptedUsage.key"],
-    ) == [
+    )
+    normalized = [result.is_normalized for result in results]
+    assert normalized == [False, False, False, True, False, False]
+    assert [result.value for result in results] == [
         {"comparisonKey": "name: No match "},
         {"comparisonKey": "name:Evadne spp."},
         {"comparisonKey": "name:Low confidence"},
@@ -243,7 +259,8 @@ def test_blank_input_has_no_comparison_key(monkeypatch) -> None:
     response.json.return_value = {"diagnostics": {"matchType": "NONE"}}
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
 
-    assert normalize_spezies("  ", add_comparison_key=True) is None
+    result = normalize_spezies("  ", add_comparison_key=True)
+    assert result == NormalizationResult(value=None, is_normalized=False)
 
 
 def test_normalize_spezies_propagates_gbif_request_errors(monkeypatch) -> None:
@@ -280,10 +297,12 @@ def test_normalize_spezies_batch_posts_names_and_normalizes_results_in_input_ord
     request_post = Mock(return_value=response)
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.post", request_post)
 
-    assert normalize_spezies_batch(
+    results = normalize_spezies_batch(
         ["Abies alba Mill.", "not-a-real-species-xyzzy", "Abies albaa"],
         min_confidence=95,
-    ) == [
+    )
+    assert [result.is_normalized for result in results] == [True, False, False]
+    assert [result.value for result in results] == [
         {
             "classification": {},
             "diagnostics": {"confidence": 100, "matchType": "EXACT"},
@@ -350,7 +369,8 @@ def test_normalize_spezies_live_gbif_endpoint() -> None:
             "diagnostics.confidence",
         ],
     )
-    assert result == {
+    assert result.is_normalized
+    assert result.value == {
         "classification": {
             "CLASS": "Pinopsida",
             "FAMILY": "Pinaceae",

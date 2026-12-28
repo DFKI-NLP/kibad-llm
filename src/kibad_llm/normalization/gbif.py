@@ -34,7 +34,7 @@ def normalize_spezies(
     *,
     fill_missing_accepted_usage: bool = False,
     add_comparison_key: bool = False,
-) -> dict[str, Any] | None:
+) -> NormalizationResult:
     """Match a scientific name against GBIF.
 
     Args:
@@ -47,35 +47,15 @@ def normalize_spezies(
             for exact and variant matches with an accepted key and `name:<input>` otherwise.
 
     Returns:
-        The requested fields. Unmatched and below-threshold names return `None` unless a
-        comparison key is requested, in which case only the input-based key is available.
+        A result with the selected fields in `value` and the coverage decision in
+        `is_normalized`. Unmatched and below-threshold names have no value unless a
+        comparison key is requested. Input-based keys do not count as normalized.
 
     Raises:
-        ValueError: If `min_confidence` is not between 0 and 100, inclusive.
-        ValueError: If GBIF returns an invalid match response.
-        requests.RequestException: If the GBIF Species Match API request fails.
-        requests.HTTPError: If the GBIF Species Match API returns a non-200 status code.
+        ValueError: If `min_confidence` is outside 0–100, the response is not a JSON
+            object, or a match lacks the integer confidence required for filtering.
+        requests.RequestException: If the request fails, including an HTTP error.
     """
-    return _normalize_spezies_with_status(
-        name,
-        min_confidence=min_confidence,
-        query_param=query_param,
-        response_fields=response_fields,
-        fill_missing_accepted_usage=fill_missing_accepted_usage,
-        add_comparison_key=add_comparison_key,
-    ).value
-
-
-def _normalize_spezies_with_status(
-    name: str,
-    *,
-    min_confidence: int | None,
-    query_param: str,
-    response_fields: list[str] | None,
-    fill_missing_accepted_usage: bool,
-    add_comparison_key: bool,
-) -> NormalizationResult:
-    """Request a single GBIF match and keep its status for coverage counts."""
     _validate_min_confidence(min_confidence)
 
     response = requests.get(
@@ -104,7 +84,7 @@ def normalize_spezies_batch(
     *,
     fill_missing_accepted_usage: bool = False,
     add_comparison_key: bool = False,
-) -> list[dict[str, Any] | None]:
+) -> list[NormalizationResult]:
     """Match scientific names against GBIF in one request.
 
     Args:
@@ -116,14 +96,14 @@ def normalize_spezies_batch(
         add_comparison_key: Add `comparisonKey` using the same rules as `normalize_spezies`.
 
     Returns:
-        One result per input name in order. Unmatched and below-threshold names return
-        `None` unless an input-based comparison key is requested.
+        One `NormalizationResult` per input in the original order, using the same
+        field selection and coverage rules as `normalize_spezies`.
 
     Raises:
-        ValueError: If `min_confidence` is not between 0 and 100, inclusive.
-        ValueError: If GBIF returns an invalid batch match response.
-        requests.RequestException: If the GBIF Species Match API request fails.
-        requests.HTTPError: If the GBIF Species Match API returns a non-200 status code.
+        ValueError: If `min_confidence` is outside 0–100, the batch exceeds 1,000 names,
+            GBIF does not return a list of one object per requested name, or a match
+            lacks the integer confidence required for filtering.
+        requests.RequestException: If the request fails, including an HTTP error.
     """
     if len(names) > 1000:
         raise ValueError(
@@ -151,7 +131,7 @@ def normalize_spezies_batch(
             response_fields,
             fill_missing_accepted_usage=fill_missing_accepted_usage,
             add_comparison_key=add_comparison_key,
-        ).value
+        )
         for name, result in zip(names, results, strict=True)
     ]
 
@@ -272,7 +252,9 @@ def _normalize_match_result(
         Input-based fallbacks and missing values do not count as successful normalizations.
 
     Raises:
-        ValueError: If the response is invalid or lacks a confidence required for filtering.
+        ValueError: If the response is not a dictionary or a match lacks the integer
+            confidence required for filtering. Nested fields follow the GBIF schema
+            and are not validated here.
     """
     if not isinstance(response, dict):
         raise ValueError("GBIF returned an invalid match response")
@@ -366,7 +348,7 @@ def create_normalizer(arguments: argparse.Namespace) -> Normalizer:
         f"add_comparison_key={arguments.add_comparison_key}"
     )
     return partial(
-        _normalize_spezies_with_status,
+        normalize_spezies,
         min_confidence=arguments.min_confidence,
         query_param=arguments.query_param,
         response_fields=arguments.response_fields,
