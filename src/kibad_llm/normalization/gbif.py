@@ -239,7 +239,7 @@ def _accepted_usage(response: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _meets_confidence(match: dict[str, Any], minimum: int | None) -> bool:
-    """Check the confidence of a live or saved match when a threshold is set."""
+    """Check the confidence of a GBIF match when a threshold is set."""
     if minimum is None:
         return True
     confidence = match.get("diagnostics", {}).get("confidence")
@@ -330,47 +330,6 @@ def _normalize_match_result(
     return NormalizationResult(value=value, is_normalized=is_normalized)
 
 
-def _prepare_reference_value(
-    args: argparse.Namespace, name: str, value: dict[str, Any] | None
-) -> dict[str, Any] | None:
-    """Check a saved GBIF match against the requested options and select its fields."""
-    needs_key = args.add_comparison_key and (
-        args.response_fields is None or "comparisonKey" in args.response_fields
-    )
-    if needs_key and name.strip() and (value is None or "comparisonKey" not in value):
-        raise ValueError(
-            f"Missing comparisonKey for {name!r}. Use references with --add-comparison-key."
-        )
-    if value is None:
-        return None
-    key = value.get("comparisonKey")
-    if (
-        "comparisonKey" in value
-        and key != f"name:{name}"
-        and not (
-            isinstance(key, str) and key.startswith("gbif:") and key.removeprefix("gbif:").strip()
-        )
-    ):
-        raise ValueError(f"Invalid comparisonKey for {name!r}")
-    if value != {"comparisonKey": f"name:{name}"} and not _meets_confidence(
-        value, args.min_confidence
-    ):
-        raise ValueError(
-            f"Saved match for {name!r} is below --min-confidence {args.min_confidence}. "
-            "Regenerate the references with the same threshold."
-        )
-    if key is not None and not args.add_comparison_key:
-        value.pop("comparisonKey")
-        if not value:
-            if key.startswith("gbif:"):
-                raise ValueError(
-                    f"Only a comparison key is saved for {name!r}. "
-                    "Use --add-comparison-key or regenerate references without --response-fields."
-                )
-            return None
-    return _select_fields(value, args.response_fields, args.fill_missing_accepted_usage)
-
-
 CLI_HELP_TEXT = "Normalize species names with the GBIF Species Match API."
 CLI_DESCRIPTION_TEXT = (
     "Match scientific names against GBIF's taxonomy. The returned classification is converted "
@@ -436,5 +395,4 @@ METHOD = NormalizationMethod(
     create_normalizer=create_normalizer,
     help=CLI_HELP_TEXT,
     description=CLI_DESCRIPTION_TEXT,
-    prepare_reference_value=_prepare_reference_value,
 )

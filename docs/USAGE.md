@@ -145,6 +145,8 @@ The general output path is `<write-key>.<read-key>.<method>`. The outer key defa
 
 The [Faktencheck GBIF preset](/configs/experiment/evaluate/faktencheck_gbif_f1_micro_flat.yaml) loads the repository’s [normalized reference dataset](/configs/dataset/references/faktencheck_db_converted_gbif.yaml). Pass that same file to `--reference-path` when normalizing saved predictions. This gives identical scientific names the same comparison key and classification on both sides, even if GBIF has changed since the references were created.
 
+**Normalize references and predictions with the same GBIF options.** For the bundled references, use `--fill-missing-accepted-usage --add-comparison-key` and leave `--query-param`, `--min-confidence` and `--response-fields` at their defaults.
+
 ```bash
 uv run -m kibad_llm.normalization.cli gbif \
   --input-paths predictions.jsonl \
@@ -163,9 +165,11 @@ For a subset such as `dev-set-100`, append `+dataset.allow_missing_predictions=t
 
 With `--reference-path`, the CLI reads saved results for the same input field and method once. The references store names under `taxa`, so the command sets `--reference-parent-keys taxa`. This option defaults to `--parent-keys` and accepts an empty list for inputs at the root.
 
-The CLI reuses each exact input string’s saved value and status, including unresolved names. Only names absent from the file require live GBIF requests. The CLI rejects conflicting results for the same input and leaves the reference file unchanged. If your predictions still contain `gbif_normalized`, rerun the command on the original predictions before using the updated preset.
+For each exact input string, the CLI copies the saved `value` and `is_normalized` unchanged, even for unresolved names. It rejects conflicting results for the same input and leaves the reference file unchanged.
 
-Generate custom references with `--fill-missing-accepted-usage --add-comparison-key` and omit `--response-fields` to retain identifiers, classifications and confidence values. Use the same query parameter and confidence threshold for both files. The CLI never queries GBIF to fill in missing fields for a name already in the references.
+The CLI does not check whether the options match. GBIF options apply only to names absent from the references. For example, setting `--response-fields` only for predictions would leave all saved fields intact for known names and filter only new matches. If you change any GBIF option, regenerate the references first.
+
+If your predictions still contain `gbif_normalized`, rerun the command on the original predictions before using the updated preset.
 
 **Reproducibility.** Live matches can change, including matches for synonyms absent from the references. Keep the normalized predictions and reference revision with the scores. Before scoring previously normalized predictions, check that each input name shared by the two files has the same `comparisonKey`, `usage.key` and `acceptedUsage.key` on both sides. If keys differ, normalize the predictions again with `--reference-path` pointing to the evaluation references.
 
@@ -179,7 +183,7 @@ uv run -m kibad_llm.normalization.cli gbif \
   --min-confidence 98 --fill-missing-accepted-usage --add-comparison-key
 ```
 
-Then run the prediction normalization command with `--min-confidence 98` and `--reference-path references_98.jsonl`. Append `dataset.references.file=references_98.jsonl` to the evaluation command and save this reference file with the scores. The CLI rejects reference matches below the requested threshold, but a saved name-only fallback cannot tell you which threshold produced it.
+Then run the prediction normalization command with `--min-confidence 98` and `--reference-path references_98.jsonl`. Append `dataset.references.file=references_98.jsonl` to the evaluation command and save this reference file with the scores.
 
 Read the seven micro-F1 scores separately. The `ALL` row pools different representations of the same taxa.
 
@@ -218,7 +222,7 @@ GBIF treats *Crassostrea gigas* as a synonym of *Magallana gigas*, so their usag
 | *Magallana gigas*   | `7820753`   | `7820753`           | `EXACT`                 | `gbif:7820753`    |
 | *Plecoptera*        | `216`       | `216`               | `HIGHERRANK`            | `name:Plecoptera` |
 
-All three inputs count as normalized because GBIF supplied taxon data. The `name:` key for *Plecoptera* keeps it distinct from *Insecta* in the comparison. To limit prediction output to the fields used by the preset, pass `--response-fields comparisonKey usage.key acceptedUsage.key classification`.
+All three inputs count as normalized because GBIF supplied taxon data. The `name:` key for *Plecoptera* keeps it distinct from *Insecta* in the comparison. To limit output to the fields used by the preset, pass `--response-fields comparisonKey usage.key acceptedUsage.key classification` when generating both custom references and predictions.
 
 ### Syncing Nextcloud PDFs with the cluster storage
 

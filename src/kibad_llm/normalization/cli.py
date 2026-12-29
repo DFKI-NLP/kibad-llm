@@ -63,7 +63,7 @@ def _iter_saved_results(
 
 
 def _load_references(args: argparse.Namespace) -> dict[str, NormalizationResult]:
-    """Index complete saved results by exact input, checking duplicates before field selection."""
+    """Index saved results by exact input and reject conflicting duplicates."""
     path = args.reference_path
     parent_keys = args.reference_parent_keys
     if parent_keys is None:
@@ -93,10 +93,6 @@ def _create_normalizer(method: NormalizationMethod, args: argparse.Namespace) ->
         return lookup
 
     references = _load_references(args)
-    if method.prepare_reference_value is not None:
-        for name, result in references.items():
-            value = method.prepare_reference_value(args, name, result.value)
-            references[name] = NormalizationResult(value=value, is_normalized=result.is_normalized)
 
     def normalize(name: str) -> NormalizationResult:
         """A saved result is a hit even if it has no value or reports no coverage."""
@@ -231,8 +227,9 @@ def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--reference-path",
         type=Path,
-        help="Read-only normalized JSONL file. Reuse saved results for exact input strings "
-        "and call the normalizer only for missing inputs.",
+        help="Read-only normalized JSONL file. Reuse saved results unchanged for exact input "
+        "strings and normalize only missing inputs. Use the same normalization options "
+        "for references and predictions.",
     )
     parser.add_argument(
         "--reference-parent-keys",

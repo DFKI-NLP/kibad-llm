@@ -342,9 +342,8 @@ def _run_with_cache(monkeypatch, source, cache, *options) -> None:
     )
 
 
-@pytest.mark.parametrize("add_comparison_key", [False, True])
-def test_gbif_cache_queries_only_missing_names(monkeypatch, tmp_path, caplog, add_comparison_key):
-    """Keep cached fallbacks and count matches before filtering out comparison keys."""
+def test_gbif_options_apply_only_to_missing_names(monkeypatch, tmp_path, caplog) -> None:
+    """Reuse the saved match and fallback unchanged despite different live lookup options."""
     cache = tmp_path / "references.jsonl"
     match = {
         "usage": {"key": "216"},
@@ -365,18 +364,20 @@ def test_gbif_cache_queries_only_missing_names(monkeypatch, tmp_path, caplog, ad
     }
     get = Mock(return_value=response)
     monkeypatch.setattr(gbif.requests, "get", get)
-    options = [
+    caplog.set_level(logging.INFO, logger="kibad_llm.normalization.cli")
+
+    _run_with_cache(
+        monkeypatch,
+        source,
+        cache,
         "--reference-parent-keys",
         "taxa",
         "--min-confidence",
-        "97",
+        "98",
         "--fill-missing-accepted-usage",
-    ]
-    if add_comparison_key:
-        options.append("--add-comparison-key")
-    caplog.set_level(logging.INFO, logger="kibad_llm.normalization.cli")
-
-    _run_with_cache(monkeypatch, source, cache, *options, "--response-fields", "acceptedUsage.key")
+        "--response-fields",
+        "acceptedUsage.key",
+    )
 
     get.assert_called_once_with(
         gbif.GBIF_SPECIES_MATCH_URL, params={"scientificName": "insecta"}, timeout=10
@@ -385,8 +386,8 @@ def test_gbif_cache_queries_only_missing_names(monkeypatch, tmp_path, caplog, ad
     output = json.loads((tmp_path / "predictions_names_normalized.jsonl").read_text())
     live = _result({"acceptedUsage": {"key": "123"}}, True)
     assert output["normalized"]["names"]["gbif"] == [
-        _result({"acceptedUsage": {"key": "216"}}, True),
-        _result({} if add_comparison_key else None, False),
+        _result(match, True),
+        fallback,
         live,
         live,
         _result(None, False),
@@ -395,53 +396,18 @@ def test_gbif_cache_queries_only_missing_names(monkeypatch, tmp_path, caplog, ad
     assert "Processed 1 lines, normalized 3 values out of 5 processed." in caplog.messages
 
 
-@pytest.mark.parametrize(
-    ("value", "options", "message"),
-    [
-        (None, ["--add-comparison-key"], "Missing comparisonKey"),
-        ({"usage": {"key": "216"}}, ["--add-comparison-key"], "Missing comparisonKey"),
-        ({"comparisonKey": "name:Other"}, ["--add-comparison-key"], "comparisonKey"),
-        ({"comparisonKey": "gbif:216"}, [], "Only a comparison key"),
-        (
-            {
-                "comparisonKey": "gbif:216",
-                "usage": {"key": "216"},
-                "diagnostics": {"confidence": 97},
-            },
-            ["--min-confidence", "98"],
-            "--min-confidence",
-        ),
-    ],
-)
-def test_gbif_cache_rejects_unusable_references(monkeypatch, tmp_path, value, options, message):
-    """Verify GBIF-specific options and cached keys before querying the service."""
-    cache = tmp_path / "references.jsonl"
-    saved = _result(value, value is not None)
-    reference = {"names": "Insecta", "normalized": {"names": {"gbif": saved}}}
-    cache.write_text(json.dumps(reference) + "\n")
-    source = tmp_path / "input.jsonl"
-    source.write_text('{"names": "Insecta"}\n')
-    monkeypatch.delattr("requests.sessions.Session.request")
-    with pytest.raises(ValueError, match=message):
-        _run_with_cache(monkeypatch, source, cache, *options)
-
-
-@pytest.mark.parametrize("field", ["comparisonKey", "usage.authorship"])
-def test_gbif_cache_keeps_partial_matches_after_field_selection(monkeypatch, tmp_path, field):
-    """Only the saved status distinguishes a partial match from an input-only fallback."""
+def test_gbif_cache_preserves_results_without_comparison_keys(monkeypatch, tmp_path) -> None:
+    """Keep the saved status even if field selection left no taxon data or comparison key."""
     cache = tmp_path / "references.jsonl"
     names = ["Plecoptera", "Unknown"]
-    saved = [
-        _result({"comparisonKey": f"name:{name}"} if field == "comparisonKey" else {}, matched)
-        for name, matched in zip(names, [True, False], strict=True)
-    ]
+    saved = [_result({}, True), _result({}, False)]
     reference = {"names": names, "normalized": {"names": {"gbif": saved}}}
     cache.write_text(json.dumps(reference) + "\n")
     source = tmp_path / "input.jsonl"
     source.write_text(json.dumps({"names": names}) + "\n")
     monkeypatch.delattr("requests.sessions.Session.request")
 
-    _run_with_cache(monkeypatch, source, cache, "--add-comparison-key", "--response-fields", field)
+    _run_with_cache(monkeypatch, source, cache, "--add-comparison-key")
 
     output = json.loads((tmp_path / "input_names_normalized.jsonl").read_text())
     assert output == reference
