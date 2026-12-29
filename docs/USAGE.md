@@ -141,6 +141,8 @@ For a subset such as `dev-set-100`, append `+dataset.allow_missing_predictions=t
 
 Compare the `taxa.scientific_name` and `taxa.gbif_normalized.comparisonKey` rows to see how resolving synonyms changes micro-F1. Check the `support` for species, genus and family separately because GBIF may identify the genus without finding a species. The `ALL` row pools all five fields and mixes different scoring rules.
 
+For ambiguous scientific names, GBIF can select the wrong taxon even when it reports an `EXACT` match. In the bundled references, GBIF matched *Crustacea* (crustaceans) to a bee genus in the family Apidae. Such errors can inflate or deflate scores for the affected taxonomic ranks.
+
 Regenerating the [bundled references](/data/readme.md#github) with both flags took about **2 min 21 s** for 1,825 distinct names. Runtime depends on GBIF response times.
 
 The preset needs `--add-comparison-key` for synonym matching. You can use `--fill-missing-accepted-usage` independently to inspect accepted names.
