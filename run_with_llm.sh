@@ -23,6 +23,9 @@ EOF
 
 # This function runs on the compute node in both launch modes.
 run_job() {
+    # predict saves this id as slurm_job_id, which links a run to the output of its job.
+    echo ">>> SLURM_JOB_ID $SLURM_JOB_ID"
+
     if [[ -n "$CONTAINER_IMAGE" ]]; then
         # Apply the vLLM environment only to the container step, leaving uv on the host.
         (
@@ -71,10 +74,10 @@ cancel_job() {
 }
 
 submit_container_job() {
-    local log_file="logs/slurm/${JOB_NAME}.log"
+    local log_file="slurm_logs/${JOB_NAME}.log"
     local batch_pid tail_pid job_status
 
-    mkdir -p logs/slurm || exit 1
+    mkdir -p slurm_logs || exit 1
     touch "$log_file" || exit 1
     echo ">>> LOG_FILE $log_file"
 
