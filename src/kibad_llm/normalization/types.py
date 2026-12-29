@@ -13,10 +13,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, TypeAlias
 
+from pydantic import BaseModel
 
-@dataclass(frozen=True)
-class NormalizationResult:
-    """Keep the output independent of whether the input counts toward coverage.
+
+class NormalizationResult(BaseModel, frozen=True, extra="forbid", strict=True):
+    """Persist the provider's output and coverage decision together for one input.
 
     Attributes:
         value: Fields to write for this input, or `None` if there is no output.
@@ -41,9 +42,14 @@ class NormalizationMethod:
         create_normalizer: Create a normalizer from the parsed arguments.
         help: Short description shown in the list of subcommands.
         description: Detailed description shown in the subcommand's help.
+        prepare_reference_value: Optional provider-specific checks and output selection
+            for a saved value. The CLI preserves the stored coverage decision.
     """
 
     add_arguments: Callable[[argparse.ArgumentParser], None]
     create_normalizer: Callable[[argparse.Namespace], Normalizer]
     help: str
     description: str
+    prepare_reference_value: (
+        Callable[[argparse.Namespace, str, dict[str, Any] | None], dict[str, Any] | None] | None
+    ) = None

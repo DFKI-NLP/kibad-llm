@@ -8,9 +8,9 @@ metric:
   flatten_dicts: true
   fields:
     - taxa.scientific_name
-    - taxa.gbif_normalized.comparisonKey
-    - taxa.gbif_normalized.usage.key
-    - taxa.gbif_normalized.acceptedUsage.key
-    - taxa.gbif_normalized.classification.SPECIES
-    - taxa.gbif_normalized.classification.GENUS
-    - taxa.gbif_normalized.classification.FAMILY
+    - taxa.normalized.scientific_name.gbif.value.comparisonKey
+    - taxa.normalized.scientific_name.gbif.value.usage.key
+    - taxa.normalized.scientific_name.gbif.value.acceptedUsage.key
+    - taxa.normalized.scientific_name.gbif.value.classification.SPECIES
+    - taxa.normalized.scientific_name.gbif.value.classification.GENUS
+    - taxa.normalized.scientific_name.gbif.value.classification.FAMILY

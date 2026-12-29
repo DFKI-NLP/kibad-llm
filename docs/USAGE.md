@@ -119,7 +119,27 @@ Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options
 
 ### Scientific-name normalization
 
-The GBIF normalizer reads each `scientific_name` and writes the match alongside it in `gbif_normalized`. It looks up each distinct nonblank name once per file and logs how many names and occurrences it normalized. Run `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
+The CLI keeps the original `scientific_name` and writes the complete GBIF result alongside it under `normalized.scientific_name.gbif`. For example, GBIF matched *Plecoptera* only to the class *Insecta*. With the output limited to `classification.CLASS` and `comparisonKey`, the result looks like this.
+
+```json
+{
+  "scientific_name": "Plecoptera",
+  "normalized": {
+    "scientific_name": {
+      "gbif": {
+        "value": {"classification": {"CLASS": "Insecta"}, "comparisonKey": "name:Plecoptera"},
+        "is_normalized": true
+      }
+    }
+  }
+}
+```
+
+`is_normalized` means the provider contributed usable information, including a partial match. For GBIF, a match must pass any confidence threshold and supply a taxon identifier, a taxon name or a named classification rank. Diagnostics alone and a fallback that only repeats the input count as `false`. A blank name skips the request and gets `{"value": null, "is_normalized": false}`.
+
+The CLI logs coverage for distinct inputs and for all occurrences. The flags `--add-comparison-key`, `--fill-missing-accepted-usage` and `--response-fields` affect only `value`. Even a filtered value of `{}` retains the original coverage decision.
+
+The general output path is `<write-key>.<read-key>.<method>`. The outer key defaults to `normalized`. Results for other fields and methods are preserved. For a list of strings, the method contains a list of results in input order. Run `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
 
 #### Comparing scientific names
 
@@ -131,6 +151,7 @@ uv run -m kibad_llm.normalization.cli gbif \
   --output-paths predictions_gbif.jsonl \
   --read-key scientific_name --parent-keys structured taxa \
   --reference-path data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl \
+  --reference-parent-keys taxa \
   --fill-missing-accepted-usage --add-comparison-key
 
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
@@ -140,7 +161,9 @@ uv run -m kibad_llm.evaluate hydra.mode=RUN \
 
 For a subset such as `dev-set-100`, append `+dataset.allow_missing_predictions=true` to the evaluation command and verify that the predictions cover the intended documents.
 
-With `--reference-path`, the CLI reads `scientific_name` and `gbif_normalized` from each reference record’s top-level `taxa` list. It reuses the saved result for each exact input string, including unresolved names. Only names absent from the file require live GBIF requests. The CLI writes new matches to the predictions output and leaves the reference file unchanged.
+With `--reference-path`, the CLI reads saved results for the same input field and method once. The references store names under `taxa`, so the command sets `--reference-parent-keys taxa`. This option defaults to `--parent-keys` and accepts an empty list for inputs at the root.
+
+The CLI reuses each exact input string’s saved value and status, including unresolved names. Only names absent from the file require live GBIF requests. The CLI rejects conflicting results for the same input and leaves the reference file unchanged. If your predictions still contain `gbif_normalized`, rerun the command on the original predictions before using the updated preset.
 
 Generate custom references with `--fill-missing-accepted-usage --add-comparison-key` and omit `--response-fields` to retain identifiers, classifications and confidence values. Use the same query parameter and confidence threshold for both files. The CLI never queries GBIF to fill in missing fields for a name already in the references.
 
@@ -160,8 +183,8 @@ Then run the prediction normalization command with `--min-confidence 98` and `--
 
 Read the seven micro-F1 scores separately. The `ALL` row pools different representations of the same taxa.
 
-- Compare `taxa.scientific_name` with `taxa.gbif_normalized.comparisonKey` to measure the effect of resolving synonyms while retaining unresolved names for exact matching.
-- Compare `taxa.gbif_normalized.usage.key` with `taxa.gbif_normalized.acceptedUsage.key` to see how scores change when synonyms share the accepted record’s identifier. Both rows include higher-rank matches and skip missing identifiers. Check the prediction and reference counts because several names in one paper can collapse to one identifier.
+- Compare `taxa.scientific_name` with `taxa.normalized.scientific_name.gbif.value.comparisonKey` to measure the effect of resolving synonyms while retaining unresolved names for exact matching.
+- Compare `usage.key` and `acceptedUsage.key` under `taxa.normalized.scientific_name.gbif.value` to see how scores change when synonyms share the accepted record’s identifier. Both rows include higher-rank matches and skip missing identifiers. Check the prediction and reference counts because several names in one paper can collapse to one identifier.
 - Check the `support` for species, genus and family separately because GBIF may identify the genus without finding a species.
 
 For ambiguous scientific names, GBIF can select the wrong taxon even when it reports an `EXACT` match. In the bundled references, GBIF matched *Crustacea* (crustaceans) to a bee genus in the family Apidae. Such errors can inflate or deflate scores for the affected taxonomic ranks.

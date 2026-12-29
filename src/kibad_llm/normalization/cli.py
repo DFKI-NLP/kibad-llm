@@ -6,16 +6,17 @@ Functions:
 """
 
 import argparse
+from collections.abc import Iterator
 from functools import lru_cache
 import json
 import logging
 from pathlib import Path
-from typing import Any, overload
+from typing import Any
 
 from tqdm import tqdm
 
 from . import gbif
-from .types import NormalizationMethod, Normalizer
+from .types import NormalizationMethod, NormalizationResult, Normalizer
 
 logger = logging.getLogger(__name__)
 
@@ -24,152 +25,86 @@ NORMALIZATION_METHODS: dict[str, NormalizationMethod] = {
 }
 
 
-@overload
-def _normalize_values(
-    value: str,
-    normalizer: Normalizer,
-) -> tuple[dict[str, Any] | None, int, int]: ...
+def _iter_inputs(
+    obj: object, parent_keys: list[str], read_key: str
+) -> Iterator[tuple[dict[str, Any], list[str]]]:
+    """Yield each input object and its strings in order, traversing lists at any level."""
+    if isinstance(obj, list):
+        for item in obj:
+            yield from _iter_inputs(item, parent_keys, read_key)
+    elif isinstance(obj, dict):
+        if parent_keys:
+            yield from _iter_inputs(obj.get(parent_keys[0]), parent_keys[1:], read_key)
+            return
+        value = obj.get(read_key)
+        if isinstance(value, str):
+            yield obj, [value]
+        elif isinstance(value, list) and all(isinstance(item, str) for item in value):
+            yield obj, value
+        elif value is not None:
+            raise TypeError("Values must be a string or a list of strings")
 
 
-@overload
-def _normalize_values(
-    value: list[str],
-    normalizer: Normalizer,
-) -> tuple[list[dict[str, Any] | None], int, int]: ...
+def _iter_saved_results(
+    obj: object, parent_keys: list[str], read_key: str, write_key: str, method: str
+) -> Iterator[tuple[str, NormalizationResult]]:
+    """Pair scalar or list inputs with the saved results for the selected method."""
+    result_path = f"{write_key}.{read_key}.{method}"
+    for record, values in _iter_inputs(obj, parent_keys, read_key):
+        try:
+            saved = record[write_key][read_key][method]
+        except (KeyError, TypeError) as error:
+            raise ValueError(f"Missing result at {result_path}") from error
+        results = saved if isinstance(record[read_key], list) else [saved]
+        if not isinstance(results, list) or len(results) != len(values):
+            raise ValueError(f"Expected one result per input at {result_path}")
+        for value, item in zip(values, results, strict=True):
+            yield value, NormalizationResult.model_validate(item)
 
 
-def _normalize_values(
-    value: str | list[str],
-    normalizer: Normalizer,
-) -> tuple[dict[str, Any] | None | list[dict[str, Any] | None], int, int]:
-    """Normalize a value or a homogeneous list of values.
-
-    Args:
-        value: A value or a list of values.
-        normalizer: Function used to normalize one value.
-
-    Returns:
-        A tuple consisting of:\n
-            - The normalized value, or a list of normalized values in the original order.
-            - The number of values processed.
-            - The number of values successfully normalized.
-    """
-    if isinstance(value, list):
-        if not all(isinstance(item, str) for item in value):
-            raise TypeError("Values lists must contain only strings")
-        results = [normalizer(item) for item in value]
-        return (
-            [result.value for result in results],
-            len(value),
-            sum(result.is_normalized for result in results),
-        )
-
-    result = normalizer(value)
-    return result.value, 1, int(result.is_normalized)
+def _load_references(args: argparse.Namespace) -> dict[str, NormalizationResult]:
+    """Index complete saved results by exact input, checking duplicates before field selection."""
+    path = args.reference_path
+    parent_keys = args.reference_parent_keys
+    if parent_keys is None:
+        parent_keys = args.parent_keys
+    references: dict[str, NormalizationResult] = {}
+    with path.open(encoding=args.encoding) as stream:
+        for line_number, line in enumerate(stream, 1):
+            try:
+                for value, result in _iter_saved_results(
+                    json.loads(line), parent_keys, args.read_key, args.write_key, args.method
+                ):
+                    if references.setdefault(value, result) != result:
+                        raise ValueError(f"Conflicting results for {value!r}")
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"{path}:{line_number}: {error}") from error
+    if not references:
+        field = ".".join([*parent_keys, args.read_key])
+        raise ValueError(f"No reference results found for {field} in {path}")
+    logger.info("Loaded %d distinct inputs from %s", len(references), path)
+    return references
 
 
-def _process_json_object(
-    json_value: object,
-    parent_keys: list[str],
-    read_key: str,
-    write_key: str,
-    normalizer: Normalizer,
-) -> tuple[int, int]:
-    """Find JSON objects through nested dictionaries and lists, then write normalized values.
+def _create_normalizer(method: NormalizationMethod, args: argparse.Namespace) -> Normalizer:
+    """Reuse saved results across files and cache provider calls for missing inputs."""
+    lookup = lru_cache(maxsize=args.cache_size)(method.create_normalizer(args))
+    if args.reference_path is None:
+        return lookup
 
-    Args:
-        json_value: Current JSON value to process.
-        parent_keys: Remaining dictionary keys to navigate before reading a value.
-        read_key: Key containing the value or list of values to normalize.
-        write_key: Key receiving the normalized value or list of normalized values.
-        normalizer: Function used to normalize one value.
+    references = _load_references(args)
+    if method.prepare_reference_value is not None:
+        for name, result in references.items():
+            value = method.prepare_reference_value(args, name, result.value)
+            references[name] = NormalizationResult(value=value, is_normalized=result.is_normalized)
 
-    Returns:
-        A tuple consisting of:\n
-         - The number of values processed.
-         - The number of values successfully normalized.
-    """
-    num_processed, num_normalized = 0, 0
-    if isinstance(json_value, list):
-        for item in json_value:
-            new_processed, new_normalized = _process_json_object(
-                item,
-                parent_keys,
-                read_key,
-                write_key,
-                normalizer,
-            )
-            num_processed += new_processed
-            num_normalized += new_normalized
-        return num_processed, num_normalized
+    def normalize(name: str) -> NormalizationResult:
+        """A saved result is a hit even if it has no value or reports no coverage."""
+        if name in references:
+            return references[name]
+        return lookup(name)
 
-    if not isinstance(json_value, dict):
-        return 0, 0
-
-    if parent_keys:
-        child = json_value.get(parent_keys[0])
-        if child is not None:
-            new_processed, new_normalized = _process_json_object(
-                child,
-                parent_keys[1:],
-                read_key,
-                write_key,
-                normalizer,
-            )
-            return new_processed, new_normalized
-        return 0, 0
-
-    value = json_value.get(read_key)
-    if value is None:
-        return num_processed, num_normalized
-    if not isinstance(value, (str, list)):
-        raise TypeError("Values must be a string or a list of strings")
-    json_value[write_key], new_processed, new_normalized = _normalize_values(
-        value,
-        normalizer,
-    )
-
-    return new_processed, new_normalized
-
-
-def _collect_values_json_object(
-    json_value: object,
-    parent_keys: list[str],
-    read_key: str,
-) -> list[str]:
-    """Collect values from a JSON object through nested dictionaries and lists.
-
-    Args:
-        json_value: Current JSON value to process.
-        parent_keys: Remaining dictionary keys to navigate before reading a value.
-        read_key: Key containing the value or list of values to collect.
-
-    Returns:
-        A list of values found in the JSON object.
-    """
-    values = []
-    if isinstance(json_value, list):
-        for item in json_value:
-            values.extend(_collect_values_json_object(item, parent_keys, read_key))
-        return values
-
-    if not isinstance(json_value, dict):
-        return []
-
-    if parent_keys:
-        child = json_value.get(parent_keys[0])
-        if child is not None:
-            values.extend(_collect_values_json_object(child, parent_keys[1:], read_key))
-        return values
-
-    value = json_value.get(read_key)
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, list) and all(isinstance(item, str) for item in value):
-        return value
-    raise TypeError("Values must be a string or a list of strings")
+    return normalize
 
 
 def process_json_lines_file(
@@ -181,6 +116,8 @@ def process_json_lines_file(
     parent_keys: list[str] | None = None,
     encoding: str = "utf-8",
     replace_input: bool = False,
+    *,
+    method: str,
 ) -> None:
     """Normalize values in a JSON Lines file.
 
@@ -188,69 +125,68 @@ def process_json_lines_file(
         input_path: Path to the input JSON Lines file.
         output_path: Path to the normalized JSON Lines file.
         read_key: Key to extract the value or list of values from each JSON object.
-        write_key: Key to write the normalized value or list of normalized values to.
+        write_key: Outer key for results grouped by input field and method.
         normalizer: Function returning a `NormalizationResult` for each distinct input.
-            The CLI writes `value` to JSON and uses `is_normalized` to count successes.
+            Each result is written in full, including its normalization status.
         parent_keys: Parent keys to navigate before reading a value. Each level may contain a
             nested dictionary or a list of nested dictionaries.
         encoding: Encoding to use for reading and writing JSON Lines files.
         replace_input: If True, the input file will be replaced with the normalized output.
             A backup of the original input file will be saved to output_path.
-
+        method: Method name under which to store results for this input field.
     """
     logger.info(f"Normalizing values in JSON Lines file: {input_path}")
-    if input_path == output_path:
+    if read_key == write_key:
+        raise ValueError("The read and write keys must be different.")
+    if output_path.exists() and output_path.samefile(input_path):
         raise ValueError("Input and output paths must be different.")
     if output_path.is_file():
         logger.warning(f"Output file {output_path} already exists. It will be overwritten.")
 
-    if replace_input:
-        # in the case of when we want to replace the input file, we first save a backup of
-        # the original input file to the output path and then swap the input and output paths
-        # so that the normalized values are written to the original input file
-        backup_path = output_path
-        input_path.replace(backup_path)
-        logger.info(f"Backup of the original input file was saved to: {backup_path}")
-        output_path = input_path
-        input_path = backup_path
-
-    # first, collect all unique values
-    with open(input_path, encoding=encoding) as input_file:
-        all_values = []
+    all_unique_values: set[str] = set()
+    with input_path.open(encoding=encoding) as input_file:
         for line in input_file:
-            json_obj = json.loads(line)
-            values = _collect_values_json_object(json_obj, parent_keys or [], read_key)
-            all_values.extend(values)
-
-    all_unique_values = set(all_values)
+            for obj, values in _iter_inputs(json.loads(line), parent_keys or [], read_key):
+                existing = obj.get(write_key)
+                if existing is not None and (
+                    not isinstance(existing, dict)
+                    or not isinstance(existing.get(read_key, {}), dict)
+                ):
+                    raise ValueError(f"Expected an object at {write_key}.{read_key}")
+                all_unique_values.update(values)
     logger.info(
         f"Unique values found for key={read_key} and parent_keys={parent_keys}: {len(all_unique_values)}"
     )
 
-    # then, normalize all unique values (show progress bar since this may take some time)
     normalization_by_input = {
         value: normalizer(value) for value in tqdm(sorted(all_unique_values))
     }
     num_unique_normalized = sum(result.is_normalized for result in normalization_by_input.values())
     logger.info(f"Normalized values found: {num_unique_normalized}")
 
-    # finally, process the file again and write normalized values
+    if replace_input:
+        input_path.replace(output_path)
+        logger.info(f"Backup of the original input file was saved to: {output_path}")
+        input_path, output_path = output_path, input_path
+
     num_processed, num_normalized, num_lines = 0, 0, 0
-    with open(input_path, encoding=encoding) as input_file:
-        with open(output_path, "w", encoding=encoding) as output_file:
-            for line in input_file:
-                json_obj = json.loads(line)
-                new_processed, new_normalized = _process_json_object(
-                    json_obj,
-                    parent_keys or [],
-                    read_key,
-                    write_key,
-                    normalization_by_input.__getitem__,
-                )
-                num_processed += new_processed
-                num_normalized += new_normalized
-                output_file.write(json.dumps(json_obj, ensure_ascii=False) + "\n")
-                num_lines += 1
+    with (
+        input_path.open(encoding=encoding) as input_file,
+        output_path.open("w", encoding=encoding) as output_file,
+    ):
+        for line in input_file:
+            json_obj = json.loads(line)
+            for obj, values in _iter_inputs(json_obj, parent_keys or [], read_key):
+                results = [normalization_by_input[value] for value in values]
+                saved = [result.model_dump() for result in results]
+                if obj.get(write_key) is None:
+                    obj[write_key] = {}
+                methods = obj[write_key].setdefault(read_key, {})
+                methods[method] = saved if isinstance(obj[read_key], list) else saved[0]
+                num_processed += len(results)
+                num_normalized += sum(result.is_normalized for result in results)
+            output_file.write(json.dumps(json_obj, ensure_ascii=False) + "\n")
+            num_lines += 1
     logger.info(
         f"Processed {num_lines} lines, normalized {num_normalized} values out of {num_processed} processed."
     )
@@ -289,9 +225,20 @@ def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--write-key",
-        default=None,
-        help="Key to write the normalized value or list of normalized values to. "
-        "If not provided, the result will be written to '{method}_normalized'.",
+        default="normalized",
+        help="Outer key for complete results stored under {write_key}.{read_key}.{method}.",
+    )
+    parser.add_argument(
+        "--reference-path",
+        type=Path,
+        help="Read-only normalized JSONL file. Reuse saved results for exact input strings "
+        "and call the normalizer only for missing inputs.",
+    )
+    parser.add_argument(
+        "--reference-parent-keys",
+        nargs="*",
+        help="Path to inputs in the reference file. Defaults to --parent-keys. "
+        "Pass without keys to read from the root.",
     )
     parser.add_argument(
         "--parent-keys",
@@ -334,7 +281,6 @@ def main() -> None:
 
     args = parser.parse_args()
     method = NORMALIZATION_METHODS[args.method]
-    write_key = args.write_key or f"{args.method}_normalized"
 
     if args.output_paths is not None:
         if len(args.input_paths) != len(args.output_paths):
@@ -354,19 +300,19 @@ def main() -> None:
                 for input_path in args.input_paths
             ]
 
-    reference_path = getattr(args, "reference_path", None)
-    if reference_path is not None:
+    if args.reference_path is not None:
         write_paths = output_paths + args.input_paths if args.replace_input else output_paths
-        if any(path.exists() and path.samefile(reference_path) for path in write_paths):
+        if any(path.exists() and path.samefile(args.reference_path) for path in write_paths):
             raise ValueError("Cannot overwrite or replace the file specified by --reference-path.")
 
-    normalizer = lru_cache(maxsize=args.cache_size)(method.create_normalizer(args))
+    normalizer = _create_normalizer(method, args)
     for input_path, output_path in zip(args.input_paths, output_paths):
         process_json_lines_file(
             input_path=input_path,
             read_key=args.read_key,
             output_path=output_path,
-            write_key=write_key,
+            write_key=args.write_key,
+            method=args.method,
             parent_keys=args.parent_keys,
             normalizer=normalizer,
             encoding=args.encoding,

@@ -193,13 +193,13 @@ def test_faktencheck_gbif_references(faktencheck_gbif_preset) -> None:
     ]
     assert named_taxa
     for taxon in named_taxa:
-        assert taxon["gbif_normalized"]["comparisonKey"]
+        assert taxon["normalized"]["scientific_name"]["gbif"]["value"]["comparisonKey"]
 
 
 def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, monkeypatch) -> None:
-    """Reuse exact and higher-rank matches offline, including their classifications."""
+    """Reuse exact matches, higher-rank matches and unresolved names offline."""
     source = tmp_path / "predictions.jsonl"
-    names = ["Escherichia coli", "Plecoptera"]
+    names = ["Escherichia coli", "Plecoptera", "Diplosoma sp."]
     taxa = [{"scientific_name": name} for name in names]
     source.write_text(json.dumps({"structured": {"taxa": taxa}}) + "\n", encoding="utf-8")
     references = faktencheck_gbif_preset.dataset.references
@@ -219,6 +219,8 @@ def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, mon
             "taxa",
             "--reference-path",
             references.file,
+            "--reference-parent-keys",
+            "taxa",
             "--fill-missing-accepted-usage",
             "--add-comparison-key",
         ],
@@ -229,12 +231,20 @@ def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, mon
     output = tmp_path / "predictions_scientific_name_normalized.jsonl"
     predicted = json.loads(output.read_text(encoding="utf-8"))["structured"]["taxa"]
     expected = {
-        taxon["scientific_name"]: taxon["gbif_normalized"]
+        taxon["scientific_name"]: taxon["normalized"]["scientific_name"]["gbif"]
         for paper in instantiate(references, _convert_="all").values()
         for taxon in paper["taxa"] or []
         if taxon["scientific_name"] in names
     }
-    assert [taxon["gbif_normalized"] for taxon in predicted] == [expected[name] for name in names]
+    results = [taxon["normalized"]["scientific_name"]["gbif"] for taxon in predicted]
+    assert results == [expected[name] for name in names]
+    exact, higher, unresolved = results
+    assert exact["is_normalized"] is True
+    assert higher["value"]["comparisonKey"] == "name:Plecoptera"
+    assert higher["value"]["diagnostics"]["matchType"] == "HIGHERRANK"
+    assert higher["is_normalized"] is True
+    assert unresolved["value"] == {"comparisonKey": "name:Diplosoma sp."}
+    assert unresolved["is_normalized"] is False
 
 
 def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:
@@ -249,27 +259,30 @@ def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:
             "FAMILY": "Ostreidae",
         },
     }
-    synonym = {
-        "scientific_name": "Crassostrea gigas",
-        "gbif_normalized": {**shared, "usage": {"key": "2286069"}},
-    }
-    accepted = {
-        "scientific_name": "Magallana gigas",
-        "gbif_normalized": {**shared, "usage": {"key": "7820753"}},
-    }
+
+    def taxon(name: str, usage_key: str) -> dict:
+        """Associate each name with its own GBIF usage and the shared accepted taxon."""
+        result = {
+            "value": {**shared, "usage": {"key": usage_key}},
+            "is_normalized": True,
+        }
+        return {"scientific_name": name, "normalized": {"scientific_name": {"gbif": result}}}
+
+    synonym = taxon("Crassostrea gigas", "2286069")
+    accepted = taxon("Magallana gigas", "7820753")
     metric.update(
         prediction={"taxa": [synonym]}, reference={"taxa": [accepted]}, record_id="paper"
     )
     scores = metric.compute()
-    assert scores["taxa.gbif_normalized.usage.key"]["support"] == 1
+    assert scores["taxa.normalized.scientific_name.gbif.value.usage.key"]["support"] == 1
     assert {field: scores[field]["f1"] for field in faktencheck_gbif_preset.metric.fields} == {
         "taxa.scientific_name": 0,
-        "taxa.gbif_normalized.comparisonKey": 1,
-        "taxa.gbif_normalized.usage.key": 0,
-        "taxa.gbif_normalized.acceptedUsage.key": 1,
-        "taxa.gbif_normalized.classification.SPECIES": 1,
-        "taxa.gbif_normalized.classification.GENUS": 1,
-        "taxa.gbif_normalized.classification.FAMILY": 1,
+        "taxa.normalized.scientific_name.gbif.value.comparisonKey": 1,
+        "taxa.normalized.scientific_name.gbif.value.usage.key": 0,
+        "taxa.normalized.scientific_name.gbif.value.acceptedUsage.key": 1,
+        "taxa.normalized.scientific_name.gbif.value.classification.SPECIES": 1,
+        "taxa.normalized.scientific_name.gbif.value.classification.GENUS": 1,
+        "taxa.normalized.scientific_name.gbif.value.classification.FAMILY": 1,
     }
 
 
