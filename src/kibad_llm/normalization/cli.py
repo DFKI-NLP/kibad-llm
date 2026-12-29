@@ -3,6 +3,9 @@
 Functions:
     process_json_lines_file: Normalize values in a JSON Lines file with a normalizer.
     main: Run the command-line interface.
+
+Attributes:
+    NORMALIZATION_METHODS: Registered providers keyed by CLI subcommand.
 """
 
 import argparse
@@ -28,7 +31,21 @@ NORMALIZATION_METHODS: dict[str, NormalizationMethod] = {
 def _iter_inputs(
     obj: object, parent_keys: list[str], read_key: str
 ) -> Iterator[tuple[dict[str, Any], list[str]]]:
-    """Yield each input object and its strings in order, traversing lists at any level."""
+    """Find input fields in a JSON value, traversing lists at any level.
+
+    Skip missing and null fields and wrap scalar strings in one-item lists.
+
+    Args:
+        obj: Decoded JSON value to search.
+        parent_keys: Path to the records, or an empty list for the root.
+        read_key: Field containing a string or list of strings.
+
+    Yields:
+        Each record paired with its list of strings in input order.
+
+    Raises:
+        TypeError: If a non-null input is neither a string nor a list of strings.
+    """
     if isinstance(obj, list):
         for item in obj:
             yield from _iter_inputs(item, parent_keys, read_key)
@@ -48,7 +65,23 @@ def _iter_inputs(
 def _iter_saved_results(
     obj: object, parent_keys: list[str], read_key: str, write_key: str, method: str
 ) -> Iterator[tuple[str, NormalizationResult]]:
-    """Pair scalar or list inputs with the saved results for the selected method."""
+    """Pair each input with its saved result in the original order.
+
+    Args:
+        obj: Decoded JSON value from the reference file.
+        parent_keys: Path to the records, or an empty list for the root.
+        read_key: Field containing the original strings.
+        write_key: Field containing results grouped by input field and method.
+        method: Normalization method whose results to read.
+
+    Yields:
+        Each input string and its validated result at `write_key.read_key.method`.
+
+    Raises:
+        TypeError: If a non-null input is neither a string nor a list of strings.
+        ValueError: If results are missing, invalid or do not correspond one-to-one
+            with the inputs.
+    """
     result_path = f"{write_key}.{read_key}.{method}"
     for record, values in _iter_inputs(obj, parent_keys, read_key):
         try:
@@ -117,8 +150,7 @@ def _create_normalizer(args: argparse.Namespace) -> Normalizer:
             reuses `--parent-keys`. Passing it without keys selects the root.
 
     Returns:
-        A normalizer that reuses exact reference results and caches provider calls
-        for inputs absent from the references.
+        A normalizer that reuses saved results and caches lookups for missing inputs.
 
     Raises:
         ValueError: If the provider rejects its options or the references are invalid.
@@ -142,7 +174,14 @@ def _create_normalizer(args: argparse.Namespace) -> Normalizer:
     )
 
     def normalize(name: str) -> NormalizationResult:
-        """A saved result is a hit even if it has no value or reports no coverage."""
+        """Look up one input by its exact spelling.
+
+        Args:
+            name: Original input string.
+
+        Returns:
+            The saved result, even if unresolved, or a provider result for a new input.
+        """
         if name in references:
             return references[name]
         return lookup(name)
@@ -162,21 +201,34 @@ def process_json_lines_file(
     *,
     method: str,
 ) -> None:
-    """Normalize values in a JSON Lines file.
+    """Normalize each distinct input once and write results in input order.
+
+    Missing and null fields are skipped. A list of inputs produces a list of
+    results. Existing results for other input fields and methods are preserved.
 
     Args:
         input_path: Path to the input JSON Lines file.
-        output_path: Path to the normalized JSON Lines file.
-        read_key: Key to extract the value or list of values from each JSON object.
-        write_key: Outer key for results grouped by input field and method.
-        normalizer: Function returning a `NormalizationResult` for each distinct input.
-            Each result is written in full, including its normalization status.
-        parent_keys: Parent keys to navigate before reading a value. Each level may contain a
-            nested dictionary or a list of nested dictionaries.
-        encoding: Encoding to use for reading and writing JSON Lines files.
-        replace_input: If True, the input file will be replaced with the normalized output.
-            A backup of the original input file will be saved to output_path.
-        method: Method name under which to store results for this input field.
+        output_path: Destination for normalized records, or for the original file
+            when `replace_input` is enabled. An existing file is overwritten.
+        read_key: Field containing a string or list of strings.
+        write_key: Field containing results grouped by input field and method.
+        normalizer: Callable returning a
+            [`NormalizationResult`][kibad_llm.normalization.types.NormalizationResult]
+            for one string.
+        parent_keys: Path to the records, traversing lists at any level. Defaults
+            to the root of each JSON value.
+        encoding: Text encoding for both files.
+        replace_input: After normalization succeeds, move the original file to
+            `output_path` and write the normalized records to `input_path`.
+
+    Keyword Args:
+        method: Method name under which to store results at `write_key.read_key`.
+
+    Raises:
+        ValueError: If the keys are identical, the paths refer to the same file,
+            a line is invalid JSON or an existing field cannot hold the results.
+        TypeError: If a non-null input is neither a string nor a list of strings.
+        OSError: If a file cannot be read, moved or written.
     """
     logger.info(f"Normalizing values in JSON Lines file: {input_path}")
     if read_key == write_key:
@@ -237,7 +289,11 @@ def process_json_lines_file(
 
 
 def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add JSON Lines processing options to a command-line parser."""
+    """Register file, reference and cache options shared by all methods.
+
+    Args:
+        parser: Subcommand parser to extend with the shared options.
+    """
     parser.add_argument(
         "--input-paths",
         required=True,
@@ -305,7 +361,18 @@ def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def main() -> None:
-    """Parse command-line arguments and normalize values in one or multiple JSON Lines files."""
+    """Parse the command line and normalize one or more JSON Lines files.
+
+    All files share one normalizer and optional reference lookup. See
+    [`process_json_lines_file`][kibad_llm.normalization.cli.process_json_lines_file]
+    for per-file behavior and errors.
+
+    Raises:
+        SystemExit: If the parser displays help or rejects the command line.
+        ValueError: If input and output counts differ, a write would overwrite
+            the reference file, or provider options or reference data are invalid.
+        OSError: If the reference file cannot be read.
+    """
     parser = argparse.ArgumentParser(
         description="Normalize values in one or multiple JSON Lines files.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,

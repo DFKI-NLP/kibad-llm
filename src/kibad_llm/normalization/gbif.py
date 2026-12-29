@@ -3,6 +3,7 @@
 Functions:
     normalize_spezies: Match a scientific name against GBIF.
     normalize_spezies_batch: Resolve multiple scientific names in one GBIF request.
+    add_arguments: Register GBIF options on the command-line parser.
     create_normalizer: Create a normalizer that reports coverage to the CLI.
 
 Attributes:
@@ -37,23 +38,25 @@ def normalize_spezies(
 ) -> NormalizationResult:
     """Match a scientific name against GBIF.
 
-    Blank names have no value and are skipped without querying GBIF.
+    Blank names skip the request and have no value. A match counts as normalized if
+    it passes the confidence threshold and supplies a taxon identifier, name or
+    classification at any rank. Unmatched and below-threshold names have no value
+    unless a comparison key is requested. A fallback key alone contributes no coverage.
 
     Args:
-        name: Species name to resolve.
-        min_confidence: Optional minimum GBIF match confidence percentage required to return a name.
+        name: Scientific name to resolve.
+        min_confidence: Minimum match confidence percentage, or `None` to skip filtering.
         query_param: Query parameter name used to send `name` to GBIF.
-        response_fields: Fields to keep after adding optional fields. Defaults to all fields.
+        response_fields: Paths to keep after adding optional fields, such as
+            `classification.GENUS`. Use `None` for all fields or an empty list for none.
+
+    Keyword Args:
         fill_missing_accepted_usage: Copy an accepted usage into a missing `acceptedUsage`.
         add_comparison_key: Add `comparisonKey` for nonblank names. Use `gbif:<accepted key>`
             for exact and variant matches with an accepted key and `name:<input>` otherwise.
 
     Returns:
-        A result with the selected fields in `value`. A match that passes the confidence
-        threshold counts as normalized if GBIF supplies a taxon identifier, name or
-        classification, even at a higher rank. A fallback key alone contributes no
-        coverage. Unmatched and below-threshold names have no value unless a comparison
-        key is requested.
+        The selected fields and the coverage decision made before field selection.
 
     Raises:
         ValueError: If `min_confidence` is outside 0–100, the response is not a JSON
@@ -94,18 +97,21 @@ def normalize_spezies_batch(
     """Match scientific names against GBIF in one request.
 
     Blank names keep their positions in the output but are omitted from the request.
+    Matching, field selection and coverage follow the same rules as
+    [`normalize_spezies`][kibad_llm.normalization.gbif.normalize_spezies].
 
     Args:
         names: Scientific names to resolve. GBIF accepts up to 1,000 names per request.
-        min_confidence: Optional minimum GBIF match confidence percentage required to return a name.
+        min_confidence: Minimum match confidence percentage, or `None` to skip filtering.
         query_param: Request-object field name used to send each scientific name to GBIF.
         response_fields: Fields to keep after adding optional fields. Defaults to all fields.
+
+    Keyword Args:
         fill_missing_accepted_usage: Copy an accepted usage into a missing `acceptedUsage`.
-        add_comparison_key: Add `comparisonKey` using the same rules as `normalize_spezies`.
+        add_comparison_key: Add `comparisonKey` for each nonblank name.
 
     Returns:
-        One `NormalizationResult` per input in the original order, using the same
-        field selection and coverage rules as `normalize_spezies`.
+        One `NormalizationResult` per input in the original order.
 
     Raises:
         ValueError: If `min_confidence` is outside 0–100, the batch exceeds 1,000 names,
@@ -226,7 +232,18 @@ def _filter_nested_dict(
 
 
 def _accepted_usage(response: dict[str, Any]) -> dict[str, Any] | None:
-    """Prefer GBIF's accepted record and never promote a synonym to its own accepted name."""
+    """Find the accepted name usage for a GBIF match.
+
+    The matched `usage` can stand in for a missing `acceptedUsage` if GBIF does
+    not mark it as a synonym and its status is `ACCEPTED`, `PROVISIONALLY_ACCEPTED`
+    or omitted.
+
+    Args:
+        response: GBIF match with any available usage records and synonym flag.
+
+    Returns:
+        GBIF's `acceptedUsage`, the eligible `usage` or `None` if neither qualifies.
+    """
     accepted = response.get("acceptedUsage")
     if accepted:
         return accepted
@@ -239,7 +256,18 @@ def _accepted_usage(response: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _meets_confidence(match: dict[str, Any], minimum: int | None) -> bool:
-    """Check the confidence of a GBIF match when a threshold is set."""
+    """Check a GBIF match against the confidence threshold.
+
+    Args:
+        match: GBIF match containing the score in `diagnostics.confidence`.
+        minimum: Minimum confidence percentage, or `None` to skip filtering.
+
+    Returns:
+        Whether filtering is disabled or the score reaches the minimum.
+
+    Raises:
+        ValueError: If filtering is enabled and the score is missing or not an integer.
+    """
     if minimum is None:
         return True
     confidence = match.get("diagnostics", {}).get("confidence")
@@ -249,7 +277,14 @@ def _meets_confidence(match: dict[str, Any], minimum: int | None) -> bool:
 
 
 def _has_taxon_data(result: dict[str, Any]) -> bool:
-    """Check whether GBIF supplied a taxon identifier or name at any rank."""
+    """Determine normalization coverage before selecting output fields.
+
+    Args:
+        result: Match after confidence filtering, with classification names keyed by rank.
+
+    Returns:
+        Whether the match supplies a nonblank taxon identifier or name at any rank.
+    """
     fields = ("key", "name", "canonicalName", "normalizedName", "formattedName", "genericName")
     for record in ("usage", "acceptedUsage"):
         usage: dict[str, Any] = result.get(record) or {}
@@ -264,7 +299,17 @@ def _has_taxon_data(result: dict[str, Any]) -> bool:
 def _select_fields(
     result: dict[str, Any], response_fields: list[str] | None, fill_missing_accepted_usage: bool
 ) -> dict[str, Any]:
-    """Apply output options without changing the coverage decision."""
+    """Fill an optional accepted usage before selecting output fields.
+
+    Args:
+        result: Match or fallback to prepare for output.
+        response_fields: Dot-separated paths to keep, or `None` for all fields.
+        fill_missing_accepted_usage: Add a copy of an eligible `usage` to `result`
+            in place if `acceptedUsage` is missing.
+
+    Returns:
+        The selected fields, or `result` itself when all fields are requested.
+    """
     if fill_missing_accepted_usage and not result.get("acceptedUsage"):
         accepted = _accepted_usage(result)
         if accepted:
@@ -285,19 +330,22 @@ def _normalize_match_result(
 ) -> NormalizationResult:
     """Prepare a GBIF match and optional comparison fields before selecting output fields.
 
+    A partial match can contribute taxon data even when the comparison key falls
+    back to the original input.
+
     Args:
         name: Original input used for the fallback comparison key.
-        response: Response object returned for a single GBIF name-match request.
+        response: GBIF response for one name, from a single request or a batch.
         min_confidence: Minimum acceptable GBIF match confidence percentage, or `None` to
             disable confidence filtering.
         response_fields: Nested paths to keep or `None` for all fields.
+
+    Keyword Args:
         fill_missing_accepted_usage: Include the accepted record for non-synonyms.
         add_comparison_key: Include an accepted taxon identifier or the original input.
 
     Returns:
         The requested fields and the normalization status determined before field selection.
-        A partial match can contribute taxon data even when the comparison key falls
-        back to the original input.
 
     Raises:
         ValueError: If the response is not a dictionary or a match lacks the integer
@@ -338,7 +386,11 @@ CLI_DESCRIPTION_TEXT = (
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add GBIF Species Match API options to a command-line parser."""
+    """Register GBIF Species Match API options.
+
+    Args:
+        parser: Subcommand parser to extend with GBIF options.
+    """
     parser.add_argument(
         "--min-confidence",
         type=int,
@@ -372,7 +424,18 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def create_normalizer(arguments: argparse.Namespace) -> Normalizer:
-    """Create a GBIF normalizer that returns the selected fields and normalization status."""
+    """Bind CLI options to [`normalize_spezies`][kibad_llm.normalization.gbif.normalize_spezies].
+
+    Args:
+        arguments: Options parsed by a parser configured with
+            [`add_arguments`][kibad_llm.normalization.gbif.add_arguments].
+
+    Returns:
+        A callable that normalizes one scientific name using the selected options.
+
+    Raises:
+        ValueError: If `min_confidence` is outside the inclusive range from 0 to 100.
+    """
     logger.info(
         f"Creating GBIF normalizer with query_param={arguments.query_param}, "
         f"response_fields={arguments.response_fields}, min_confidence={arguments.min_confidence}, "

@@ -175,7 +175,11 @@ def test_faktencheck_f1_excludes_measures(faktencheck_f1_presets) -> None:
 
 @pytest.fixture
 def faktencheck_gbif_preset() -> DictConfig:
-    """Load the GBIF preset with its default references."""
+    """Load the Faktencheck GBIF evaluation preset.
+
+    Returns:
+        The composed Hydra configuration with the bundled references and micro-F1 metric.
+    """
     return cfg_global(
         config_name="evaluate.yaml",
         overrides=["experiment/evaluate=faktencheck_gbif_f1_micro_flat"],
@@ -183,7 +187,11 @@ def faktencheck_gbif_preset() -> DictConfig:
 
 
 def test_faktencheck_gbif_references(faktencheck_gbif_preset) -> None:
-    """Every nonblank scientific name in the bundled references has a comparison key."""
+    """Check that every nonblank scientific name in the references has a comparison key.
+
+    Args:
+        faktencheck_gbif_preset: Configuration selecting the bundled reference dataset.
+    """
     references = instantiate(faktencheck_gbif_preset.dataset.references, _convert_="all")
     named_taxa = [
         taxon
@@ -197,7 +205,13 @@ def test_faktencheck_gbif_references(faktencheck_gbif_preset) -> None:
 
 
 def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, monkeypatch) -> None:
-    """Reuse exact matches, higher-rank matches and unresolved names offline."""
+    """Reuse exact matches, higher-rank matches and unresolved names offline.
+
+    Args:
+        faktencheck_gbif_preset: Configuration identifying the references used for scoring.
+        tmp_path: Directory for the sample predictions and normalized output.
+        monkeypatch: Disable HTTP and pass the reference path to the normalization CLI.
+    """
     source = tmp_path / "predictions.jsonl"
     names = ["Escherichia coli", "Plecoptera", "Diplosoma sp."]
     taxa = [{"scientific_name": name} for name in names]
@@ -248,7 +262,11 @@ def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, mon
 
 
 def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:
-    """Synonyms have different usage keys but share the accepted key and taxonomic ranks."""
+    """Check which name, identifier and rank scores credit a synonym.
+
+    Args:
+        faktencheck_gbif_preset: Configuration defining the metric and its seven fields.
+    """
     metric = instantiate(faktencheck_gbif_preset.metric, _convert_="all")
     shared = {
         "comparisonKey": "gbif:7820753",
@@ -261,7 +279,15 @@ def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:
     }
 
     def taxon(name: str, usage_key: str) -> dict:
-        """Associate each name with its own GBIF usage and the shared accepted taxon."""
+        """Build a taxon record for the synonym or the accepted name.
+
+        Args:
+            name: Scientific name as written in the prediction or reference.
+            usage_key: GBIF identifier for that name.
+
+        Returns:
+            A taxon with its own usage and the shared accepted key and classification.
+        """
         result = {
             "value": {**shared, "usage": {"key": usage_key}},
             "is_normalized": True,

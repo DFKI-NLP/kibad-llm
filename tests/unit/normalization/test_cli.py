@@ -17,18 +17,36 @@ from kibad_llm.normalization.types import NormalizationMethod, NormalizationResu
 
 
 def _result(value, is_normalized: bool) -> dict:
-    """Return the expected JSON object for one input and provider."""
+    """Build a serialized normalization result for a test record.
+
+    Args:
+        value: Provider output to store, including malformed values for validation tests.
+        is_normalized: Whether the provider supplied usable data before field selection.
+
+    Returns:
+        The two fields stored under the method name.
+    """
     return {"value": value, "is_normalized": is_normalized}
 
 
 def _run_cli(monkeypatch, *args) -> None:
-    """Run the CLI with paths and options in their command-line order."""
+    """Run the normalization CLI in the current process.
+
+    Args:
+        monkeypatch: Replace `sys.argv` for the duration of the test.
+        *args: Subcommand, options and values to convert to command-line strings.
+    """
     monkeypatch.setattr(sys, "argv", ["normalization", *map(str, args)])
     main()
 
 
 def test_process_json_lines_file_preserves_fields_methods_and_order(tmp_path, caplog) -> None:
-    """Process nested values once and skip missing or null fields without changing siblings."""
+    """Process distinct nested values once and preserve sibling results and input order.
+
+    Args:
+        tmp_path: Directory for the nested input and normalized output.
+        caplog: Capture coverage counts for distinct names and repeated occurrences.
+    """
     source = tmp_path / "input.jsonl"
     output = tmp_path / "output.jsonl"
     sibling = _result({"label": "saved"}, True)
@@ -74,7 +92,12 @@ def test_process_json_lines_file_preserves_fields_methods_and_order(tmp_path, ca
 
 @pytest.mark.parametrize("value", [42, ["Abies alba", {"species": "Pinus sylvestris"}]])
 def test_process_json_lines_file_rejects_non_strings(value, tmp_path) -> None:
-    """Reject malformed scalars and lists before calling the provider."""
+    """Reject malformed scalars and lists before calling the provider.
+
+    Args:
+        value: Invalid scalar or mixed list in the species field.
+        tmp_path: Directory for the malformed input and intended output.
+    """
     source = tmp_path / "input.jsonl"
     source.write_text(json.dumps({"species": value}) + "\n")
     normalize = Mock()
@@ -94,7 +117,14 @@ def test_process_json_lines_file_rejects_non_strings(value, tmp_path) -> None:
     ("args", "expected"), [([], gbif.METHOD.help), (["gbif"], gbif.METHOD.description)]
 )
 def test_main_shows_provider_help(monkeypatch, capsys, args, expected) -> None:
-    """Use the provider's short help and full subcommand description."""
+    """Show the provider's short help or its full subcommand description.
+
+    Args:
+        monkeypatch: Supply the command line for the help request.
+        capsys: Capture the parser's help text.
+        args: Subcommand arguments preceding `--help`, empty for the main parser.
+        expected: Provider text expected in the selected help screen.
+    """
     with pytest.raises(SystemExit) as exc:
         _run_cli(monkeypatch, *args, "--help")
     assert exc.value.code == 0
@@ -102,7 +132,12 @@ def test_main_shows_provider_help(monkeypatch, capsys, args, expected) -> None:
 
 
 def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path) -> None:
-    """The GBIF CLI returns the complete match and its normalization status by default."""
+    """Check the default output path and the complete match returned by the GBIF CLI.
+
+    Args:
+        monkeypatch: Capture the file processor's arguments and simulate a GBIF match.
+        tmp_path: Parent of the input path used to derive the output filename.
+    """
     process = Mock()
     response = Mock()
     response.json.return_value = {
@@ -151,7 +186,14 @@ def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path
 def test_gbif_counts_partial_matches_after_field_selection(
     monkeypatch, tmp_path, caplog, fields
 ) -> None:
-    """Count higher-rank matches even when the selected fields hide all taxon data."""
+    """Count higher-rank matches even when the selected fields hide all taxon data.
+
+    Args:
+        monkeypatch: Substitute GBIF responses for the three distinct names.
+        tmp_path: Directory for the scalar and list inputs and their results.
+        caplog: Capture coverage counts across both input lines.
+        fields: Response paths to retain after matching.
+    """
     source = tmp_path / "input.jsonl"
     source.write_text(
         '{"taxa": [{"name": "Plecoptera"}, {"name": "Unknown"}]}\n'
@@ -165,7 +207,18 @@ def test_gbif_counts_partial_matches_after_field_selection(
     }
 
     def match_name(url, *, params, timeout):
-        """Return a GBIF response for the requested scientific name."""
+        """Simulate a single GBIF lookup.
+
+        Args:
+            url: Match endpoint supplied by the caller.
+
+        Keyword Args:
+            params: Query parameters containing the scientific name.
+            timeout: Request timeout in seconds, unused by the mock.
+
+        Returns:
+            A mock response whose JSON is the match for the requested name.
+        """
         response = Mock()
         response.json.return_value = matches[params["scientificName"]]
         return response
@@ -215,7 +268,14 @@ def test_gbif_counts_partial_matches_after_field_selection(
 
 @pytest.fixture
 def local_provider(monkeypatch) -> Mock:
-    """Register a provider without GBIF options or reference processing."""
+    """Register a local provider for testing the shared CLI behavior.
+
+    Args:
+        monkeypatch: Temporarily add the provider to the method registry.
+
+    Returns:
+        A mock normalizer that records lookups and returns a fixed label.
+    """
     normalize = Mock(return_value=NormalizationResult(value={"label": "new"}, is_normalized=True))
     method = NormalizationMethod(
         add_arguments=lambda parser: None,
@@ -229,7 +289,14 @@ def local_provider(monkeypatch) -> Mock:
 
 @pytest.mark.parametrize("existing", ["old result", {"labels": 42}])
 def test_invalid_output_path_preserves_input(monkeypatch, tmp_path, local_provider, existing):
-    """Detect incompatible output fields before normalizing or replacing a file."""
+    """Detect incompatible output fields before normalizing or replacing a file.
+
+    Args:
+        monkeypatch: Supply the in-place normalization command.
+        tmp_path: Directory for the original file and its potential backup.
+        local_provider: Track whether validation stops the lookup.
+        existing: Incompatible value at the output key or its nested input key.
+    """
     source = tmp_path / "input.jsonl"
     original = json.dumps({"labels": "Unknown", "normalized": existing}) + "\n"
     source.write_text(original)
@@ -252,7 +319,15 @@ def test_invalid_output_path_preserves_input(monkeypatch, tmp_path, local_provid
 def test_reference_cache_reuses_complete_results_across_files(
     monkeypatch, tmp_path, local_provider, caplog, root
 ) -> None:
-    """Use the prediction parents by default and read root entries with an explicit empty path."""
+    """Reuse saved results and look up each missing name once across files.
+
+    Args:
+        monkeypatch: Supply both input paths to one CLI invocation.
+        tmp_path: Directory for the reference file, inputs and outputs.
+        local_provider: Record lookups for names absent from the references.
+        caplog: Capture coverage counts for each file.
+        root: Read references at the root when true, otherwise use the input parent path.
+    """
     cache = tmp_path / "references.jsonl"
     saved = [_result(None, False), _result({}, True), _result({}, False)]
     names = ["Unknown", "Match", "Fallback"]
@@ -308,7 +383,16 @@ def test_reference_cache_reuses_complete_results_across_files(
 def test_reference_cache_rejects_invalid_results(
     monkeypatch, tmp_path, local_provider, names, methods, message
 ) -> None:
-    """Reject mismatched or ambiguous cached entries before contacting the provider."""
+    """Reject mismatched or ambiguous cached entries before contacting the provider.
+
+    Args:
+        monkeypatch: Supply the CLI arguments for reference reuse.
+        tmp_path: Directory for the invalid references and prediction input.
+        local_provider: Record any unexpected lookup after validation fails.
+        names: Input field paired with the saved results.
+        methods: Candidate results keyed by normalization method.
+        message: Pattern identifying the expected validation error.
+    """
     cache = tmp_path / "references.jsonl"
     cache.write_text(json.dumps({"names": names, "normalized": {"names": methods}}) + "\n")
     source = tmp_path / "input.jsonl"
@@ -328,7 +412,14 @@ def test_reference_cache_rejects_invalid_results(
 
 
 def _run_with_cache(monkeypatch, source, cache, *options) -> None:
-    """Run the GBIF CLI on a file of names with a read-only reference cache."""
+    """Run the GBIF CLI with a read-only reference file.
+
+    Args:
+        monkeypatch: Set the command line through `_run_cli`.
+        source: JSON Lines input containing the `names` field.
+        cache: JSON Lines file of saved results.
+        *options: Extra command-line arguments for this case.
+    """
     _run_cli(
         monkeypatch,
         "gbif",
@@ -343,7 +434,13 @@ def _run_with_cache(monkeypatch, source, cache, *options) -> None:
 
 
 def test_gbif_options_apply_only_to_missing_names(monkeypatch, tmp_path, caplog) -> None:
-    """Reuse the saved match and fallback unchanged despite different live lookup options."""
+    """Reuse the saved match and fallback unchanged despite different live lookup options.
+
+    Args:
+        monkeypatch: Simulate the GBIF request for the differently capitalized name.
+        tmp_path: Directory for the saved results and predictions.
+        caplog: Capture coverage counts for saved and newly queried names.
+    """
     cache = tmp_path / "references.jsonl"
     match = {
         "usage": {"key": "216"},
@@ -397,7 +494,12 @@ def test_gbif_options_apply_only_to_missing_names(monkeypatch, tmp_path, caplog)
 
 
 def test_gbif_cache_preserves_results_without_comparison_keys(monkeypatch, tmp_path) -> None:
-    """Keep the saved status even if field selection left no taxon data or comparison key."""
+    """Preserve different coverage decisions for two empty saved values.
+
+    Args:
+        monkeypatch: Disable HTTP to catch any attempt to recover missing keys.
+        tmp_path: Directory for the filtered references and prediction files.
+    """
     cache = tmp_path / "references.jsonl"
     names = ["Plecoptera", "Unknown"]
     saved = [_result({}, True), _result({}, False)]
@@ -415,7 +517,13 @@ def test_gbif_cache_preserves_results_without_comparison_keys(monkeypatch, tmp_p
 
 @pytest.mark.parametrize("destination", ["output", "input", "backup"])
 def test_reference_cache_cannot_be_overwritten(monkeypatch, tmp_path, destination) -> None:
-    """Protect the cache as an output, an in-place input and a backup path."""
+    """Reject any write that would overwrite the reference file.
+
+    Args:
+        monkeypatch: Supply the CLI arguments for the conflicting paths.
+        tmp_path: Directory for the input and protected reference file.
+        destination: Role of the conflicting path, either output, in-place input or backup.
+    """
     cache = tmp_path / "references.jsonl"
     cache.write_text('{"names": null}\n')
     source = tmp_path / "input.jsonl"
@@ -431,7 +539,13 @@ def test_reference_cache_cannot_be_overwritten(monkeypatch, tmp_path, destinatio
 
 
 def test_main_replaces_input_and_uses_default_backup_path(monkeypatch, tmp_path, local_provider):
-    """Keep the original file in the default backup when replacing input."""
+    """Keep the original file in the default backup when replacing input.
+
+    Args:
+        monkeypatch: Request in-place normalization without an explicit backup path.
+        tmp_path: Directory for the input and automatically named backup.
+        local_provider: Supply and record the lookup for the replacement file.
+    """
     source = tmp_path / "input.jsonl"
     original = '{"species": "Abies alba"}\n'
     source.write_text(original)
