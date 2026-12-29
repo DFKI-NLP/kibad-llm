@@ -296,29 +296,6 @@ def _has_taxon_data(result: dict[str, Any]) -> bool:
     return any(isinstance(name, str) and name.strip() for name in names)
 
 
-def _select_fields(
-    result: dict[str, Any], response_fields: list[str] | None, fill_missing_accepted_usage: bool
-) -> dict[str, Any]:
-    """Fill an optional accepted usage before selecting output fields.
-
-    Args:
-        result: Match or fallback to prepare for output.
-        response_fields: Dot-separated paths to keep, or `None` for all fields.
-        fill_missing_accepted_usage: Add a copy of an eligible `usage` to `result`
-            in place if `acceptedUsage` is missing.
-
-    Returns:
-        The selected fields, or `result` itself when all fields are requested.
-    """
-    if fill_missing_accepted_usage and not result.get("acceptedUsage"):
-        accepted = _accepted_usage(result)
-        if accepted:
-            result["acceptedUsage"] = accepted.copy()
-    if response_fields is not None:
-        result = _filter_nested_dict(result, response_fields)
-    return result
-
-
 def _normalize_match_result(
     name: str,
     response: object,
@@ -365,16 +342,19 @@ def _normalize_match_result(
         }
 
     is_normalized = _has_taxon_data(result)
+    accepted = _accepted_usage(result)
     if add_comparison_key:
-        accepted = _accepted_usage(result)
         key = accepted.get("key") if accepted else None
         use_identifier = (
             match_type in ("EXACT", "VARIANT") and isinstance(key, str) and bool(key.strip())
         )
         result["comparisonKey"] = f"gbif:{key}" if use_identifier else f"name:{name}"
-    value = (
-        _select_fields(result, response_fields, fill_missing_accepted_usage) if result else None
-    )
+    if fill_missing_accepted_usage and accepted and not result.get("acceptedUsage"):
+        result["acceptedUsage"] = accepted.copy()
+
+    value = result or None
+    if value is not None and response_fields is not None:
+        value = _filter_nested_dict(value, response_fields)
     return NormalizationResult(value=value, is_normalized=is_normalized)
 
 
