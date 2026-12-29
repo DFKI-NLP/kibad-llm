@@ -62,37 +62,84 @@ def _iter_saved_results(
             yield value, NormalizationResult.model_validate(item)
 
 
-def _load_references(args: argparse.Namespace) -> dict[str, NormalizationResult]:
-    """Index saved results by exact input and reject conflicting duplicates."""
-    path = args.reference_path
-    parent_keys = args.reference_parent_keys
-    if parent_keys is None:
-        parent_keys = args.parent_keys
+def _load_references(
+    path: Path,
+    *,
+    parent_keys: list[str],
+    read_key: str,
+    write_key: str,
+    method: str,
+    encoding: str,
+) -> dict[str, NormalizationResult]:
+    """Index saved results by exact input string.
+
+    Args:
+        path: Normalized JSON Lines file to read.
+
+    Keyword Args:
+        parent_keys: Path to the reference records, or an empty list for the root.
+        read_key: Field containing the original strings.
+        write_key: Field containing results grouped by input field and method.
+        method: Normalization method whose results to load.
+        encoding: Text encoding of the reference file.
+
+    Returns:
+        One saved result per distinct input, including unresolved inputs.
+
+    Raises:
+        ValueError: If a line is malformed, a result is missing or invalid, the same
+            input has conflicting results, or the file contains no matching inputs.
+        OSError: If the file cannot be read.
+    """
     references: dict[str, NormalizationResult] = {}
-    with path.open(encoding=args.encoding) as stream:
+    with path.open(encoding=encoding) as stream:
         for line_number, line in enumerate(stream, 1):
             try:
                 for value, result in _iter_saved_results(
-                    json.loads(line), parent_keys, args.read_key, args.write_key, args.method
+                    json.loads(line), parent_keys, read_key, write_key, method
                 ):
                     if references.setdefault(value, result) != result:
                         raise ValueError(f"Conflicting results for {value!r}")
             except (TypeError, ValueError) as error:
                 raise ValueError(f"{path}:{line_number}: {error}") from error
     if not references:
-        field = ".".join([*parent_keys, args.read_key])
+        field = ".".join([*parent_keys, read_key])
         raise ValueError(f"No reference results found for {field} in {path}")
     logger.info("Loaded %d distinct inputs from %s", len(references), path)
     return references
 
 
-def _create_normalizer(method: NormalizationMethod, args: argparse.Namespace) -> Normalizer:
-    """Reuse saved results across files and cache provider calls for missing inputs."""
+def _create_normalizer(args: argparse.Namespace) -> Normalizer:
+    """Configure the selected CLI method for all input files.
+
+    Args:
+        args: Parsed method, provider and file options. Omitting `--reference-parent-keys`
+            reuses `--parent-keys`. Passing it without keys selects the root.
+
+    Returns:
+        A normalizer that reuses exact reference results and caches provider calls
+        for inputs absent from the references.
+
+    Raises:
+        ValueError: If the provider rejects its options or the references are invalid.
+        OSError: If the reference file cannot be read.
+    """
+    method = NORMALIZATION_METHODS[args.method]
     lookup = lru_cache(maxsize=args.cache_size)(method.create_normalizer(args))
     if args.reference_path is None:
         return lookup
 
-    references = _load_references(args)
+    parent_keys = args.reference_parent_keys
+    if parent_keys is None:
+        parent_keys = args.parent_keys
+    references = _load_references(
+        args.reference_path,
+        parent_keys=parent_keys,
+        read_key=args.read_key,
+        write_key=args.write_key,
+        method=args.method,
+        encoding=args.encoding,
+    )
 
     def normalize(name: str) -> NormalizationResult:
         """A saved result is a hit even if it has no value or reports no coverage."""
@@ -277,7 +324,6 @@ def main() -> None:
         method.add_arguments(method_parser)
 
     args = parser.parse_args()
-    method = NORMALIZATION_METHODS[args.method]
 
     if args.output_paths is not None:
         if len(args.input_paths) != len(args.output_paths):
@@ -302,7 +348,7 @@ def main() -> None:
         if any(path.exists() and path.samefile(args.reference_path) for path in write_paths):
             raise ValueError("Cannot overwrite or replace the file specified by --reference-path.")
 
-    normalizer = _create_normalizer(method, args)
+    normalizer = _create_normalizer(args)
     for input_path, output_path in zip(args.input_paths, output_paths):
         process_json_lines_file(
             input_path=input_path,
