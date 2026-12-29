@@ -342,7 +342,7 @@ def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
 def _run_with_cache(monkeypatch, source, cache, *options) -> None:
     """Run the GBIF CLI on a file of names with a read-only reference cache."""
     command = ["normalization", "gbif", "--input-paths", str(source), "--read-key", "names"]
-    monkeypatch.setattr(sys, "argv", [*command, "--cache-path", str(cache), *options])
+    monkeypatch.setattr(sys, "argv", [*command, "--reference-path", str(cache), *options])
     main()
 
 
@@ -422,7 +422,7 @@ def test_gbif_cache_cannot_be_overwritten(monkeypatch, tmp_path, replace_input) 
     cache.write_text('{"taxa": []}\n')
     source = tmp_path / "input.jsonl"
     source.write_text('{"names": ""}\n')
-    with pytest.raises(ValueError, match="read-only --cache-path"):
+    with pytest.raises(ValueError, match="Cannot overwrite or replace.*--reference-path"):
         if replace_input:
             _run_with_cache(monkeypatch, cache, cache, "--replace-input")
         else:

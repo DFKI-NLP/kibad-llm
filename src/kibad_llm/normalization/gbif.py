@@ -370,11 +370,11 @@ CLI_DESCRIPTION_TEXT = (
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Add GBIF Species Match API options to a command-line parser."""
     parser.add_argument(
-        "--cache-path",
+        "--reference-path",
         type=Path,
-        help="Read full normalized Faktencheck reference JSONL with comparison keys. Reuse exact "
-        "input names including fallbacks and query GBIF only for missing names. "
-        "Use the same confidence threshold as the references.",
+        help="Path to a read-only normalized Faktencheck reference JSONL file with comparison "
+        "keys. Reuse saved results for identical scientific names, including unresolved names. "
+        "Query GBIF only for missing names. Use the same confidence threshold as the references.",
     )
     parser.add_argument(
         "--min-confidence",
@@ -424,11 +424,11 @@ def create_normalizer(arguments: argparse.Namespace) -> Normalizer:
         fill_missing_accepted_usage=arguments.fill_missing_accepted_usage,
         add_comparison_key=arguments.add_comparison_key,
     )
-    if getattr(arguments, "cache_path", None) is None:
+    if getattr(arguments, "reference_path", None) is None:
         return lookup
     _validate_min_confidence(arguments.min_confidence)
     cache = _load_reference_cache(
-        arguments.cache_path, arguments.encoding, arguments.min_confidence
+        arguments.reference_path, arguments.encoding, arguments.min_confidence
     )
 
     def normalize(name: str) -> NormalizationResult:

@@ -217,7 +217,7 @@ def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, mon
             "--parent-keys",
             "structured",
             "taxa",
-            "--cache-path",
+            "--reference-path",
             references.file,
             "--fill-missing-accepted-usage",
             "--add-comparison-key",

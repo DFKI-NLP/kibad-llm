@@ -354,11 +354,11 @@ def main() -> None:
                 for input_path in args.input_paths
             ]
 
-    cache_path = getattr(args, "cache_path", None)
-    if cache_path is not None:
+    reference_path = getattr(args, "reference_path", None)
+    if reference_path is not None:
         write_paths = output_paths + args.input_paths if args.replace_input else output_paths
-        if any(path.exists() and path.samefile(cache_path) for path in write_paths):
-            raise ValueError("The read-only --cache-path cannot be overwritten or replaced.")
+        if any(path.exists() and path.samefile(reference_path) for path in write_paths):
+            raise ValueError("Cannot overwrite or replace the file specified by --reference-path.")
 
     normalizer = lru_cache(maxsize=args.cache_size)(method.create_normalizer(args))
     for input_path, output_path in zip(args.input_paths, output_paths):
