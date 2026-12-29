@@ -1,3 +1,4 @@
+import json
 from unittest.mock import Mock
 
 import pytest
@@ -8,11 +9,48 @@ from kibad_llm.normalization.gbif import (
     GBIF_SPECIES_MATCH_URL,
     NestedDict,
     _filter_nested_dict,
+    _load_reference_cache,
     _normalize_match_result,
     normalize_spezies,
     normalize_spezies_batch,
 )
 from kibad_llm.normalization.types import NormalizationResult
+
+
+@pytest.mark.parametrize(
+    ("second_result", "message"),
+    [
+        (None, "invalid comparisonKey"),
+        ({"comparisonKey": "name:Other"}, "invalid comparisonKey"),
+        ({"comparisonKey": "gbif:2"}, "conflicting GBIF results"),
+        (
+            {"comparisonKey": "gbif:1", "classification": {"GENUS": "Other"}},
+            "conflicting GBIF results",
+        ),
+    ],
+)
+def test_reference_cache_rejects_invalid_or_inconsistent_results(tmp_path, second_result, message):
+    """Do not silently query GBIF or choose between inconsistent reference entries."""
+    cache = tmp_path / "references.jsonl"
+    cache.write_text(
+        "".join(
+            json.dumps({"taxa": [{"scientific_name": "Test", "gbif_normalized": result}]}) + "\n"
+            for result in [{"comparisonKey": "gbif:1"}, second_result]
+        )
+    )
+    with pytest.raises(ValueError, match=message):
+        _load_reference_cache(cache, encoding="utf-8", min_confidence=None)
+
+
+def test_reference_cache_rejects_incompatible_confidence(tmp_path) -> None:
+    """A stricter prediction threshold would change the reference comparison key."""
+    cache = tmp_path / "references.jsonl"
+    cache.write_text(
+        '{"taxa": [{"scientific_name": "Escherichia coli", "gbif_normalized": '
+        '{"comparisonKey": "gbif:6110934", "diagnostics": {"confidence": 97}}}]}\n'
+    )
+    with pytest.raises(ValueError, match="Regenerate the references"):
+        _load_reference_cache(cache, encoding="utf-8", min_confidence=98)
 
 
 def test_normalize_spezies_requests_and_filters_default_canonical_name(monkeypatch) -> None:

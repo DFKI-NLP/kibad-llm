@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import json
 import os
 from pathlib import Path
+import sys
 from typing import get_args, get_origin
 
 from hydra.core.global_hydra import GlobalHydra
@@ -14,6 +15,7 @@ import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.evaluate import evaluate
+from kibad_llm.normalization.cli import main as normalize
 from kibad_llm.schema.types import CompoundFeature, EcosystemStudyFeaturesAll
 from tests.conftest import cfg_global
 
@@ -192,6 +194,47 @@ def test_faktencheck_gbif_references(faktencheck_gbif_preset) -> None:
     assert named_taxa
     for taxon in named_taxa:
         assert taxon["gbif_normalized"]["comparisonKey"]
+
+
+def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, monkeypatch) -> None:
+    """Reuse exact and higher-rank matches offline, including their classifications."""
+    source = tmp_path / "predictions.jsonl"
+    names = ["Escherichia coli", "Plecoptera"]
+    taxa = [{"scientific_name": name} for name in names]
+    source.write_text(json.dumps({"structured": {"taxa": taxa}}) + "\n", encoding="utf-8")
+    references = faktencheck_gbif_preset.dataset.references
+    monkeypatch.delattr("requests.sessions.Session.request")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "normalization",
+            "gbif",
+            "--input-paths",
+            str(source),
+            "--read-key",
+            "scientific_name",
+            "--parent-keys",
+            "structured",
+            "taxa",
+            "--cache-path",
+            references.file,
+            "--fill-missing-accepted-usage",
+            "--add-comparison-key",
+        ],
+    )
+
+    normalize()
+
+    output = tmp_path / "predictions_scientific_name_normalized.jsonl"
+    predicted = json.loads(output.read_text(encoding="utf-8"))["structured"]["taxa"]
+    expected = {
+        taxon["scientific_name"]: taxon["gbif_normalized"]
+        for paper in instantiate(references, _convert_="all").values()
+        for taxon in paper["taxa"] or []
+        if taxon["scientific_name"] in names
+    }
+    assert [taxon["gbif_normalized"] for taxon in predicted] == [expected[name] for name in names]
 
 
 def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:

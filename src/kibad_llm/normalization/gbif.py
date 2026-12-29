@@ -12,7 +12,9 @@ Attributes:
 import argparse
 from copy import copy
 from functools import partial
+import json
 import logging
+from pathlib import Path
 from typing import Any, TypeAlias, TypeGuard
 
 import requests
@@ -236,6 +238,33 @@ def _accepted_usage(response: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def _meets_confidence(match: dict[str, Any], minimum: int | None) -> bool:
+    """Check the confidence of a live or saved match when a threshold is set."""
+    if minimum is None:
+        return True
+    confidence = match.get("diagnostics", {}).get("confidence")
+    if not isinstance(confidence, int):
+        raise ValueError("GBIF returned a match without a numeric confidence value")
+    return confidence >= minimum
+
+
+def _prepare_output(
+    result: dict[str, Any], response_fields: list[str] | None, fill_missing_accepted_usage: bool
+) -> NormalizationResult:
+    """Apply the same output options and coverage rules to saved and live results."""
+    if not result:
+        return NormalizationResult(value=None, is_normalized=False)
+    if fill_missing_accepted_usage and not result.get("acceptedUsage"):
+        accepted = _accepted_usage(result)
+        if accepted:
+            result["acceptedUsage"] = accepted.copy()
+    key = result.get("comparisonKey")
+    is_normalized = key is None or key.startswith("gbif:")
+    if response_fields is not None:
+        result = _filter_nested_dict(result, response_fields)
+    return NormalizationResult(value=result, is_normalized=is_normalized)
+
+
 def _normalize_match_result(
     name: str,
     response: object,
@@ -269,15 +298,7 @@ def _normalize_match_result(
         raise ValueError("GBIF returned an invalid match response")
 
     match_type = response["diagnostics"].get("matchType")
-    matched = match_type != "NONE"
-    if matched and min_confidence is not None:
-        confidence = response["diagnostics"].get("confidence")
-        if not isinstance(confidence, int):
-            raise ValueError("GBIF returned a match without a numeric confidence value")
-        matched = confidence >= min_confidence
-
-    if not matched and not add_comparison_key:
-        return NormalizationResult(value=None, is_normalized=False)
+    matched = match_type != "NONE" and _meets_confidence(response, min_confidence)
 
     result = copy(response) if matched else {}
     if matched:
@@ -285,23 +306,58 @@ def _normalize_match_result(
             entry["rank"]: entry["name"] for entry in response.get("classification", [])
         }
 
-    accepted = (
-        _accepted_usage(result) if fill_missing_accepted_usage or add_comparison_key else None
-    )
-    if fill_missing_accepted_usage and accepted and not result.get("acceptedUsage"):
-        result["acceptedUsage"] = accepted.copy()
-
-    is_normalized = matched
     if add_comparison_key:
+        accepted = _accepted_usage(result)
         key = accepted.get("key") if accepted else None
-        is_normalized = (
+        use_identifier = (
             match_type in ("EXACT", "VARIANT") and isinstance(key, str) and bool(key.strip())
         )
-        result["comparisonKey"] = f"gbif:{key}" if is_normalized else f"name:{name}"
+        result["comparisonKey"] = f"gbif:{key}" if use_identifier else f"name:{name}"
+    return _prepare_output(result, response_fields, fill_missing_accepted_usage)
 
-    if response_fields is not None:
-        result = _filter_nested_dict(result, response_fields)
-    return NormalizationResult(value=result, is_normalized=is_normalized)
+
+def _load_reference_cache(
+    path: Path, encoding: str, min_confidence: int | None
+) -> dict[str, dict[str, Any]]:
+    """Index complete GBIF results by the original scientific name in Faktencheck references.
+
+    Reject conflicting entries before selecting output fields. A name-only fallback is
+    already the result of a lookup and has no match confidence to check.
+    """
+    cache: dict[str, dict[str, Any]] = {}
+    with path.open(encoding=encoding) as references:
+        for line_number, line in enumerate(references, 1):
+            paper = json.loads(line)
+            if not isinstance(paper, dict) or "taxa" not in paper:
+                raise ValueError(f"{path}:{line_number}: expected a reference with top-level taxa")
+            for taxon in paper["taxa"] or []:
+                name = taxon["scientific_name"]
+                if name is None or not name.strip():
+                    continue
+                result = taxon.get("gbif_normalized")
+                key = result.get("comparisonKey") if isinstance(result, dict) else None
+                if key != f"name:{name}" and not (
+                    isinstance(key, str)
+                    and key.startswith("gbif:")
+                    and key.removeprefix("gbif:").strip()
+                ):
+                    raise ValueError(f"{path}:{line_number}: invalid comparisonKey for {name!r}")
+                if name in cache:
+                    if cache[name] != result:
+                        raise ValueError(
+                            f"{path}:{line_number}: conflicting GBIF results for {name!r}"
+                        )
+                    continue
+                if result != {"comparisonKey": f"name:{name}"} and not _meets_confidence(
+                    result, min_confidence
+                ):
+                    raise ValueError(
+                        f"Cached match for {name!r} is below --min-confidence {min_confidence}. "
+                        "Regenerate the references with the same threshold."
+                    )
+                cache[name] = result
+    logger.info("Loaded %d distinct scientific names from %s", len(cache), path)
+    return cache
 
 
 CLI_HELP_TEXT = "Normalize species names with the GBIF Species Match API."
@@ -313,6 +369,13 @@ CLI_DESCRIPTION_TEXT = (
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """Add GBIF Species Match API options to a command-line parser."""
+    parser.add_argument(
+        "--cache-path",
+        type=Path,
+        help="Read full normalized Faktencheck reference JSONL with comparison keys. Reuse exact "
+        "input names including fallbacks and query GBIF only for missing names. "
+        "Use the same confidence threshold as the references.",
+    )
     parser.add_argument(
         "--min-confidence",
         type=int,
@@ -353,7 +416,7 @@ def create_normalizer(arguments: argparse.Namespace) -> Normalizer:
         f"fill_missing_accepted_usage={arguments.fill_missing_accepted_usage}, "
         f"add_comparison_key={arguments.add_comparison_key}"
     )
-    return partial(
+    lookup = partial(
         normalize_spezies,
         min_confidence=arguments.min_confidence,
         query_param=arguments.query_param,
@@ -361,6 +424,30 @@ def create_normalizer(arguments: argparse.Namespace) -> Normalizer:
         fill_missing_accepted_usage=arguments.fill_missing_accepted_usage,
         add_comparison_key=arguments.add_comparison_key,
     )
+    if getattr(arguments, "cache_path", None) is None:
+        return lookup
+    _validate_min_confidence(arguments.min_confidence)
+    cache = _load_reference_cache(
+        arguments.cache_path, arguments.encoding, arguments.min_confidence
+    )
+
+    def normalize(name: str) -> NormalizationResult:
+        """Only query GBIF for names absent from the reference snapshot."""
+        if name not in cache:
+            return lookup(name)
+        result = cache[name].copy()
+        if not arguments.add_comparison_key:
+            key = result.pop("comparisonKey")
+            if not result and key.startswith("gbif:"):
+                raise ValueError(
+                    f"Only a comparison key is cached for {name!r}. "
+                    "Use --add-comparison-key or regenerate references without --response-fields."
+                )
+        return _prepare_output(
+            result, arguments.response_fields, arguments.fill_missing_accepted_usage
+        )
+
+    return normalize
 
 
 METHOD = NormalizationMethod(

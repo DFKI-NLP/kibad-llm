@@ -119,17 +119,18 @@ Call `uv run -m kibad_llm.data_integration.db_converter --help` for more options
 
 ### Scientific-name normalization
 
-The GBIF normalizer reads each `scientific_name` and writes the match alongside it in `gbif_normalized`. It queries each distinct nonblank name once per file and logs how many names and occurrences it normalized. Run `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
+The GBIF normalizer reads each `scientific_name` and writes the match alongside it in `gbif_normalized`. It looks up each distinct nonblank name once per file and logs how many names and occurrences it normalized. Run `uv run -m kibad_llm.normalization.cli gbif --help` for all options.
 
 #### Comparing scientific names
 
-The [Faktencheck GBIF preset](/configs/experiment/evaluate/faktencheck_gbif_f1_micro_flat.yaml) automatically loads the repository’s [normalized reference dataset](/configs/dataset/references/faktencheck_db_converted_gbif.yaml). You only need to normalize your saved predictions and evaluate them.
+The [Faktencheck GBIF preset](/configs/experiment/evaluate/faktencheck_gbif_f1_micro_flat.yaml) loads the repository’s [normalized reference dataset](/configs/dataset/references/faktencheck_db_converted_gbif.yaml). Use the same file as a read-only cache when normalizing saved predictions. This gives identical scientific names the same comparison key and classification on both sides, even if GBIF has changed since the references were created.
 
 ```bash
 uv run -m kibad_llm.normalization.cli gbif \
   --input-paths predictions.jsonl \
   --output-paths predictions_gbif.jsonl \
   --read-key scientific_name --parent-keys structured taxa \
+  --cache-path data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05_scientific_name_normalized.jsonl \
   --fill-missing-accepted-usage --add-comparison-key
 
 uv run -m kibad_llm.evaluate hydra.mode=RUN \
@@ -138,6 +139,24 @@ uv run -m kibad_llm.evaluate hydra.mode=RUN \
 ```
 
 For a subset such as `dev-set-100`, append `+dataset.allow_missing_predictions=true` to the evaluation command and verify that the predictions cover the intended documents.
+
+`--cache-path` reads `scientific_name` and `gbif_normalized` from the reference file’s top-level `taxa` list. It reuses the saved result for each exact input string, including unresolved names. Only names absent from the file require live GBIF requests. The CLI writes new matches to the predictions output and leaves the reference file unchanged.
+
+For a custom cache, generate references with `--add-comparison-key` and omit `--response-fields` so the cache retains classifications and confidence values. Use the same query parameter and confidence threshold for both files. The CLI never queries GBIF to fill in missing fields on a cache hit.
+
+**Reproducibility.** Live matches can change, including matches for synonyms absent from the references. Keep the normalized predictions and reference revision with the scores. Before scoring previously normalized predictions, check that each input name shared by the two files has the same `comparisonKey`. If keys differ, normalize the predictions again using the evaluation references as the cache.
+
+The bundled references use no confidence threshold. To change `--min-confidence`, first normalize the [original export](/data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl) into a separate file without a cache. For example, to require 98% confidence, run
+
+```bash
+uv run -m kibad_llm.normalization.cli gbif \
+  --input-paths data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl \
+  --output-paths references_98.jsonl \
+  --read-key scientific_name --parent-keys taxa \
+  --min-confidence 98 --fill-missing-accepted-usage --add-comparison-key
+```
+
+Then repeat the prediction command with `--min-confidence 98` and replace its cache argument with `--cache-path references_98.jsonl`. Append `dataset.references.file=references_98.jsonl` to the evaluation command and save this reference file with the scores. The CLI rejects cached matches below the requested threshold, but a saved name-only fallback cannot tell you which threshold produced it.
 
 Compare the `taxa.scientific_name` and `taxa.gbif_normalized.comparisonKey` rows to see how resolving synonyms changes micro-F1. Check the `support` for species, genus and family separately because GBIF may identify the genus without finding a species. The `ALL` row pools all five fields and mixes different scoring rules.
 

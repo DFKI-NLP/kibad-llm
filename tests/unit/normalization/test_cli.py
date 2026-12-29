@@ -339,6 +339,97 @@ def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
     assert "Processed 2 lines, normalized 2 values out of 5 processed." in caplog.messages
 
 
+def _run_with_cache(monkeypatch, source, cache, *options) -> None:
+    """Run the GBIF CLI on a file of names with a read-only reference cache."""
+    command = ["normalization", "gbif", "--input-paths", str(source), "--read-key", "names"]
+    monkeypatch.setattr(sys, "argv", [*command, "--cache-path", str(cache), *options])
+    main()
+
+
+@pytest.mark.parametrize("add_comparison_key", [False, True])
+def test_gbif_cache_queries_only_missing_names(monkeypatch, tmp_path, caplog, add_comparison_key):
+    """Keep cached fallbacks and count matches before filtering out comparison keys."""
+    cache = tmp_path / "references.jsonl"
+    taxon = {
+        "scientific_name": "Insecta",
+        "gbif_normalized": {
+            "usage": {"key": "216"},
+            "diagnostics": {"matchType": "EXACT", "confidence": 97},
+            "comparisonKey": "gbif:216",
+        },
+    }
+    fallback = {"scientific_name": "Unknown", "gbif_normalized": {"comparisonKey": "name:Unknown"}}
+    original = json.dumps({"taxa": [taxon, fallback, taxon]}) + "\n"
+    cache.write_text(original)
+    source = tmp_path / "predictions.jsonl"
+    source.write_text('{"names": ["Insecta", "Unknown", "insecta", "insecta", " "]}\n')
+    response = Mock()
+    response.json.return_value = {
+        "usage": {"key": "123"},
+        "diagnostics": {"matchType": "VARIANT", "confidence": 98},
+    }
+    get = Mock(return_value=response)
+    monkeypatch.setattr(gbif.requests, "get", get)
+    options = ["--min-confidence", "97", "--fill-missing-accepted-usage"]
+    if add_comparison_key:
+        options.append("--add-comparison-key")
+    caplog.set_level(logging.INFO, logger="kibad_llm.normalization.cli")
+
+    _run_with_cache(monkeypatch, source, cache, *options, "--response-fields", "acceptedUsage.key")
+
+    get.assert_called_once_with(
+        gbif.GBIF_SPECIES_MATCH_URL, params={"scientificName": "insecta"}, timeout=10
+    )
+    assert cache.read_text() == original
+    output = json.loads((tmp_path / "predictions_names_normalized.jsonl").read_text())
+    assert output["gbif_normalized"] == [
+        {"acceptedUsage": {"key": "216"}},
+        {} if add_comparison_key else None,
+        {"acceptedUsage": {"key": "123"}},
+        {"acceptedUsage": {"key": "123"}},
+        None,
+    ]
+    assert "Normalized values found: 2" in caplog.messages
+    assert "Processed 1 lines, normalized 3 values out of 5 processed." in caplog.messages
+
+
+@pytest.mark.parametrize(
+    ("reference", "message"),
+    [
+        ('{"structured": {"taxa": []}}', "top-level taxa"),
+        (
+            '{"taxa": [{"scientific_name": "Insecta", '
+            '"gbif_normalized": {"comparisonKey": "gbif:216"}}]}',
+            "Only a comparison key",
+        ),
+    ],
+)
+def test_gbif_cache_rejects_unusable_references(monkeypatch, tmp_path, reference, message) -> None:
+    """Do not treat a missing reference list or a discarded match as a cache miss."""
+    cache = tmp_path / "references.jsonl"
+    cache.write_text(reference + "\n")
+    source = tmp_path / "input.jsonl"
+    source.write_text('{"names": "Insecta"}\n')
+    monkeypatch.delattr("requests.sessions.Session.request")
+    with pytest.raises(ValueError, match=message):
+        _run_with_cache(monkeypatch, source, cache)
+
+
+@pytest.mark.parametrize("replace_input", [False, True])
+def test_gbif_cache_cannot_be_overwritten(monkeypatch, tmp_path, replace_input) -> None:
+    """Protect the cache as both an output path and an in-place input."""
+    cache = tmp_path / "references.jsonl"
+    cache.write_text('{"taxa": []}\n')
+    source = tmp_path / "input.jsonl"
+    source.write_text('{"names": ""}\n')
+    with pytest.raises(ValueError, match="read-only --cache-path"):
+        if replace_input:
+            _run_with_cache(monkeypatch, cache, cache, "--replace-input")
+        else:
+            _run_with_cache(monkeypatch, source, cache, "--output-paths", str(cache))
+    assert cache.read_text() == '{"taxa": []}\n'
+
+
 def test_main_replaces_input_and_uses_default_backup_path(monkeypatch, tmp_path) -> None:
     process = Mock()
     monkeypatch.setattr("kibad_llm.normalization.cli.process_json_lines_file", process)

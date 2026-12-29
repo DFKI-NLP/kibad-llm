@@ -335,7 +335,6 @@ def main() -> None:
     args = parser.parse_args()
     method = NORMALIZATION_METHODS[args.method]
     write_key = args.write_key or f"{args.method}_normalized"
-    normalizer = lru_cache(maxsize=args.cache_size)(method.create_normalizer(args))
 
     if args.output_paths is not None:
         if len(args.input_paths) != len(args.output_paths):
@@ -355,6 +354,13 @@ def main() -> None:
                 for input_path in args.input_paths
             ]
 
+    cache_path = getattr(args, "cache_path", None)
+    if cache_path is not None:
+        write_paths = output_paths + args.input_paths if args.replace_input else output_paths
+        if any(path.exists() and path.samefile(cache_path) for path in write_paths):
+            raise ValueError("The read-only --cache-path cannot be overwritten or replaced.")
+
+    normalizer = lru_cache(maxsize=args.cache_size)(method.create_normalizer(args))
     for input_path, output_path in zip(args.input_paths, output_paths):
         process_json_lines_file(
             input_path=input_path,
