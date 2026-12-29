@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import json
 import os
 from pathlib import Path
+import sys
 from typing import get_args, get_origin
 
 from hydra.core.global_hydra import GlobalHydra
@@ -14,6 +15,7 @@ import pytest
 
 from kibad_llm.config import PROJ_ROOT
 from kibad_llm.evaluate import evaluate
+from kibad_llm.normalization.cli import main as normalize
 from kibad_llm.schema.types import CompoundFeature, EcosystemStudyFeaturesAll
 from tests.conftest import cfg_global
 
@@ -169,6 +171,145 @@ def test_faktencheck_f1_excludes_measures(faktencheck_f1_presets) -> None:
         metric = instantiate(config, _convert_="all")
         metric.update(prediction=prediction, reference=reference, record_id="paper")
         assert metric.compute()["ALL"]["f1"] == 1
+
+
+@pytest.fixture
+def faktencheck_gbif_preset() -> DictConfig:
+    """Load the Faktencheck GBIF evaluation preset.
+
+    Returns:
+        The composed Hydra configuration with the bundled references and micro-F1 metric.
+    """
+    return cfg_global(
+        config_name="evaluate.yaml",
+        overrides=["experiment/evaluate=faktencheck_gbif_f1_micro_flat"],
+    )
+
+
+def test_faktencheck_gbif_references(faktencheck_gbif_preset) -> None:
+    """Check that every nonblank scientific name in the references has a comparison key.
+
+    Args:
+        faktencheck_gbif_preset: Configuration selecting the bundled reference dataset.
+    """
+    references = instantiate(faktencheck_gbif_preset.dataset.references, _convert_="all")
+    named_taxa = [
+        taxon
+        for paper in references.values()
+        for taxon in paper["taxa"] or []
+        if (taxon["scientific_name"] or "").strip()
+    ]
+    assert named_taxa
+    for taxon in named_taxa:
+        assert taxon["normalized"]["scientific_name"]["gbif"]["value"]["comparisonKey"]
+
+
+def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, monkeypatch) -> None:
+    """Reuse exact matches, higher-rank matches and unresolved names offline.
+
+    Args:
+        faktencheck_gbif_preset: Configuration identifying the references used for scoring.
+        tmp_path: Directory for the sample predictions and normalized output.
+        monkeypatch: Disable HTTP and pass the reference path to the normalization CLI.
+    """
+    source = tmp_path / "predictions.jsonl"
+    names = ["Escherichia coli", "Plecoptera", "Diplosoma sp."]
+    taxa = [{"scientific_name": name} for name in names]
+    source.write_text(json.dumps({"structured": {"taxa": taxa}}) + "\n", encoding="utf-8")
+    references = faktencheck_gbif_preset.dataset.references
+    monkeypatch.delattr("requests.sessions.Session.request")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "normalization",
+            "gbif",
+            "--input-paths",
+            str(source),
+            "--read-key",
+            "scientific_name",
+            "--parent-keys",
+            "structured",
+            "taxa",
+            "--reference-path",
+            references.file,
+            "--reference-parent-keys",
+            "taxa",
+            "--fill-missing-accepted-usage",
+            "--add-comparison-key",
+        ],
+    )
+
+    normalize()
+
+    output = tmp_path / "predictions_scientific_name_normalized.jsonl"
+    predicted = json.loads(output.read_text(encoding="utf-8"))["structured"]["taxa"]
+    expected = {
+        taxon["scientific_name"]: taxon["normalized"]["scientific_name"]["gbif"]
+        for paper in instantiate(references, _convert_="all").values()
+        for taxon in paper["taxa"] or []
+        if taxon["scientific_name"] in names
+    }
+    results = [taxon["normalized"]["scientific_name"]["gbif"] for taxon in predicted]
+    assert results == [expected[name] for name in names]
+    exact, higher, unresolved = results
+    assert exact["is_normalized"] is True
+    assert higher["value"]["comparisonKey"] == "name:Plecoptera"
+    assert higher["value"]["diagnostics"]["matchType"] == "HIGHERRANK"
+    assert higher["is_normalized"] is True
+    assert unresolved["value"] == {"comparisonKey": "name:Diplosoma sp."}
+    assert unresolved["is_normalized"] is False
+
+
+def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:
+    """Check which name, identifier and rank scores credit a synonym.
+
+    Args:
+        faktencheck_gbif_preset: Configuration defining the metric and its seven fields.
+    """
+    metric = instantiate(faktencheck_gbif_preset.metric, _convert_="all")
+    shared = {
+        "comparisonKey": "gbif:7820753",
+        "acceptedUsage": {"key": "7820753"},
+        "classification": {
+            "SPECIES": "Magallana gigas",
+            "GENUS": "Magallana",
+            "FAMILY": "Ostreidae",
+        },
+    }
+
+    def taxon(name: str, usage_key: str) -> dict:
+        """Build a taxon record for the synonym or the accepted name.
+
+        Args:
+            name: Scientific name as written in the prediction or reference.
+            usage_key: GBIF identifier for that name.
+
+        Returns:
+            A taxon with its own usage and the shared accepted key and classification.
+        """
+        result = {
+            "value": {**shared, "usage": {"key": usage_key}},
+            "is_normalized": True,
+        }
+        return {"scientific_name": name, "normalized": {"scientific_name": {"gbif": result}}}
+
+    synonym = taxon("Crassostrea gigas", "2286069")
+    accepted = taxon("Magallana gigas", "7820753")
+    metric.update(
+        prediction={"taxa": [synonym]}, reference={"taxa": [accepted]}, record_id="paper"
+    )
+    scores = metric.compute()
+    assert scores["taxa.normalized.scientific_name.gbif.value.usage.key"]["support"] == 1
+    assert {field: scores[field]["f1"] for field in faktencheck_gbif_preset.metric.fields} == {
+        "taxa.scientific_name": 0,
+        "taxa.normalized.scientific_name.gbif.value.comparisonKey": 1,
+        "taxa.normalized.scientific_name.gbif.value.usage.key": 0,
+        "taxa.normalized.scientific_name.gbif.value.acceptedUsage.key": 1,
+        "taxa.normalized.scientific_name.gbif.value.classification.SPECIES": 1,
+        "taxa.normalized.scientific_name.gbif.value.classification.GENUS": 1,
+        "taxa.normalized.scientific_name.gbif.value.classification.FAMILY": 1,
+    }
 
 
 def test_evaluate(tmp_path, cfg_evaluate: DictConfig, metric_name: str) -> None:

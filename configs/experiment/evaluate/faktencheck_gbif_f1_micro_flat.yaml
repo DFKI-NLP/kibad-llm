@@ -1,0 +1,16 @@
+# @package _global_
+
+defaults:
+  - override /dataset/references: faktencheck_db_converted_gbif
+  - override /metric: f1_micro
+
+metric:
+  flatten_dicts: true
+  fields:
+    - taxa.scientific_name
+    - taxa.normalized.scientific_name.gbif.value.comparisonKey
+    - taxa.normalized.scientific_name.gbif.value.usage.key
+    - taxa.normalized.scientific_name.gbif.value.acceptedUsage.key
+    - taxa.normalized.scientific_name.gbif.value.classification.SPECIES
+    - taxa.normalized.scientific_name.gbif.value.classification.GENUS
+    - taxa.normalized.scientific_name.gbif.value.classification.FAMILY

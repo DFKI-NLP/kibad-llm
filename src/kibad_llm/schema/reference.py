@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, NonNegativeInt
 
+from kibad_llm.normalization.types import NormalizationResult
 from kibad_llm.schema.types import (
     BiodiversityLevelEnum,
     ClimateEnum,
@@ -71,13 +72,13 @@ class FaktencheckCoreReference(ReferencePaper):
 
 
 class Taxon(_ReferenceModel):
-    """Database taxon with optional metadata from scientific-name normalization."""
+    """Database taxon with optional normalization results keyed by field and then method."""
 
     species_group: SpeciesGroupEnum
     collective_term: bool
     german_name: str
     scientific_name: str | None
-    gbif_normalized: dict[str, object] | None = None
+    normalized: dict[str, dict[str, NormalizationResult]] | None = None
 
 
 class Soil(_ReferenceModel):

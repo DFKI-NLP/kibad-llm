@@ -7,6 +7,7 @@ on:
       - data/interim/faktencheck-db/*.jsonl
       - src/kibad_llm/schema/types.py
       - src/kibad_llm/schema/reference.py
+      - src/kibad_llm/normalization/types.py
       - src/kibad_llm/data_integration/validate_jsonl.py
       - .github/workflows/validate-faktencheck-references.yml
 
