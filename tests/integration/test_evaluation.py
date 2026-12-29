@@ -238,25 +238,35 @@ def test_faktencheck_gbif_reference_cache(faktencheck_gbif_preset, tmp_path, mon
 
 
 def test_faktencheck_gbif_f1_flat(faktencheck_gbif_preset) -> None:
-    """Synonyms match on the accepted GBIF key and ranks while their input names differ."""
+    """Synonyms have different usage keys but share the accepted key and taxonomic ranks."""
     metric = instantiate(faktencheck_gbif_preset.metric, _convert_="all")
-    normalized = {
+    shared = {
         "comparisonKey": "gbif:7820753",
+        "acceptedUsage": {"key": "7820753"},
         "classification": {
             "SPECIES": "Magallana gigas",
             "GENUS": "Magallana",
             "FAMILY": "Ostreidae",
         },
     }
-    synonym = {"scientific_name": "Crassostrea gigas", "gbif_normalized": normalized}
-    accepted = {"scientific_name": "Magallana gigas", "gbif_normalized": normalized}
+    synonym = {
+        "scientific_name": "Crassostrea gigas",
+        "gbif_normalized": {**shared, "usage": {"key": "2286069"}},
+    }
+    accepted = {
+        "scientific_name": "Magallana gigas",
+        "gbif_normalized": {**shared, "usage": {"key": "7820753"}},
+    }
     metric.update(
         prediction={"taxa": [synonym]}, reference={"taxa": [accepted]}, record_id="paper"
     )
     scores = metric.compute()
+    assert scores["taxa.gbif_normalized.usage.key"]["support"] == 1
     assert {field: scores[field]["f1"] for field in faktencheck_gbif_preset.metric.fields} == {
         "taxa.scientific_name": 0,
         "taxa.gbif_normalized.comparisonKey": 1,
+        "taxa.gbif_normalized.usage.key": 0,
+        "taxa.gbif_normalized.acceptedUsage.key": 1,
         "taxa.gbif_normalized.classification.SPECIES": 1,
         "taxa.gbif_normalized.classification.GENUS": 1,
         "taxa.gbif_normalized.classification.FAMILY": 1,

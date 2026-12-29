@@ -9,6 +9,8 @@ metric:
   fields:
     - taxa.scientific_name
     - taxa.gbif_normalized.comparisonKey
+    - taxa.gbif_normalized.usage.key
+    - taxa.gbif_normalized.acceptedUsage.key
     - taxa.gbif_normalized.classification.SPECIES
     - taxa.gbif_normalized.classification.GENUS
     - taxa.gbif_normalized.classification.FAMILY

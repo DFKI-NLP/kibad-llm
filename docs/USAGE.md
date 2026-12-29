@@ -142,9 +142,9 @@ For a subset such as `dev-set-100`, append `+dataset.allow_missing_predictions=t
 
 With `--reference-path`, the CLI reads `scientific_name` and `gbif_normalized` from each reference record’s top-level `taxa` list. It reuses the saved result for each exact input string, including unresolved names. Only names absent from the file require live GBIF requests. The CLI writes new matches to the predictions output and leaves the reference file unchanged.
 
-Generate custom references with `--add-comparison-key` and omit `--response-fields` to retain classifications and confidence values. Use the same query parameter and confidence threshold for both files. The CLI never queries GBIF to fill in missing fields for a name already in the references.
+Generate custom references with `--fill-missing-accepted-usage --add-comparison-key` and omit `--response-fields` to retain identifiers, classifications and confidence values. Use the same query parameter and confidence threshold for both files. The CLI never queries GBIF to fill in missing fields for a name already in the references.
 
-**Reproducibility.** Live matches can change, including matches for synonyms absent from the references. Keep the normalized predictions and reference revision with the scores. Before scoring previously normalized predictions, check that each input name shared by the two files has the same `comparisonKey`. If keys differ, normalize the predictions again with `--reference-path` pointing to the evaluation references.
+**Reproducibility.** Live matches can change, including matches for synonyms absent from the references. Keep the normalized predictions and reference revision with the scores. Before scoring previously normalized predictions, check that each input name shared by the two files has the same `comparisonKey`, `usage.key` and `acceptedUsage.key` on both sides. If keys differ, normalize the predictions again with `--reference-path` pointing to the evaluation references.
 
 The bundled references use no confidence threshold. To change `--min-confidence`, first normalize the [original export](/data/interim/faktencheck-db/faktencheck-db-converted_2025-11-05.jsonl) into a separate file without `--reference-path`. For example, to require 98% confidence, run
 
@@ -158,13 +158,17 @@ uv run -m kibad_llm.normalization.cli gbif \
 
 Then run the prediction normalization command with `--min-confidence 98` and `--reference-path references_98.jsonl`. Append `dataset.references.file=references_98.jsonl` to the evaluation command and save this reference file with the scores. The CLI rejects reference matches below the requested threshold, but a saved name-only fallback cannot tell you which threshold produced it.
 
-Compare the `taxa.scientific_name` and `taxa.gbif_normalized.comparisonKey` rows to see how resolving synonyms changes micro-F1. Check the `support` for species, genus and family separately because GBIF may identify the genus without finding a species. The `ALL` row pools all five fields and mixes different scoring rules.
+Read the seven micro-F1 scores separately. The `ALL` row pools different representations of the same taxa.
+
+- Compare `taxa.scientific_name` with `taxa.gbif_normalized.comparisonKey` to measure the effect of resolving synonyms while retaining unresolved names for exact matching.
+- Compare `taxa.gbif_normalized.usage.key` with `taxa.gbif_normalized.acceptedUsage.key` to see how scores change when synonyms share the accepted record’s identifier. Both rows include higher-rank matches and skip missing identifiers. Check the prediction and reference counts because several names in one paper can collapse to one identifier.
+- Check the `support` for species, genus and family separately because GBIF may identify the genus without finding a species.
 
 For ambiguous scientific names, GBIF can select the wrong taxon even when it reports an `EXACT` match. In the bundled references, GBIF matched *Crustacea* (crustaceans) to a bee genus in the family Apidae. Such errors can inflate or deflate scores for the affected taxonomic ranks.
 
 Regenerating the [bundled references](/data/readme.md#github) with both flags took about **2 min 21 s** for 1,825 distinct names. Runtime depends on GBIF response times.
 
-The preset needs `--add-comparison-key` for synonym matching. You can use `--fill-missing-accepted-usage` independently to inspect accepted names.
+Use both flags for the full preset. Without `--fill-missing-accepted-usage`, the `acceptedUsage.key` row can omit names that GBIF already considers accepted.
 
 ##### `--fill-missing-accepted-usage`
 
@@ -183,15 +187,15 @@ Enable `--add-comparison-key` to add `comparisonKey` for each nonblank input.
 - `gbif:<key>` uses the checklist identifier of the accepted name’s record. The CLI takes `<key>` from `acceptedUsage.key` or, if GBIF omits `acceptedUsage`, from `usage.key` under the same conditions as above. This works even with `--fill-missing-accepted-usage` off. Only `EXACT` and `VARIANT` matches that meet any configured confidence threshold qualify.
 - `name:<original input>` preserves the input spelling in all other cases, including a match to a broader taxon (`HIGHERRANK`), no match (`NONE`), confidence below the threshold or a missing identifier.
 
-GBIF treats *Crassostrea gigas* as a synonym of *Magallana gigas*, so both names get the same comparison key. For *Plecoptera*, GBIF matched only the class *Insecta*, so the CLI keeps the original name. The table shows the original GBIF fields alongside the CLI’s `comparisonKey`.
+GBIF treats *Crassostrea gigas* as a synonym of *Magallana gigas*, so their usage keys differ but their accepted keys match. For *Plecoptera*, GBIF matched only the class *Insecta*, so the CLI keeps the original name in `comparisonKey`. The table shows the output with both flags enabled.
 
 | Input name          | `usage.key` | `acceptedUsage.key` | `diagnostics.matchType` | `comparisonKey`   |
 | ------------------- | ----------- | ------------------- | ----------------------- | ----------------- |
 | *Crassostrea gigas* | `2286069`   | `7820753`           | `EXACT`                 | `gbif:7820753`    |
-| *Magallana gigas*   | `7820753`   | omitted             | `EXACT`                 | `gbif:7820753`    |
-| *Plecoptera*        | `216`       | omitted             | `HIGHERRANK`            | `name:Plecoptera` |
+| *Magallana gigas*   | `7820753`   | `7820753`           | `EXACT`                 | `gbif:7820753`    |
+| *Plecoptera*        | `216`       | `216`               | `HIGHERRANK`            | `name:Plecoptera` |
 
-With comparison keys enabled, only names assigned a GBIF key count as successfully normalized. The CLI counts distinct inputs and occurrences before applying `--response-fields`. If you select fields for the preset, keep both `comparisonKey` and `classification`.
+With comparison keys enabled, only names with a `gbif:` comparison key count as successfully normalized. The CLI counts distinct inputs and occurrences before applying `--response-fields`. To limit prediction output to the fields used by the preset, pass `--response-fields comparisonKey usage.key acceptedUsage.key classification`.
 
 ### Syncing Nextcloud PDFs with the cluster storage
 
