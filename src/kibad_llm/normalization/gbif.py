@@ -51,9 +51,11 @@ def normalize_spezies(
             for exact and variant matches with an accepted key and `name:<input>` otherwise.
 
     Returns:
-        A result with the selected fields in `value` and the coverage decision in
-        `is_normalized`. Unmatched and below-threshold names have no value unless a
-        comparison key is requested. Input-based keys do not count as normalized.
+        A result with the selected fields in `value`. A match that passes the confidence
+        threshold counts as normalized if GBIF supplies a taxon identifier, name or
+        classification, even at a higher rank. A fallback key alone contributes no
+        coverage. Unmatched and below-threshold names have no value unless a comparison
+        key is requested.
 
     Raises:
         ValueError: If `min_confidence` is outside 0–100, the response is not a JSON
@@ -248,18 +250,30 @@ def _meets_confidence(match: dict[str, Any], minimum: int | None) -> bool:
     return confidence >= minimum
 
 
+def _has_taxon_data(result: dict[str, Any]) -> bool:
+    """Check whether GBIF supplied a taxon identifier or name at any rank."""
+    fields = ("key", "name", "canonicalName", "normalizedName", "formattedName", "genericName")
+    for record in ("usage", "acceptedUsage"):
+        usage: dict[str, Any] = result.get(record) or {}
+        for field in fields:
+            value = usage.get(field)
+            if isinstance(value, str) and value.strip():
+                return True
+    names = result.get("classification", {}).values()
+    return any(isinstance(name, str) and name.strip() for name in names)
+
+
 def _prepare_output(
     result: dict[str, Any], response_fields: list[str] | None, fill_missing_accepted_usage: bool
 ) -> NormalizationResult:
     """Apply the same output options and coverage rules to saved and live results."""
     if not result:
         return NormalizationResult(value=None, is_normalized=False)
+    is_normalized = _has_taxon_data(result)
     if fill_missing_accepted_usage and not result.get("acceptedUsage"):
         accepted = _accepted_usage(result)
         if accepted:
             result["acceptedUsage"] = accepted.copy()
-    key = result.get("comparisonKey")
-    is_normalized = key is None or key.startswith("gbif:")
     if response_fields is not None:
         result = _filter_nested_dict(result, response_fields)
     return NormalizationResult(value=result, is_normalized=is_normalized)
@@ -287,7 +301,8 @@ def _normalize_match_result(
 
     Returns:
         The requested fields and the normalization status determined before field selection.
-        Input-based fallbacks and missing values do not count as successful normalizations.
+        A partial match can contribute taxon data even when the comparison key falls
+        back to the original input.
 
     Raises:
         ValueError: If the response is not a dictionary or a match lacks the integer

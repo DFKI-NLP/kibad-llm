@@ -195,7 +195,7 @@ GBIF treats *Crassostrea gigas* as a synonym of *Magallana gigas*, so their usag
 | *Magallana gigas*   | `7820753`   | `7820753`           | `EXACT`                 | `gbif:7820753`    |
 | *Plecoptera*        | `216`       | `216`               | `HIGHERRANK`            | `name:Plecoptera` |
 
-With comparison keys enabled, only names with a `gbif:` comparison key count as successfully normalized. The CLI counts distinct inputs and occurrences before applying `--response-fields`. To limit prediction output to the fields used by the preset, pass `--response-fields comparisonKey usage.key acceptedUsage.key classification`.
+All three inputs count as normalized because GBIF supplied taxon data. The `name:` key for *Plecoptera* keeps it distinct from *Insecta* in the comparison. To limit prediction output to the fields used by the preset, pass `--response-fields comparisonKey usage.key acceptedUsage.key classification`.
 
 ### Syncing Nextcloud PDFs with the cluster storage
 

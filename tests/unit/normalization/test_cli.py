@@ -278,10 +278,10 @@ def test_main_creates_gbif_normalizer_with_default_options(monkeypatch, tmp_path
 @pytest.mark.parametrize(
     "fields", [["acceptedUsage.key", "comparisonKey"], ["acceptedUsage.key"], ["usage.authorship"]]
 )
-def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
+def test_gbif_counts_partial_matches_after_field_selection(
     monkeypatch, tmp_path, caplog, fields
 ) -> None:
-    """Keep fallback values in JSON but count only GBIF identifiers, including for lists."""
+    """Count higher-rank matches even when the selected fields hide all taxon data."""
     source = tmp_path / "input.jsonl"
     source.write_text(
         '{"taxa": [{"name": "Plecoptera"}, {"name": "Unknown"}]}\n'
@@ -335,8 +335,8 @@ def test_gbif_comparison_counts_ignore_fallbacks_after_field_selection(
     assert [t["gbif_normalized"] for t in json.loads(rows[0])["taxa"]] == [higher, unknown]
     assert json.loads(rows[1])["taxa"][0]["gbif_normalized"] == [exact, higher, exact]
     assert get.call_count == 3
-    assert "Normalized values found: 1" in caplog.messages
-    assert "Processed 2 lines, normalized 2 values out of 5 processed." in caplog.messages
+    assert "Normalized values found: 2" in caplog.messages
+    assert "Processed 2 lines, normalized 4 values out of 5 processed." in caplog.messages
 
 
 def _run_with_cache(monkeypatch, source, cache, *options) -> None:

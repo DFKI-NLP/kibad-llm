@@ -94,6 +94,7 @@ def test_normalize_spezies_supports_custom_query_parameter_and_response_fields(
         response_fields=["usage.normalizedName"],
     )
     assert result.value == {"usage": {"normalizedName": "Abies alba"}}
+    assert result.is_normalized
     request_get.assert_called_once_with(
         GBIF_SPECIES_MATCH_URL,
         params={"name": "Abies alba Mill."},
@@ -167,7 +168,7 @@ def test_normalize_spezies_reports_no_match(monkeypatch) -> None:
     ("match_type", "add_comparison_key", "expected"),
     [
         ("HIGHERRANK", False, NormalizationResult(value={}, is_normalized=True)),
-        ("HIGHERRANK", True, NormalizationResult(value={}, is_normalized=False)),
+        ("HIGHERRANK", True, NormalizationResult(value={}, is_normalized=True)),
         ("NONE", False, NormalizationResult(value=None, is_normalized=False)),
         ("NONE", True, NormalizationResult(value={}, is_normalized=False)),
     ],
@@ -175,7 +176,7 @@ def test_normalize_spezies_reports_no_match(monkeypatch) -> None:
 def test_match_status_is_independent_of_selected_fields(
     match_type, add_comparison_key, expected
 ) -> None:
-    """A higher-rank match counts by default but falls back when comparing names."""
+    """A higher-rank match counts even when the comparison key preserves the input."""
     response = {"diagnostics": {"matchType": match_type}}
     if match_type == "HIGHERRANK":
         response["usage"] = {"key": "216", "status": "ACCEPTED"}
@@ -189,6 +190,36 @@ def test_match_status_is_independent_of_selected_fields(
         add_comparison_key=add_comparison_key,
     )
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        ({"usage": {"name": "Abies alba Mill."}}, True),
+        ({"acceptedUsage": {"canonicalName": "Abies alba"}}, True),
+        ({"acceptedUsage": {"key": "123"}}, True),
+        ({"classification": [{"rank": "GENUS", "name": "Abies"}]}, True),
+        ({}, False),
+        ({"usage": {"status": "ACCEPTED", "rank": "SPECIES"}}, False),
+        ({"usage": {"key": " ", "name": ""}, "acceptedUsage": {"canonicalName": None}}, False),
+        ({"classification": [{"rank": "GENUS", "name": " "}]}, False),
+    ],
+)
+@pytest.mark.parametrize("add_comparison_key", [False, True])
+@pytest.mark.parametrize("fill_missing_accepted_usage", [False, True])
+def test_coverage_requires_taxon_data_before_output_options(
+    data, expected, add_comparison_key, fill_missing_accepted_usage
+) -> None:
+    """Only taxon identifiers and names contribute coverage, even if filtered from output."""
+    result = _normalize_match_result(
+        "Abies alba",
+        {"diagnostics": {"matchType": "EXACT", "confidence": 99}, **data},
+        min_confidence=99,
+        response_fields=[],
+        fill_missing_accepted_usage=fill_missing_accepted_usage,
+        add_comparison_key=add_comparison_key,
+    )
+    assert result == NormalizationResult(value={}, is_normalized=expected)
 
 
 @pytest.mark.parametrize("status", ["ACCEPTED", "PROVISIONALLY_ACCEPTED", None])
@@ -222,7 +253,7 @@ def test_fill_missing_accepted_usage_copies_the_matched_usage(monkeypatch, statu
     ],
 )
 def test_missing_accepted_usage_for_unaccepted_name_keeps_input(monkeypatch, match) -> None:
-    """Keep the original input for unaccepted usages and explicit null statuses."""
+    """A matched usage counts even when no accepted identifier can replace the input."""
     response = Mock()
     response.json.return_value = {**match, "diagnostics": {"matchType": "EXACT"}}
     monkeypatch.setattr("kibad_llm.normalization.gbif.requests.get", Mock(return_value=response))
@@ -233,7 +264,7 @@ def test_missing_accepted_usage_for_unaccepted_name_keeps_input(monkeypatch, mat
         add_comparison_key=True,
         response_fields=["acceptedUsage.key", "comparisonKey"],
     )
-    assert not result.is_normalized
+    assert result.is_normalized
     assert result.value == {"comparisonKey": "name:Crassostrea gigas"}
 
 
@@ -290,7 +321,7 @@ def test_batch_comparison_keys_preserve_fallback_names_in_input_order(monkeypatc
         response_fields=["comparisonKey", "acceptedUsage.key"],
     )
     normalized = [result.is_normalized for result in results]
-    assert normalized == [False, False, False, True, False, False]
+    assert normalized == [False, True, False, True, True, True]
     assert [result.value for result in results] == [
         {"comparisonKey": "name: No match "},
         {"comparisonKey": "name:Evadne spp."},

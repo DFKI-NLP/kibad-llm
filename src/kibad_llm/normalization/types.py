@@ -20,8 +20,9 @@ class NormalizationResult:
 
     Attributes:
         value: Fields to write for this input, or `None` if there is no output.
-        is_normalized: Whether the provider successfully normalized the input.
-            A fallback can have a value while this is `False`.
+        is_normalized: Whether the provider contributed usable normalized information,
+            including partial matches, before output field selection. A fallback that
+            only repeats the input does not count.
     """
 
     value: dict[str, Any] | None
