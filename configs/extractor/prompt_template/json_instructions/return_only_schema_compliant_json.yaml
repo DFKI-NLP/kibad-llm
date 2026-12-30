@@ -1,5 +1,5 @@
 # @package extractor.prompt_template
 
 json_instructions: |-
-  Erzeuge die Antwort in validem JSON-Format (nicht embedded Markdown!). Keine zusätzlichen Felder, keine Erklärungen.
   Gib **ausschließlich** gültiges JSON gemäß dem vorgegebenen Schema zurück.
+  Verwende keine Markdown-Formatierung, keine zusätzlichen Felder und keine Erklärungen.
